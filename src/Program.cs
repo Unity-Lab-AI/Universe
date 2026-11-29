@@ -188,7 +188,6 @@ namespace Universe
 #else
             if (testPlanet >= 0 || testFieldView) WriteLog("the planet tests (--planet, --fieldview) are life's, in the game");
 #endif
-            GalaxiesView universe = journey ? new GalaxiesView(gpu, pipeline, content, Seed) : null;
             // a .cdf97w handed over (double-clicked in Explorer): the clip of the universe itself plays through the universe made again
             // from its seed, straight away; a waveform clip plays in the program's own player, then the landing page
             string handed = args.Length == 1 && Universe.Platform.ClipPlayer.Plays(args[0]) && System.IO.File.Exists(args[0]) ? args[0] : null;
@@ -212,7 +211,7 @@ namespace Universe
                 // and those seconds were a black window
                 try { firstHud = new Universe.Shell.ScaleHud(gpu.Device); gpu.BeginFrame(0.005f, 0.006f, 0.012f); firstHud.DrawLoading(meshes, gpu.Width, gpu.Height, 0, new[] { "Making the universe", "the first galaxies, from the seed" }); gpu.EndFrame(); } catch { }
             }
-            UniverseView world = Array.IndexOf(args, "--world") >= 0 || PreviewBuild || openEncoders ? new UniverseView(gpu, pipeline, meshes, content, NewWorld(Seed)) { AutoPath = Array.IndexOf(args, "--autopath") >= 0, AutoNebula = Array.IndexOf(args, "--autonebula") >= 0 } : null;   // the universe: one camera through every scale
+            UniverseView world = Array.IndexOf(args, "--world") >= 0 || PreviewBuild || openEncoders || journey ? new UniverseView(gpu, pipeline, meshes, content, NewWorld(Seed)) { AutoPath = Array.IndexOf(args, "--autopath") >= 0, AutoNebula = Array.IndexOf(args, "--autonebula") >= 0 } : null;   // the universe: one camera through every scale
             // the scene stack (docs/SCENES.md): today the universe view is its one scene; the samples and the journey's views follow it there
             var scenes = new Universe.Platform.Scenes(world != null ? world.World : null); Universe.Shell.UniverseScene worldScene = null;
 #if !UNIVERSE
@@ -235,7 +234,7 @@ namespace Universe
             if (testVisit && world != null && Array.IndexOf(args, "--tour") < 0) world.StartTour("visit");   // (the visit test in the one world: a galaxy, then a star system in it, content/tours/visit.unt)
             { int ti = Array.IndexOf(args, "--tour"); if (world != null && ti >= 0) world.StartTour(ti + 1 < args.Length && !args[ti + 1].StartsWith("--") ? args[ti + 1] : "grand-tour"); }   // a tour (content/tours/name.unt)
             if (journey && Array.IndexOf(args, "--test-system") >= 0) { deep = new DeepView(gpu, pipeline, content, viewer.TypeOf(0), viewer.NameOf(0), Seed); deep.TestJourney(gpu.Width, gpu.Height); }
-            if (testDeep >= 0) deep = new DeepView(gpu, pipeline, content, viewer.TypeOf(testDeep), viewer.NameOf(testDeep), Seed + (ulong)testDeep * 7919UL);
+            if (testDeep >= 0) deep = new DeepView(gpu, pipeline, content, viewer.TypeOf(testDeep), viewer.NameOf(testDeep), Seed + (ulong)testDeep * 7919UL) { Meshes = meshes };
             while (window.Pump())
             {
                 clock.FixedStep = rec is Universe.Render.UniverseClipWriter ? 1.0 / 30 : 0;   // (filming: every frame into the clip, the game's clock at a fixed thirty a second)
@@ -347,7 +346,7 @@ namespace Universe
                         if (viewer.Set == 6) window.Close();          // the Dyson sphere is the whole set: leaving it closes the sample
                         else { planet.Dispose(); planet = null; if (deep != null) deep.ReturnFromPlanet(); }   // the journey: back up to the solar system
                     } }
-                else if (deep == null && universe == null)
+                else if (deep == null)
                 {
                     viewer.Update(window.Input, clock.Delta);
                     if (window.Input.RightClicked) { viewer.ToggleMark(window.Input.MouseX, window.Input.MouseY, gpu.Width, gpu.Height); menuDirty = true; }
@@ -367,26 +366,12 @@ namespace Universe
                     else if (window.Input.LeftClicked && viewer.Set == 1)
                     {
                         int row = viewer.RowAt(window.Input.MouseY, gpu.Height);
-                        deep = new DeepView(gpu, pipeline, content, viewer.TypeOf(row), viewer.NameOf(row), Seed + (ulong)row * 7919UL);
-                    }
-                }
-                else if (deep == null && universe != null)
-                {
-                    // the start of the journey: the mix of galaxies; close enough to one, fly into it
-                    if (!universe.Update(window.Input, clock.Delta, gpu.Width, gpu.Height)) window.Close();
-                    else if (universe.HandOff >= 0)
-                    {
-                        var g = universe.Focus;
-                        deep = new DeepView(gpu, pipeline, content, g.Type, g.Name, g.Seed) { Meshes = meshes };
-                        float gy, gp; universe.AngleInFocus(out gy, out gp); deep.SetAngle(gy, gp);   // carry on at the angle you came in at
-                        // no target is forced: the wheel zooms where the mouse points, or click a star to fly to it
-                        universe.HandOff = -1;
+                        deep = new DeepView(gpu, pipeline, content, viewer.TypeOf(row), viewer.NameOf(row), Seed + (ulong)row * 7919UL) { Meshes = meshes };
                     }
                 }
                 else if (!deep.Update(window.Input, clock.Delta, gpu.Width, gpu.Height))
                 {
-                    if (journey && deep.Ascend && universe != null) { deep.Dispose(); deep = null; universe.ReturnFromGalaxy(); }
-                    else if (journey) window.Close();
+                    if (journey) window.Close();
                     else { deep.Dispose(); deep = null; }
                 }
                 else if (deep.HandOff >= 0)
@@ -408,7 +393,6 @@ namespace Universe
                 else if (elements != null && showElements && world != null) scenes.Paint(gpu, clock.Total);
                 else if (elements != null) elements.Draw(gpu, gpu.Width, gpu.Height, clock.Total);
                 else if (planet != null) planet.Draw(gpu, gpu.Width, gpu.Height);
-                else if (deep == null && universe != null) universe.Draw(gpu.Width, gpu.Height, clock.Total);
                 else if (deep == null) viewer.Draw(gpu.Width, gpu.Height, clock.Total); else deep.Draw(gpu.Width, gpu.Height, clock.Total);
                 Universe.Render.GpuLog.Pass = "the card and menus";
                 if (frontman != null && frontman.On && world != null && !showElements && rec == null) frontman.Draw(meshes, window.Input, gpu.Width, gpu.Height);   // (the encoders' sample over the universe, never into a clip; after the views' own chain, so the chain stays the universe's)
@@ -500,7 +484,7 @@ namespace Universe
                 frames++; titleTimer += clock.Delta;
                 if (titleTimer >= 0.5)
                 {
-                    lastTitle = string.Format("{0} · {1:0} fps · universe " + Seed, world != null && !showElements ? world.Title : style != null ? style.Title : microbes != null ? microbes.Title : elements != null ? elements.Title : planet != null ? planet.Title : deep == null ? (universe != null ? universe.Title : viewer.Title) : deep.Title, frames / titleTimer);
+                    lastTitle = string.Format("{0} · {1:0} fps · universe " + Seed, world != null && !showElements ? world.Title : style != null ? style.Title : microbes != null ? microbes.Title : elements != null ? elements.Title : planet != null ? planet.Title : deep == null ? viewer.Title : deep.Title, frames / titleTimer);
                     window.SetTitle(lastTitle);
                     Window.Fps = frames / titleTimer; titleTimer = 0; frames = 0;
                 }
@@ -514,7 +498,6 @@ namespace Universe
             if (deep != null) deep.Dispose();
             if (elements != null) elements.Dispose();
             if (firstHud != null) firstHud.Dispose();
-            if (universe != null) universe.Dispose();
             if (microbes != null) microbes.Dispose();
             if (style != null) style.Dispose();
             viewer.Dispose(); if (planet != null) planet.Dispose(); if (meshes != null) meshes.Dispose(); pipeline.Dispose(); gpu.Dispose();

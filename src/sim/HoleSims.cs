@@ -22,7 +22,7 @@ namespace Universe.Sim
         public long[] Id;                                        // a star's lasting id (its slot in the swarm); a stream parcel: -(the star's id + 1)
         private double[] _ax, _ay, _az;
         public double T; public long Steps;
-        public const int MostSubsteps = 256, StreamParcels = 32;
+        public const int MostSubsteps = 256, StreamParcels = 32, MostBodies = 256;   // (MostBodies: stars and stream parcels together, so the pulls stay cheap)
 
         public HoleSwarm(int cap) { Grow(cap); }
         private void Grow(int cap)
@@ -109,6 +109,12 @@ namespace Universe.Sim
         {
             double x = X[i], y = Y[i], z = Z[i], vx = Vx[i], vy = Vy[i], vz = Vz[i], m = M[i], rs = Rsun[i]; long id = Id[i];
             RemoveAt(i);
+            if (N + StreamParcels > MostBodies)
+            {
+                // too many already moving: its stream is not followed parcel by parcel; its bound half falls to the hole, the rest flung away
+                HoleMass += m * 0.5; if (w != null) { w.Events.Emit(tick, "star.disrupted", WorldValue.OfId(Frame), WorldValue.Of(id), WorldValue.Of(m)); w.Events.Emit(tick, "hole.fed", WorldValue.OfId(Frame), WorldValue.Of(m * 0.5)); }
+                return;
+            }
             double v = Math.Sqrt(vx * vx + vy * vy + vz * vz) + 1e-12, de = FourPi2 * HoleMass * rs / (r * r), dv = de / v;   // (the energy spread over its width, as a spread in speed along its path)
             for (int k = 0; k < StreamParcels; k++)
             {

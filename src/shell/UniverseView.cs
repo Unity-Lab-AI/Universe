@@ -67,6 +67,8 @@ namespace Universe.Shell
         public readonly Universe.Sim.RegionSims Region = new Universe.Sim.RegionSims();
         /// <summary>Galaxies falling together on the world's tick (S2): the pair near you and their test stars.</summary>
         public readonly Universe.Sim.WebSims Falls = new Universe.Sim.WebSims();
+        /// <summary>The stars round the nearest feeding black hole in its N-body on the world's tick (S3).</summary>
+        public readonly Universe.Sim.HoleSims Holes = new Universe.Sim.HoleSims();
         private Frame _sysFrame;
         /// <summary>Where whatever rides the world (the game's state and life) hears it, made once with the world (the world is never
         /// made again in a view). Universe has no body for it.</summary>
@@ -116,7 +118,7 @@ namespace Universe.Shell
             ulong seed = world.Seed;
             // the one world, made in Main with the engine's commands (core/Engine.cs); this view shows it and sends it commands
             World = world; World.TimeSpeeds = TimeSpeeds; if (World.Tick == 0) World.Laws.TimeStep = 2;   // (a new world's time starts at a minute a second: a day of 10 to 40 hours in 10 to 40 minutes)
-            World.AddSim(Stars); Gas = new Universe.Sim.GasSims(World, Stars); World.AddSim(Gas); World.AddSim(Falls); World.AddSim(Region); World.AddSim(Systems); World.AddSim(Planets);
+            World.AddSim(Stars); Gas = new Universe.Sim.GasSims(World, Stars); World.AddSim(Gas); World.AddSim(Falls); World.AddSim(Holes); World.AddSim(Region); World.AddSim(Systems); World.AddSim(Planets);
             World.Events.Hear("law.changed", LawChanged);
             World.Events.Hear("time.changed", e => { int st = (int)e.Args[0].L; if (st > 0) _timeBeforePause = st; MenuChanged = true; });
             using (Universe.Platform.Watchdog.Hold())   // (making the universe can take longer than a stall: the watchdog waits)

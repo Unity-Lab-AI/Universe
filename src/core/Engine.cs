@@ -35,7 +35,7 @@ namespace Universe.Core
             // for now it is only said to have happened, and each effect comes with the simulation it acts through. The game never applies one.
             w.Commands.Register("power.cast", (c, events) =>
             {
-                events.Emit(c.Tick, "power.applied", WorldValue.Of(c.Args[0].S ?? ""), WorldValue.OfId(c.Args[1].Id));
+                events.Emit(c.Tick, "power.applied", WorldValue.Of(c.Args[0].S ?? ""), WorldValue.OfId(c.Args[1].Id), c.Args[2], c.Args[3], c.Args[4], c.Args[5], c.Args[6]);   // (the power, the frame, the spot x y z, its area and strength: what the cast said)
                 return null;
             }, WorldValue.Kinds.Text, WorldValue.Kinds.Id, WorldValue.Kinds.Double, WorldValue.Kinds.Double, WorldValue.Kinds.Double, WorldValue.Kinds.Long, WorldValue.Kinds.Long);
         }

@@ -20,6 +20,11 @@ namespace Universe.Shell
             if (l.Count > 0) buf.Write(arr, l.Count);
         }
 
+        // a grain's face drawn with its detail's place in double precision only when the view is under a hundred-thousandth of the
+        // grain across (single precision holds a grain to about a ten-millionth of its size; doubles cost the card a sixty-fourth of
+        // its speed, and a grain's face filling a 4K screen in them took a frame past the two seconds Windows allows)
+        private const double FineBelow = 1e-5;
+
         /// <summary>Draws the matter at <paramref name="scaleKm"/> (how far above the point you dive into), in view units.</summary>
         public void Draw(Mat4 view, double scaleKm, int w, int h, double time) { Draw(view, scaleKm, w, h, time, null, false); }
 
@@ -104,7 +109,7 @@ namespace Universe.Shell
                     double sx0 = (_fx - st[3]) / rad - _ex * sr2, sy0 = (_fy - _yOff - st[4]) / rad - _ey * sr2, sz0 = (_fz - st[5]) / rad - _ez * sr2;
                     k2[40] = (float)sx0; k2[41] = (float)sy0; k2[42] = (float)sz0; k2[43] = (float)sr2; k2[19] = (float)(sx0 - k2[40]); k2[23] = (float)(sy0 - k2[41]); k2[31] = (float)(sz0 - k2[42]);
                     k2[44] = BitConverter.ToSingle(BitConverter.GetBytes((uint)((long)st[2] & 0xFFFFFFFF)), 0); k2[45] = (float)(rad / Math.Max(1e-30, _scale)); k2[46] = 0; k2[47] = 1; k2[36] = Greyness;   // (no atomic terraces or atoms on a stone: that slot is the layer's height, 0 none)
-                    pipes.Solid.Draw(_stoneBuf, (int)st[0], (int)st[1], k2, 0, 0, w, h);
+                    (sr2 < FineBelow ? pipes.Solid : pipes.Coarse).Draw(_stoneBuf, (int)st[0], (int)st[1], k2, 0, 0, w, h);
                 }
             }
             if (pipes != null && _patchMesh.Count > 0)
@@ -121,7 +126,7 @@ namespace Universe.Shell
                 pc[44] = BitConverter.ToSingle(BitConverter.GetBytes((uint)(_patchKey & 0xFFFFFFFF)), 0); pc[45] = (float)(_patchRad / Math.Max(1e-30, _scale)); pc[46] = (float)(3e-13 / Math.Max(1e-30, _patchRad)); pc[47] = 1; pc[36] = Greyness;   // (one atomic layer, 0.3 nm, in the grain's own units: its terraces)
                 Put(_patchMesh, ref _patchArr, ref _patchBuf);
                 Universe.Render.GpuLog.Pass = "a grain's face, its detail worked out per pixel";
-                pipes.Solid.Draw(_patchBuf, _patchMesh.Count, pc, 0, 0, w, h);
+                (sr < FineBelow ? pipes.Solid : pipes.Coarse).Draw(_patchBuf, _patchMesh.Count, pc, 0, 0, w, h);
             }
             // the glows after every opaque face (the grain's face, its sheet, the stones): they test the depth the faces wrote and
             // never write it, so a glow behind a face is hidden and one in front shows (drawn first, the faces had landed on top of

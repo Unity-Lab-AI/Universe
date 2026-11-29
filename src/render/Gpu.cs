@@ -282,8 +282,8 @@ namespace Universe.Render
         public void CaptureHere()
         {
             ToScreen();                                                                   // (the clip and the picture take what the player sees)
-            if (OverlayInShots && Overlay != null) { try { Overlay(_list, Rtv(_frameIndex), Width, Height); } catch (Exception ex) { Universe.Program.WriteLog("the 2D layer: " + ex.Message); } }
             RecordForClip();
+            if (OverlayInShots && Overlay != null) { try { Overlay(_list, Rtv(_frameIndex), Width, Height); } catch (Exception ex) { Universe.Program.WriteLog("the 2D layer: " + ex.Message); } }   // (after the clip took its picture: the widgets in screenshots, never in a clip)
             if (_capturedEarly || (CaptureNext == null && !GrabNext)) return;
             _earlyCapture = CaptureNext; CaptureNext = null; _earlyGrab = GrabNext; GrabNext = false;
             CopyBack(out _earlyRB, out _earlyPitch); _capturedEarly = true;
@@ -308,7 +308,7 @@ namespace Universe.Render
         /// <summary>Drawn on the screen after the picture is brought to it, each frame (the 2D layer: the widgets): the command list, the
         /// screen's target, its width and height. Not in a clip filmed from the card (that takes the picture before it).</summary>
         public Action<IntPtr, IntPtr, int, int> Overlay;
-        /// <summary>The overlay in screenshots too (a check of the 2D layer: screenshots are otherwise the picture alone).</summary>
+        /// <summary>The overlay in screenshots too (--shot, --shots, --ui-test: so the widgets can be checked in a picture); never in a clip.</summary>
         public bool OverlayInShots;
         public void EndFrame()
         {

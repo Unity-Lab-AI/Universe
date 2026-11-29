@@ -1,0 +1,185 @@
+// Universe · shell · the universe view, its part: powers you can see (one class in several files: src/shell/UniverseView.cs is its
+// start). When a power is applied to the world you are at (power.applied: the power, the world's frame, the spot as a direction from
+// its centre, its area and strength, each 1 to 10), its physical side is drawn there for a few seconds, as glowing points in the planet's
+// own space after its ground: lightning bolts from the cloud base to the ground with a flash; a storm's many; fire a flickering front
+// of flame and rising sparks; cold a white spreading frost; water rain falling; a quake or volcano a shockwave with glowing ash; the
+// life nudges a soft coloured wave across the ground (bloom green, blight grey, plague sickly yellow, cure gold, fertility pink,
+// barren brown); reap a violet sweep with souls of light rising into the sky; a spark of life a burst of gold. The area sets its reach
+// (half a kilometre at 1, doubling each step, 256 km at 10), the strength its brightness and how many. Only drawn, never simulated.
+using System;
+using System.Collections.Generic;
+using Universe.Core;
+using Universe.Render;
+
+namespace Universe.Shell
+{
+    internal sealed partial class UniverseView
+    {
+        private sealed class PowerFx { public string Kind; public ulong Frame; public double X, Y, Z, Rkm, Str, T0, Life; public int Seed; }
+        private readonly List<PowerFx> _powFx = new List<PowerFx>(); private bool _fxHeard; private int _fxSeed;
+        private readonly List<StarVertex> _fxV = new List<StarVertex>(); private UploadBuffer _fxBuf; private int _fxCap;
+
+        /// <summary>What a power looks like, from its name: lightning, storm, fire, cold, water, quake, reap, spark, or a life wave's colour.</summary>
+        private static string FxKind(string p)
+        {
+            p = (p ?? "").ToLowerInvariant();
+            if (p.Contains("reap") || p.Contains("harvest")) return "reap";
+            if (p.Contains("spark")) return "spark";
+            if (p.Contains("lightning") || p.Contains("bolt")) return "lightning";
+            if (p.Contains("storm") || p.Contains("hurricane") || p.Contains("thunder")) return "storm";
+            if (p.Contains("fire") || p.Contains("heat") || p.Contains("burn") || p.Contains("flame")) return "fire";
+            if (p.Contains("cold") || p.Contains("snow") || p.Contains("frost") || p.Contains("ice") || p.Contains("freeze")) return "cold";
+            if (p.Contains("rain") || p.Contains("water") || p.Contains("flood") || p.Contains("sea")) return "water";
+            if (p.Contains("quake") || p.Contains("volcan") || p.Contains("meteor") || p.Contains("impact") || p.Contains("land")) return "quake";
+            if (p.Contains("bloom") || p.Contains("grow") || p.Contains("life")) return "wave:0.35,1,0.45";
+            if (p.Contains("blight") || p.Contains("wither")) return "wave:0.55,0.55,0.5";
+            if (p.Contains("plague") || p.Contains("disease") || p.Contains("sick")) return "wave:0.85,0.9,0.25";
+            if (p.Contains("cure") || p.Contains("heal")) return "wave:1,0.82,0.35";
+            if (p.Contains("fertil")) return "wave:1,0.5,0.75";
+            if (p.Contains("barren") || p.Contains("sterile")) return "wave:0.6,0.42,0.25";
+            return "wave:0.4,0.85,1";
+        }
+
+        // heard once the world is up: every power applied, and the game's spark of life and reaping
+        private void HearPowers()
+        {
+            if (_fxHeard) return; _fxHeard = true;
+            World.Events.Hear("power.applied", e => AddFx(FxKind(e.Args[0].S), e.Args[1].Id, e.Args[2].D, e.Args[3].D, e.Args[4].D, e.Args[5].L, e.Args[6].L));
+            World.Events.Hear("harvest.reaped", e => { if (e.Args.Length >= 6) AddFx("reap", e.Args[0].Id, e.Args[1].D, e.Args[2].D, e.Args[3].D, e.Args[4].L, e.Args[5].L); });
+            World.Events.Hear("life.sparked.at", e => { if (e.Args.Length >= 4) AddFx("spark", e.Args[0].Id, e.Args[1].D, e.Args[2].D, e.Args[3].D, 2, 8); });
+        }
+        private void AddFx(string kind, ulong frame, double x, double y, double z, long area, long strength)
+        {
+            double l = Math.Sqrt(x * x + y * y + z * z); if (l <= 0 || double.IsNaN(l)) return;
+            double a = Math.Max(1, Math.Min(10, area)), s = Math.Max(1, Math.Min(10, strength));
+            var f = new PowerFx { Kind = kind, Frame = frame, X = x / l, Y = y / l, Z = z / l, Rkm = 0.5 * Math.Pow(2, a - 1), Str = s / 10, T0 = _lastDrawTime, Seed = ++_fxSeed };
+            f.Life = kind == "lightning" ? 2.5 : kind == "storm" ? 6 : kind == "reap" ? 5 : kind == "spark" ? 2.5 : 4;
+            _powFx.Add(f); if (_powFx.Count > 40) _powFx.RemoveAt(0);
+        }
+
+        private static double Fh(int seed, int k, int j) { return DetMath.Hash01(DetMath.Hash((ulong)seed, (ulong)k, 0xF7UL), (ulong)j); }
+
+        private void DrawPowers(Mat4 view, Mat4 proj, double cx, double cy, double cz, int w, int h, double time)
+        {
+            HearPowers();
+            for (int i = _powFx.Count - 1; i >= 0; i--) if (time - _powFx[i].T0 > _powFx[i].Life || time < _powFx[i].T0 - 1) _powFx.RemoveAt(i);
+            if (_powFx.Count == 0 || _ground == null || _wBody == null) return;
+            var v = _fxV; v.Clear(); double R = _ground.Radius;
+            foreach (var f in _powFx)
+            {
+                if (f.Frame != _wBody.Id) continue;
+                double age = time - f.T0, life = f.Life, u = age / life, fade = Math.Min(1, age * 4) * Math.Min(1, (life - age) * 1.5);
+                if (fade <= 0) continue;
+                _lifeGround.T = _ground;
+                double gs = _lifeGround.SurfaceKm(f.X, f.Y, f.Z);
+                // two directions along the ground at the spot (east and north), and up
+                double ux = f.X, uy = f.Y, uz = f.Z, ex = -uz, ez = ux, el = Math.Sqrt(ex * ex + ez * ez); if (el < 1e-6) { ex = 1; ez = 0; el = 1; } ex /= el; ez /= el;
+                double nx = uy * ez, ny = uz * ex - ux * ez, nz = -uy * ex;
+                Action<double, double, double, double, float, float, float, float> P = (east, north, up, sizeKm, r, g, b, a) =>
+                {
+                    double px = ux * (gs + up) + ex * east + nx * north, py = uy * (gs + up) + ny * north, pz = uz * (gs + up) + ez * east + nz * north;
+                    v.Add(new StarVertex { X = (float)(px - cx), Y = (float)(py - cy), Z = (float)(pz - cz), Size = (float)sizeKm, R = r * a, G = g * a, B = b * a, A = 1 });
+                };
+                double rk = f.Rkm; float st = (float)(0.4 + 0.6 * f.Str), fd = (float)fade;
+                switch (f.Kind)
+                {
+                    case "lightning":
+                    case "storm":
+                    {
+                        // bolts: each lives a fifth of a second, flickering, from the cloud base (a couple of km up, higher for a wide storm) down a
+                        // jagged path to the ground, with a branch or two; a flash on the cloud and the ground round it
+                        int bolts = f.Kind == "storm" ? (int)(8 + 22 * f.Str) : (int)(2 + 5 * f.Str); double cloud = Math.Min(12, 1.5 + rk * 0.15);
+                        if (f.Kind == "storm") for (int k = 0; k < 60; k++) { double a0 = Fh(f.Seed, k, 1) * 6.283, d0 = Math.Sqrt(Fh(f.Seed, k, 2)) * rk; P(Math.Cos(a0) * d0, Math.Sin(a0) * d0, cloud + Fh(f.Seed, k, 3) * cloud * 0.4, rk * 0.35 + cloud, 0.25f, 0.27f, 0.32f, 0.35f * fd); }   // (the storm's cloud mass, lit from inside)
+                        for (int k = 0; k < bolts; k++)
+                        {
+                            double at = Fh(f.Seed, k, 0) * (life - 0.4), ba = age - at; if (ba < 0 || ba > 0.22) continue;
+                            float flick = (float)(0.6 + 0.4 * Math.Sin(ba * 90 + k));
+                            double a0 = Fh(f.Seed, k, 1) * 6.283, d0 = Math.Sqrt(Fh(f.Seed, k, 2)) * rk * 0.9, bx = Math.Cos(a0) * d0, by = Math.Sin(a0) * d0;
+                            P(bx, by, 0, cloud * 1.6, 0.6f, 0.7f, 1f, 0.5f * flick * st);                     // the flash round its foot
+                            P(bx, by, cloud, cloud * 2.2, 0.55f, 0.6f, 0.9f, 0.35f * flick * st);             // and in the cloud
+                            double x = bx + (Fh(f.Seed, k, 3) - 0.5) * cloud * 0.6, y = by + (Fh(f.Seed, k, 4) - 0.5) * cloud * 0.6, z = cloud;
+                            const int Steps = 14;
+                            for (int s = 1; s <= Steps; s++)
+                            {
+                                double tz = cloud * (1 - s / (double)Steps), jit = cloud * 0.12;
+                                double x1 = bx + (x - bx) * (1 - s / (double)Steps) + (Fh(f.Seed, k * 31 + s, 5) - 0.5) * jit * 2, y1 = by + (y - by) * (1 - s / (double)Steps) + (Fh(f.Seed, k * 31 + s, 6) - 0.5) * jit * 2;
+                                if (s == Steps) { x1 = bx; y1 = by; tz = 0; }
+                                for (int q = 0; q < 6; q++) { double m = q / 6.0; P(x + (x1 - x) * m, y + (y1 - y) * m, z + (tz - z) * m, cloud * 0.03, 0.85f, 0.9f, 1f, 1.2f * flick * st); }
+                                if (s == 5 || s == 9)
+                                {
+                                    // a branch off to the side, fading
+                                    double bx2 = x1 + (Fh(f.Seed, k * 31 + s, 7) - 0.5) * cloud * 0.8, by2 = y1 + (Fh(f.Seed, k * 31 + s, 8) - 0.5) * cloud * 0.8, bz2 = tz - cloud * 0.25;
+                                    for (int q = 0; q < 10; q++) { double m = q / 10.0; P(x1 + (bx2 - x1) * m, y1 + (by2 - y1) * m, tz + (bz2 - tz) * m, cloud * 0.02, 0.7f, 0.8f, 1f, (float)(0.7 * (1 - m)) * flick * st); }
+                                }
+                                x = x1; y = y1; z = tz;
+                            }
+                        }
+                        break;
+                    }
+                    case "reap":
+                    {
+                        // a violet sweep going out across the ground, and souls of light rising from it, swirling, into the sky
+                        double front = rk * Math.Min(1, u * 2.2);
+                        for (int k = 0; k < 140; k++) { double a0 = k * 6.283 / 140; P(Math.Cos(a0) * front, Math.Sin(a0) * front, rk * 0.01, rk * 0.12, 0.45f, 0.15f, 0.7f, 0.45f * fd * st); }
+                        int souls = (int)(60 + 200 * f.Str);
+                        for (int k = 0; k < souls; k++)
+                        {
+                            double born = Fh(f.Seed, k, 0) * 0.5 * life, sa = age - born; if (sa < 0) continue;
+                            double a0 = Fh(f.Seed, k, 1) * 6.283, d0 = Math.Sqrt(Fh(f.Seed, k, 2)) * front, rise = sa * sa * (0.4 + Fh(f.Seed, k, 3)) * Math.Max(1, rk * 0.6), sw = sa * 1.5 + a0;
+                            float lf = (float)Math.Max(0, 1 - sa / (life - born + 0.01));
+                            P(Math.Cos(a0) * d0 + Math.Cos(sw) * rk * 0.05, Math.Sin(a0) * d0 + Math.Sin(sw) * rk * 0.05, rk * 0.02 + rise, Math.Max(0.004, rk * 0.025), 0.85f, 0.9f, 1f, 0.9f * lf * fd * st);
+                        }
+                        break;
+                    }
+                    case "spark":
+                    {
+                        // a burst of gold where life begins: a bright core and motes flying out and up
+                        P(0, 0, 0.01, 0.05 + 0.25 * (1 - u), 1f, 0.85f, 0.4f, (float)(1.5 * (1 - u)) * fd);
+                        for (int k = 0; k < 80; k++) { double a0 = Fh(f.Seed, k, 1) * 6.283, sp = 0.05 + 0.3 * Fh(f.Seed, k, 2), d = sp * Math.Sqrt(u); P(Math.Cos(a0) * d, Math.Sin(a0) * d, 0.01 + sp * u * (1 - u) * 2, 0.008, 1f, 0.9f, 0.5f, (float)(1 - u) * fd); }
+                        break;
+                    }
+                    case "fire":
+                    {
+                        // a flickering front of flame spreading out, sparks and smoke rising from it
+                        double front = rk * Math.Min(1, u * 1.8);
+                        for (int k = 0; k < 220; k++)
+                        {
+                            double a0 = k * 6.283 / 220 + Fh(f.Seed, k, 1) * 0.05, d = front * (0.85 + 0.15 * Fh(f.Seed, k, 2)), fl = 0.5 + 0.5 * Math.Sin(time * 23 + k * 1.7);
+                            P(Math.Cos(a0) * d, Math.Sin(a0) * d, rk * 0.02 * fl, rk * 0.06, 1f, 0.45f, 0.1f, (float)(0.6 + 0.6 * fl) * fd * st);
+                            double sr = ((time * 0.7 + Fh(f.Seed, k, 3)) % 1.0);
+                            P(Math.Cos(a0) * d * 0.95, Math.Sin(a0) * d * 0.95, rk * 0.25 * sr, rk * 0.015, 1f, 0.7f, 0.3f, (float)(1 - sr) * 0.7f * fd * st);
+                        }
+                        for (int k = 0; k < 40; k++) { double a0 = Fh(f.Seed, k, 4) * 6.283, d = Math.Sqrt(Fh(f.Seed, k, 5)) * front; P(Math.Cos(a0) * d, Math.Sin(a0) * d, rk * (0.1 + 0.4 * ((time * 0.2 + Fh(f.Seed, k, 6)) % 1)), rk * 0.25, 0.3f, 0.25f, 0.22f, 0.25f * fd); }
+                        break;
+                    }
+                    case "cold":
+                    case "water":
+                    case "quake":
+                    default:
+                    {
+                        // a soft wave going out across the ground in the power's colour, a glow behind it; rain falls, ash rises, frost settles
+                        float r = 0.4f, g = 0.85f, b = 1f;
+                        if (f.Kind == "cold") { r = 0.85f; g = 0.93f; b = 1f; }
+                        else if (f.Kind == "water") { r = 0.35f; g = 0.6f; b = 1f; }
+                        else if (f.Kind == "quake") { r = 1f; g = 0.55f; b = 0.2f; }
+                        else if (f.Kind.StartsWith("wave:")) { var c3 = f.Kind.Substring(5).Split(','); r = float.Parse(c3[0], System.Globalization.CultureInfo.InvariantCulture); g = float.Parse(c3[1], System.Globalization.CultureInfo.InvariantCulture); b = float.Parse(c3[2], System.Globalization.CultureInfo.InvariantCulture); }
+                        double front = rk * Math.Min(1, u * 1.6);
+                        for (int k = 0; k < 180; k++) { double a0 = k * 6.283 / 180; P(Math.Cos(a0) * front, Math.Sin(a0) * front, rk * 0.01, rk * 0.1, r, g, b, 0.55f * fd * st); }
+                        for (int k = 0; k < 120; k++) { double a0 = Fh(f.Seed, k, 1) * 6.283, d = Math.Sqrt(Fh(f.Seed, k, 2)) * front; P(Math.Cos(a0) * d, Math.Sin(a0) * d, rk * 0.005, rk * 0.12, r, g, b, 0.18f * fd * st); }
+                        if (f.Kind == "water") for (int k = 0; k < 300; k++) { double a0 = Fh(f.Seed, k, 3) * 6.283, d = Math.Sqrt(Fh(f.Seed, k, 4)) * rk, fall = (time * 0.8 + Fh(f.Seed, k, 5)) % 1; for (int q = 0; q < 3; q++) P(Math.Cos(a0) * d, Math.Sin(a0) * d, rk * 0.3 * (1 - fall) + q * rk * 0.01, rk * 0.006, 0.6f, 0.75f, 1f, 0.5f * fd); }
+                        if (f.Kind == "quake") for (int k = 0; k < 150; k++) { double a0 = Fh(f.Seed, k, 3) * 6.283, d = Math.Sqrt(Fh(f.Seed, k, 4)) * rk * 0.3, rise = rk * 0.5 * ((time * 0.3 + Fh(f.Seed, k, 5)) % 1); P(Math.Cos(a0) * d, Math.Sin(a0) * d, rise, rk * 0.05, 1f, 0.4f, 0.1f, (float)(0.7 * (1 - rise / (rk * 0.5))) * fd); }
+                        if (f.Kind == "cold") for (int k = 0; k < 200; k++) { double a0 = Fh(f.Seed, k, 3) * 6.283, d = Math.Sqrt(Fh(f.Seed, k, 4)) * rk, fall = (time * 0.25 + Fh(f.Seed, k, 5)) % 1; P(Math.Cos(a0) * d, Math.Sin(a0) * d, rk * 0.25 * (1 - fall), rk * 0.008, 1f, 1f, 1f, 0.6f * fd); }
+                        break;
+                    }
+                }
+            }
+            int n = v.Count; if (n == 0) return;
+            if (_fxBuf == null || _fxCap < n) { if (_fxBuf != null) _fxBuf.Dispose(); _fxCap = Math.Max(4096, n + n / 2); _fxBuf = new UploadBuffer(_gpu.Device, (long)_fxCap * Stride); }
+            _fxBuf.Write(v.ToArray(), n);
+            var right = new Vec3(view.M11, view.M21, view.M31); var upv = new Vec3(view.M12, view.M22, view.M32);
+            float sky0 = _sky, lz = _lens[2]; _sky = 1; _lens[2] = 0;
+            DrawPoints(_fxBuf, n, view * proj, right, upv, 1f, 0.0006f, w, h, time);
+            _sky = sky0; _lens[2] = lz;
+        }
+    }
+}

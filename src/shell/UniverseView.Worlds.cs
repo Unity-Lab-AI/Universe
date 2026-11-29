@@ -141,7 +141,10 @@ namespace Universe.Shell
                     DrawPoints(_cometBuf, _comaN, sized(ex.ComaKm) * vp, right, up, 1f, 0.0008f / (float)Units.Km(ex.ComaKm), w, h, time, 0f, inC, 0f);
                     DrawPoints(_tailBuf, _tailN, sized(ex.TailKm) * vp, right, up, 1f, 0.0008f / (float)Units.Km(ex.TailKm), w, h, time, 0f, 1f, 0f);
                 }
-                // the body itself, solid stone lit from its star (its camera's place in its own frame, for which faces show)
+                // the body itself, solid stone lit from its star (its camera's place in its own frame, for which faces show): only when it is
+                // half a pixel across or more (a comet is shown by its tail across its whole system, but its nucleus, a few km, is far below a
+                // pixel; drawing every one's 48,000 corners had cost the frame ten million of them, unseen)
+                if (ex.R / Math.Max(1e-30, Math.Sqrt(dx * dx + dy * dy + dz * dz)) * h > 0.5)
                 {
                     var mvp = m * vp; var mc = new float[BillboardPipeline.ConstantCount];
                     mc[0] = mvp.M11; mc[1] = mvp.M12; mc[2] = mvp.M13; mc[3] = mvp.M14; mc[4] = mvp.M21; mc[5] = mvp.M22; mc[6] = mvp.M23; mc[7] = mvp.M24;

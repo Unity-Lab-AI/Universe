@@ -113,12 +113,21 @@ namespace Universe
 
             ContentLibrary content = ContentLibrary.Load("content");
             bool big = Array.IndexOf(args, "--big") >= 0;                      // a full-size check, for pictures at the size the player sees
-            bool native = Array.IndexOf(args, "--native") >= 0;                // a check at the screen's own full resolution, in a normal window
-            var window = native ? new Window(Universe.Shell.PreviewText.AppName, 0, 0, false, true) : new Window(Universe.Shell.PreviewText.AppName, 1600, 900, smokeMs >= 0 && !big);   // timed checks open small and out of the way
+            bool small = Array.IndexOf(args, "--small") >= 0;                  // the small timed-check window, only when asked for
+            { int ci = Array.IndexOf(args, "--clip-frames"); if (ci >= 0)
+            {
+                // --clip-frames <clip> <folder> [every seconds]: pictures from a .cdf97w(.webm) clip, no window, then out (checking a recording without taking the screen)
+                double ev = 30; if (ci + 3 < args.Length) double.TryParse(args[ci + 3], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out ev);
+                try { int n = ci + 2 < args.Length ? Universe.Platform.ClipPlayer.SaveFrames(args[ci + 1], args[ci + 2], ev, WriteLog) : 0; WriteLog("clip frames: " + n + " saved"); }
+                catch (Exception ex) { WriteLog("clip frames: " + ex.Message); }
+                return 0;
+            } }
+            bool native = Array.IndexOf(args, "--native") >= 0 || ((smokeMs >= 0 || shotPath != null || Array.IndexOf(args, "--shots") >= 0) && !small);   // a check at the screen's own full resolution, in a normal window: every timed check and picture opens full size unless --small asks
+            var window = native ? new Window(Universe.Shell.PreviewText.AppName, 0, 0, false, true) : new Window(Universe.Shell.PreviewText.AppName, 1600, 900, small && !big);   // (--small: a timed check small and out of the way)
             { int sci = Array.IndexOf(args, "--scale"); int pct; if (sci >= 0 && sci + 1 < args.Length && int.TryParse(args[sci + 1], out pct)) { window.RenderScale = pct / 100.0; window.Resized = false; } }   // --scale <percent>: render scale
             window.Input.IgnoreReal = smokeMs >= 0;          // timed checks never take the person's keyboard or mouse
             Gpu gpu;
-            try { gpu = new Gpu(window.Handle, window.RenderWidth, window.RenderHeight); Universe.Render.ClipWriters.Device = gpu.Device; var g0 = gpu; Universe.Render.ClipWriters.BeforeCardRelease = () => { g0.Recorder = null; g0.WaitIdle(); }; }   // (the .cdf97w's wavelet runs on the same card)
+            try { gpu = new Gpu(window.Handle, window.RenderWidth, window.RenderHeight); if (shotPath != null || shotsEvery > 0) gpu.OverlayInShots = true;   /* (test pictures show the widgets too) */ Universe.Render.ClipWriters.Device = gpu.Device; var g0 = gpu; Universe.Render.ClipWriters.BeforeCardRelease = () => { g0.Recorder = null; g0.WaitIdle(); }; }   // (the .cdf97w's wavelet runs on the same card)
             catch (Exception ex) { WriteLog("gpu error · " + ex.Message); window.Close(); return 2; }
             // the default sharpness from the graphics card: cards with little video memory of their own start softer, so they stay smooth
             if (Array.IndexOf(args, "--scale") < 0 && gpu.AdapterMemoryMB > 0 && gpu.AdapterMemoryMB < 3000)
@@ -132,37 +141,69 @@ namespace Universe
                 int def = gpu.AdapterMemoryMB <= 0 ? 40 : gpu.AdapterMemoryMB < 1500 ? 25 : gpu.AdapterMemoryMB < 4000 ? 40 : 60;
                 Window.GpuUse = Math.Max(10, Math.Min(90, Settings.Get("gpu-use", def))) / 100.0;
             }
-            BillboardPipeline pipeline; SampleViewer viewer; MeshPipes meshes = null;
-            try
+            BillboardPipeline pipeline = null; SampleViewer viewer = null; MeshPipes meshes = null;
             {
-                // a new universe every launch: its seed from the clock and a fresh GUID, unless --seed N asks for one again
-                int si = Array.IndexOf(args, "--seed"); ulong given;
-                Seed = si >= 0 && si + 1 < args.Length && ulong.TryParse(args[si + 1], out given) ? given
-                    : (ulong)DateTime.UtcNow.Ticks ^ BitConverter.ToUInt64(Guid.NewGuid().ToByteArray(), 0);
-                WriteLog("universe seed " + Seed + " (play it again with --seed " + Seed + ")");
-                pipeline = new BillboardPipeline(gpu.Device);
-                meshes = new MeshPipes(gpu, pipeline.RootSignature);
-                Universe.Gen.PlanetTerrain.LoadFields(content);
+                // the program's own making (its shaders compiled, the samples set up): on a thread of its own while the window shows
+                // "Making the universe" in our own letters, never a dark frozen window for the seconds the shaders take
+                Exception setupErr = null; Universe.Render.Ui2D earlyUi = null;
+                try { earlyUi = new Universe.Render.Ui2D(gpu.Device); } catch (Exception ex) { WriteLog("the early screen: " + ex.Message); }
+                var setup = new System.Threading.Thread(() =>
                 {
-                    // the stored waveforms onto the card, once: the detail worked out per pixel reads them there
-                    var wd0 = Universe.Core.Waveform.All(); var pal = Universe.Gen.GrainField.Palette(); var wd = new float[wd0.Length + pal.Length]; Array.Copy(wd0, wd, wd0.Length); Array.Copy(pal, 0, wd, wd0.Length, pal.Length);   // and after them every ground mix's minerals, for the grains worked out on the card
-                    var packed = new StarVertex[(wd.Length + 7) / 8];
-                    for (int q = 0; q < packed.Length; q++)
+                    try
                     {
-                        Func<int, float> at = k => q * 8 + k < wd.Length ? wd[q * 8 + k] : 0f;
-                        packed[q] = new StarVertex { X = at(0), Y = at(1), Z = at(2), Size = at(3), R = at(4), G = at(5), B = at(6), A = at(7) };
+                        // a new universe every launch: its seed from the clock and a fresh GUID, unless --seed N asks for one again
+                        int si = Array.IndexOf(args, "--seed"); ulong given;
+                        Seed = si >= 0 && si + 1 < args.Length && ulong.TryParse(args[si + 1], out given) ? given
+                            : (ulong)DateTime.UtcNow.Ticks ^ BitConverter.ToUInt64(Guid.NewGuid().ToByteArray(), 0);
+                        WriteLog("universe seed " + Seed + " (play it again with --seed " + Seed + ")");
+                        pipeline = new BillboardPipeline(gpu.Device);
+                        meshes = new MeshPipes(gpu, pipeline.RootSignature);
+                        Universe.Gen.PlanetTerrain.LoadFields(content);
+                        {
+                            // the stored waveforms onto the card, once: the detail worked out per pixel reads them there
+                            var wd0 = Universe.Core.Waveform.All(); var pal = Universe.Gen.GrainField.Palette(); var wd = new float[wd0.Length + pal.Length]; Array.Copy(wd0, wd, wd0.Length); Array.Copy(pal, 0, wd, wd0.Length, pal.Length);   // and after them every ground mix's minerals, for the grains worked out on the card
+                            var packed = new StarVertex[(wd.Length + 7) / 8];
+                            for (int q = 0; q < packed.Length; q++)
+                            {
+                                Func<int, float> at = k => q * 8 + k < wd.Length ? wd[q * 8 + k] : 0f;
+                                packed[q] = new StarVertex { X = at(0), Y = at(1), Z = at(2), Size = at(3), R = at(4), G = at(5), B = at(6), A = at(7) };
+                            }
+                            _waveBuf = new UploadBuffer(gpu.Device, (long)packed.Length * System.Runtime.InteropServices.Marshal.SizeOf(typeof(StarVertex)));
+                            _waveBuf.Write(packed, packed.Length); MeshDrawer.WaveAddress = _waveBuf.GpuAddress;
+                        }
+                        viewer = new SampleViewer(gpu, pipeline, meshes, content, Seed);
+                        // the showcase film made ready here too (its coder on the card compiled while the screen shows the making), so it films from the first frame after
+                        if (Array.IndexOf(args, "--showcase") >= 0 && recordTour != null) { try { Universe.Render.ClipWriters.Seed = Seed; Universe.Render.ClipWriters.Tour = "grand-tour"; rec = OpenClip = Universe.Render.ClipWriters.Open(recordTour, gpu.Width, gpu.Height); WriteLog("showcase: filming from the making of the universe · " + recordTour); } catch (Exception ex) { WriteLog("record error · " + ex.Message); } recordTour = null; }
                     }
-                    _waveBuf = new UploadBuffer(gpu.Device, (long)packed.Length * System.Runtime.InteropServices.Marshal.SizeOf(typeof(StarVertex)));
-                    _waveBuf.Write(packed, packed.Length); MeshDrawer.WaveAddress = _waveBuf.GpuAddress;
+                    catch (Exception ex) { setupErr = ex; }
+                }, 64 << 20) { IsBackground = true, Name = "the program's making" };
+                var sw0 = System.Diagnostics.Stopwatch.StartNew();
+                if (earlyUi != null) gpu.Overlay = (list, rtv, w, h) =>
+                {
+                    double t = sw0.Elapsed.TotalSeconds; float sz = Math.Max(24, h / 30f);
+                    earlyUi.Begin(w, h); string title = "Making the universe"; float tw = earlyUi.Measure(title, sz, Universe.Render.UiWeight.Light);
+                    earlyUi.Text((w - tw) / 2, h * 0.45f, title, sz, 0.85f, 0.92f, 1f, 1, Universe.Render.UiWeight.Light);
+                    float bw = Math.Min(w * 0.4f, 900), bx = (w - bw) / 2, by = h * 0.45f + sz * 1.6f; float share = (float)Math.Min(0.95, 1 - Math.Exp(-t / 6));
+                    earlyUi.RoundRect(bx, by, bw, 4, 2, 0.2f, 0.3f, 0.4f, 0.6f); earlyUi.RoundRect(bx, by, bw * share, 4, 2, 0.4f, 0.85f, 1f, 1);
+                    earlyUi.End(list, rtv);
+                };
+                setup.Start();
+                while (setup.IsAlive)
+                {
+                    if (!window.Pump()) break;
+                    watchdog.Beat();
+                    try { gpu.BeginFrame(0.005f, 0.006f, 0.012f); gpu.EndFrame(); } catch (Exception ex) { WriteLog("the early screen: " + ex.Message); System.Threading.Thread.Sleep(30); }
                 }
-                viewer = new SampleViewer(gpu, pipeline, meshes, content, Seed);
+                setup.Join();
+                gpu.Overlay = null; if (earlyUi != null) { gpu.WaitIdle(); earlyUi.Dispose(); }
+                if (setupErr != null) { WriteLog("setup error · " + setupErr.Message); gpu.Dispose(); window.Close(); return 2; }
+                WriteLog("the program made in " + sw0.Elapsed.TotalSeconds.ToString("0.0") + " s, its making shown");
             }
-            catch (Exception ex) { WriteLog("setup error · " + ex.Message); gpu.Dispose(); window.Close(); return 2; }
 
             double titleTimer = 0; int frames = 0; bool firstFrame = true;
             double nextAsk = tryEvery > 0 ? tryEvery : double.MaxValue;
             int menuSet = -1; bool menuDirty = true; string lastTitle = "";
-            string endReason = "closed normally";
+            string endReason = "closed normally"; bool showcase = Array.IndexOf(args, "--showcase") >= 0;   // (the game's showcase film: landing page, a new universe, the god's tour)
             DeepView deep = null;
             PlanetView planet = null;
             if (openSet > 0) viewer.ShowSet(openSet);
@@ -194,7 +235,12 @@ namespace Universe
             if (handed != null && Universe.Render.UniverseClipReader.Is(handed)) { try { var rc = new Universe.Render.UniverseClipReader(handed); if (rc.Seed.HasValue) Seed = rc.Seed.Value; Universe.Platform.Launcher.ReplayClip = handed; WriteLog("universe clip handed over: " + handed + ", seed " + Seed); } catch (Exception ex) { WriteLog("universe clip: " + ex.Message); handed = null; } }
             bool waveHanded = false;
             if (handed != null && Universe.Platform.Launcher.ReplayClip == null) { Universe.Platform.ClipPlayer.Play(window.Handle, handed, () => watchdog.Beat()); waveHanded = true; }
-            bool landing = args.Length == 0 || waveHanded; landing = landing && PreviewBuild;                            // a plain launch: the landing page first
+            bool landing = args.Length == 0 || waveHanded; landing = landing && PreviewBuild;
+#if !UNIVERSE
+            bool attract = args.Length == 0 || Array.IndexOf(args, "--showcase") >= 0; landing = landing && !attract; Window.Plain = true;   // (every launch of the game as a player sees it: no menu bar, a plain title)   // (and as a player sees it: no menu bar, a plain title)   // (the game's plain launch: its own landing page over the drifting universe, never the start window)
+#else
+            bool attract = false;
+#endif                            // a plain launch: the landing page first
             Universe.Shell.FrontmanCompare frontman = null; bool frontWanted = false; Universe.Render.UniverseClipPlayer clipPlayer = null;   // (a clip of the universe itself, played through the universe made again)
             Universe.Platform.Launcher.Choice landed = Universe.Platform.Launcher.Choice.Begin;
             if (landing)
@@ -211,14 +257,49 @@ namespace Universe
                 // and those seconds were a black window
                 try { firstHud = new Universe.Shell.ScaleHud(gpu.Device); gpu.BeginFrame(0.005f, 0.006f, 0.012f); firstHud.DrawLoading(meshes, gpu.Width, gpu.Height, 0, new[] { "Making the universe", "the first galaxies, from the seed" }); gpu.EndFrame(); } catch { }
             }
-            UniverseView world = Array.IndexOf(args, "--world") >= 0 || PreviewBuild || openEncoders || journey ? new UniverseView(gpu, pipeline, meshes, content, NewWorld(Seed)) { AutoPath = Array.IndexOf(args, "--autopath") >= 0, AutoNebula = Array.IndexOf(args, "--autonebula") >= 0 } : null;   // the universe: one camera through every scale
+            UniverseView world = null;
+            if (Array.IndexOf(args, "--world") >= 0 || PreviewBuild || openEncoders || journey)
+            {
+                // the universe made on a thread of its own while the window goes on: its making shown (the loading screen, drawn every
+                // frame and filmed when a showcase is filmed), never one frozen frame for the seconds the first galaxies take
+                UniverseView made = null; Exception madeErr = null; var worldNow = NewWorld(Seed);
+                var maker = new System.Threading.Thread(() => { try { made = new UniverseView(gpu, pipeline, meshes, content, worldNow) { AutoPath = Array.IndexOf(args, "--autopath") >= 0, AutoNebula = Array.IndexOf(args, "--autonebula") >= 0 }; } catch (Exception ex) { madeErr = ex; } }, 64 << 20) { IsBackground = true, Name = "the universe's making" };
+                if (Array.IndexOf(args, "--showcase") >= 0 && recordTour != null)
+                {
+                    // the showcase film begins here, with the making
+                    try { Universe.Render.ClipWriters.Seed = Seed; Universe.Render.ClipWriters.Tour = "grand-tour"; rec = OpenClip = Universe.Render.ClipWriters.Open(recordTour, gpu.Width, gpu.Height); WriteLog("showcase: filming from the making of the universe · " + recordTour); } catch (Exception ex) { WriteLog("record error · " + ex.Message); }
+                    recordTour = null;
+                }
+                maker.Start();
+                var making = System.Diagnostics.Stopwatch.StartNew(); double lastT = 0;
+                while (maker.IsAlive)
+                {
+                    if (!window.Pump()) break;
+                    watchdog.Beat();
+                    double t = making.Elapsed.TotalSeconds, dt = t - lastT; lastT = t;
+                    try
+                    {
+                        { var cr = rec as Universe.Render.ICardRecorder; bool onCard = cr != null && ((rec is Universe.Render.Cdf97wWriter && ((Universe.Render.Cdf97wWriter)rec).OnCard) || (rec is Universe.Render.UniverseClipWriter && ((Universe.Render.UniverseClipWriter)rec).OnCard)); gpu.Recorder = onCard ? cr : null; }
+                        { var uc = rec as Universe.Render.UniverseClipWriter; if (uc != null) { uc.Paused = false; uc.Advance(dt); } }
+                        gpu.BeginFrame(0.005f, 0.006f, 0.012f);
+                        if (firstHud == null) firstHud = new Universe.Shell.ScaleHud(gpu.Device);
+                        firstHud.DrawLoading(meshes, gpu.Width, gpu.Height, Math.Min(0.95, 1 - Math.Exp(-t / 12)), new[] { "Making the universe", "the first galaxies, from the seed" });
+                        gpu.CaptureHere(); gpu.EndFrame();
+                    }
+                    catch (Exception ex) { WriteLog("the making's screen: " + ex.Message); System.Threading.Thread.Sleep(30); }
+                }
+                maker.Join();
+                if (madeErr != null) throw madeErr;
+                world = made;
+                WriteLog("the universe made in " + making.Elapsed.TotalSeconds.ToString("0.0") + " s, its making shown");
+            }   // the universe: one camera through every scale
             // the scene stack (docs/SCENES.md): today the universe view is its one scene; the samples and the journey's views follow it there
             var scenes = new Universe.Platform.Scenes(world != null ? world.World : null); Universe.Shell.UniverseScene worldScene = null;
 #if !UNIVERSE
             // the game beside the world (src/game, the game's: the god's souls, powers and stages), never inside it; made fresh with each new world
             var game = world != null ? new Universe.Game.GameState(world.World, content, WriteLog) : null;
 #endif
-            if (world != null) { worldScene = new Universe.Shell.UniverseScene(world); scenes.Push(worldScene); scenes.Settle(); }
+            if (world != null) { worldScene = new Universe.Shell.UniverseScene(world); scenes.Push(worldScene); scenes.Settle(); if (attract) world.Attract = true; }
             if (world != null && Universe.Platform.Launcher.ReplayClip != null) { try { clipPlayer = new Universe.Render.UniverseClipPlayer(new Universe.Render.UniverseClipReader(Universe.Platform.Launcher.ReplayClip)); } catch (Exception ex) { WriteLog("universe clip: " + ex.Message); } }
             if (openEncoders && world != null) frontman = new Universe.Shell.FrontmanCompare(gpu.Device) { On = true };   // (a sample, opened on its own; never part of the game)
             if (landing && landed == Universe.Platform.Launcher.Choice.Tour && world != null)
@@ -232,6 +313,7 @@ namespace Universe
                 }
             }
             if (testVisit && world != null && Array.IndexOf(args, "--tour") < 0) world.StartTour("visit");   // (the visit test in the one world: a galaxy, then a star system in it, content/tours/visit.unt)
+            if (world != null && Array.IndexOf(args, "--ground") >= 0 && Array.IndexOf(args, "--tour") < 0) world.StartTour("ground");   // (the test flight down to a world's ground, a few hundred metres over its sea, held there: content/tours/ground.unt)
             { int ti = Array.IndexOf(args, "--tour"); if (world != null && ti >= 0) world.StartTour(ti + 1 < args.Length && !args[ti + 1].StartsWith("--") ? args[ti + 1] : "grand-tour"); }   // a tour (content/tours/name.unt)
             if (journey && Array.IndexOf(args, "--test-system") >= 0) { deep = new DeepView(gpu, pipeline, content, viewer.TypeOf(0), viewer.NameOf(0), Seed); deep.TestJourney(gpu.Width, gpu.Height); }
             if (testDeep >= 0) deep = new DeepView(gpu, pipeline, content, viewer.TypeOf(testDeep), viewer.NameOf(testDeep), Seed + (ulong)testDeep * 7919UL) { Meshes = meshes };
@@ -246,6 +328,23 @@ namespace Universe
                 // the review menu: rebuilt whenever the set or the keepers change
                 if (world != null) { if (menuDirty || world.MenuChanged) { Window.TimeNames = UniverseView.TimeNames; Window.TimeStep = world.TimeStep; Window.Bookmarks = world.BookmarkNames; Window.Waypoints = world.WaypointsOn; window.SetWorldMenu(world.ScaleOn); menuDirty = false; world.MenuChanged = false; } }
                 else if (viewer.Set != menuSet || menuDirty) { window.SetReviewMenu(viewer.KeeperLabels(), viewer.KeeperTicks()); menuSet = viewer.Set; menuDirty = false; }
+                if (world != null && world.ReplaceRequested)
+                {
+                    // a saved world or a new universe asked for from inside (the game's menu): this one let go and a whole new view made
+                    // between frames, as a new seed has always been made; then what the asker wants done with it (the saved sims put back)
+                    var then = world.AfterReplace; var loaded = world.LoadRequested; ulong? seed = world.NewUniverseRequested;
+                    // (a clip being filmed goes on into the new view: one film)
+                    scenes.Clear(); worldScene = null; world.Dispose(); world = null; clipPlayer = null;
+                    if (loaded == null) { Seed = seed.Value; WriteLog("universe seed " + Seed + " (a new universe, asked for in the game)"); } else { Seed = loaded.Seed; WriteLog("a saved world opened (seed " + Seed + ", tick " + loaded.Tick + ")"); }
+                    try { if (firstHud == null) firstHud = new Universe.Shell.ScaleHud(gpu.Device); gpu.BeginFrame(0.005f, 0.006f, 0.012f); firstHud.DrawLoading(meshes, gpu.Width, gpu.Height, 0, new[] { "Making the universe", loaded != null ? "from the save" : "a new one, from its seed" }); gpu.EndFrame(); } catch { }
+                    world = new UniverseView(gpu, pipeline, meshes, content, loaded ?? NewWorld(Seed));
+                    scenes = new Universe.Platform.Scenes(world.World); worldScene = new Universe.Shell.UniverseScene(world); scenes.Push(worldScene); scenes.Settle();
+#if !UNIVERSE
+                    game = new Universe.Game.GameState(world.World, content, WriteLog);
+#endif
+                    if (then != null) { try { then(world); } catch (Exception ex) { WriteLog("after the new world: " + ex.Message); } }
+                    menuDirty = true;
+                }
                 int cmd = window.MenuCommand; window.MenuCommand = 0;
                 bool askNow = false;
                 if (cmd == Window.CmdExit) { endReason = "closed with the Exit button"; window.Close(); }
@@ -336,7 +435,8 @@ namespace Universe
                 if (clickAt >= 0 && clock.Total >= clickAt) { window.Input.MouseX = (int)(clickX * gpu.Width); window.Input.MouseY = (int)(clickY * gpu.Height); window.Input.LeftClicked = true; clickAt = -1; }
                 window.Input.Glide(clock.Delta, window.Input.IsDown(0x11));      // the wheel glides in smoothly; hold Ctrl: eight times as fast, in every view
                 if (showElements && window.Input.WasPressed(0x1B)) { scenes.Pop(); scenes.Settle(); showElements = false; }   // Escape: back from the periodic table to the universe, where you were
-                if (world != null && !showElements) { if (clipPlayer != null) { clipPlayer.Before(world, clock.Delta); world.ClipNote = clipPlayer.Note; } world.World.Run(clock.Delta); scenes.Step(new Universe.Platform.InputFrame(window.Input, gpu.Width, gpu.Height), clock.Delta); if (worldScene != null && worldScene.WantsClose) window.Close();   /* (the world stepped by the clock, then the scenes) */ { var uc = rec as Universe.Render.UniverseClipWriter; if (uc != null) { uc.Paused = recForTour && (world.TourPaused || world.Loading); if (!uc.Paused) { uc.Advance(clock.Delta); uc.Point(world); uc.Camera = world.CameraNow(); } } } if (clipPlayer != null) { clipPlayer.After(world); world.ClipNote = clipPlayer.Note; if (clipPlayer.Finished) { WriteLog("universe clip played to its end (" + clipPlayer.Mismatches + " frames whose scene was not the one recorded)"); clipPlayer = null; world.ClipNote = null; } } }   // (the universe clip: the camera's point each frame, no pixels)
+                if (world != null && !showElements) world.Ui.Route(window.Input);   // (the widgets take the mouse first: what they take, the world never sees)
+                if (world != null && !showElements) { if (clipPlayer != null) { clipPlayer.Before(world, clock.Delta); world.ClipNote = clipPlayer.Note; } Universe.Render.GpuLog.Pass = "the world's tick"; world.World.Run(clock.Delta); Universe.Render.GpuLog.Pass = "the view's step"; scenes.Step(new Universe.Platform.InputFrame(window.Input, gpu.Width, gpu.Height), clock.Delta); if (worldScene != null && worldScene.WantsClose) window.Close();   /* (the world stepped by the clock, then the scenes) */ { var uc = rec as Universe.Render.UniverseClipWriter; if (uc != null) { uc.Paused = recForTour && (world.TourPaused || world.Loading); if (!uc.Paused) { uc.Advance(clock.Delta); uc.Point(world); uc.Camera = world.CameraNow(); } } } if (clipPlayer != null) { clipPlayer.After(world); world.ClipNote = clipPlayer.Note; if (clipPlayer.Finished) { WriteLog("universe clip played to its end (" + clipPlayer.Mismatches + " frames whose scene was not the one recorded)"); clipPlayer = null; world.ClipNote = null; } } }   // (the universe clip: the camera's point each frame, no pixels)
                 else if (style != null) style.Update(window.Input, clock.Delta, gpu.Width, gpu.Height);
                 else if (microbes != null) microbes.Update(window.Input, clock.Delta);
                 else if (elements != null && showElements && world != null) { world.World.Run(clock.Delta); scenes.Step(new Universe.Platform.InputFrame(window.Input, gpu.Width, gpu.Height), clock.Delta); }   // (the table on the stack over the universe; the world goes on under it)
@@ -411,6 +511,8 @@ namespace Universe
                     if (inp.WasPressed(0x78)) wantRecord = true;
                     if (inp.WasPressed('T') && world != null && !world.Touring) wantTour = true;
                     if (wantTour && world != null) { if (world.Touring) world.StopTour(); else if (world.TourPaused) world.ResumeTour(); else world.StartTour("grand-tour"); wantTour = false; menuDirty = true; }
+                    // --showcase with --record: the film from the very first frame (the landing page), never paused, saved whole when the window closes
+                    if (showcase && recordTour != null && world != null && rec == null) { try { Universe.Render.ClipWriters.Seed = Seed; Universe.Render.ClipWriters.Tour = "grand-tour"; rec = OpenClip = Universe.Render.ClipWriters.Open(recordTour, gpu.Width, gpu.Height); WriteLog("showcase: filming from the first frame · " + recordTour); } catch (Exception ex) { WriteLog("record error · " + ex.Message); } recordTour = null; }
                     if (recordTour != null && world != null && world.Touring && rec == null && !recForTour) { try { Universe.Render.ClipWriters.Seed = Seed; Universe.Render.ClipWriters.Tour = "grand-tour"; rec = OpenClip = Universe.Render.ClipWriters.Open(recordTour, gpu.Width, gpu.Height); recForTour = true; } catch (Exception ex) { WriteLog("record error · " + ex.Message); recordTour = null; } }
                     if (recForTour && world != null && !world.Touring && !(world.TourPaused && !world.TourFinished)) { if (rec != null) { rec.Dispose(); WriteLog("clip saved · " + rec.Path); rec = null; } recForTour = false; recordTour = null; menuDirty = true; }
                     if (wantRecord)

@@ -180,7 +180,7 @@ namespace Universe.Shell
                 {
                     for (int q = 0; q < 40; q++) { double tm = (t0 + t1) * 0.5; if (above(tm) > 0) t0 = tm; else t1 = tm; }
                     double hx = x + dir.X * t1, hy = y + dir.Y * t1, hz = z + dir.Z * t1, l = Math.Sqrt(hx * hx + hy * hy + hz * hz);
-                    _tKind = 3; _tx = hx / l; _ty = hy / l; _tz = hz / l; _tName = "a spot on " + GroundKind(); return;
+                    _tKind = 3; _tx = hx / l; _ty = hy / l; _tz = hz / l; _tName = "a spot on " + GroundKind(); GroundClicked(_tx, _ty, _tz); return;
                 }
             }
             if (_system != null)
@@ -366,7 +366,9 @@ namespace Universe.Shell
             LightFromStar();                                                                // (the star as it burns: stepped by the world's tick in Main)
             Mark();
             LoadProgress(dt);
-            if (Loading) input.Hold();                                                  // (the controls wait while the universe is made)
+            if (QuitRequested) return false;                                            // (the game's Quit)
+            if (Loading) input.Hold();
+            if (_attract) AttractStep(input, dt);                                      // (behind a landing page: a slow drift, the controls held)                                                  // (the controls wait while the universe is made)
             if (_pausedTour != null)
             {
                 // a paused tour: T carries it on (the T key and the menu, as they start it), R starts it again, Backspace lets it go
@@ -477,7 +479,7 @@ namespace Universe.Shell
             if (input.RightClicked) { _matter.Unpick(); if (_spaceScale <= 0) { _tKind = -1; _tName = ""; } }   // lets go of everything picked (in a nebula's gas the nebula stays where you are)                    // right click: let go of what you picked
             if (input.WasPressed(0x48)) { _hud.Visible = !_hud.Visible; MenuChanged = true; }   // H: the scale on screen, on or off
             if (input.WasPressed(0x42) && (_matterScale > 0 || _spaceScale > 0)) _matter.PickNearest("bonded-atom");   // B: glide across the bond to the next atom
-            if (input.WasPressed(Win32.VK_ESCAPE)) return false;
+            if (input.WasPressed(Win32.VK_ESCAPE)) { bool handled = false; EscapePressed(ref handled); if (!handled) return false; }   // (the game's pause menu first, if it has one)
             if (input.LeftDown && (input.MouseDX != 0 || input.MouseDY != 0))
             {
                 // one rule for dragging at every scale: the camera goes the way the mouse goes (drag down, the view pans down;

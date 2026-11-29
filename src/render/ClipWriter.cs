@@ -254,14 +254,14 @@ namespace Universe.Render
         {
             try
             {
-                var frames = new System.Collections.Generic.List<byte[]>(); var keys = new System.Collections.Generic.List<bool>(); var times = new System.Collections.Generic.List<uint>();
+                System.Collections.Generic.IList<byte[]> frames = null; SpooledFrames spool = null; var keys = new System.Collections.Generic.List<bool>(); var times = new System.Collections.Generic.List<uint>();
                 int vw, vh; string how;
-                if (_cardTrack != null) { _cardTrack.Finish(frames, keys, times); vw = _cardTrack.Width; vh = _cardTrack.Height; how = " (coded on the graphics card" + (_cardTrack.Repeated > 0 ? ", " + _cardTrack.Repeated + " repeating the last to hold the cap" : "") + ")"; }
-                else { _video.Finish(frames, keys, times); vw = _video.Width; vh = _video.Height; how = _video.Dropped > 0 ? " (" + _video.Dropped + " let go while the coders were full)" : ""; }
+                if (_cardTrack != null) { frames = spool = _cardTrack.Finish(keys, times); vw = _cardTrack.Width; vh = _cardTrack.Height; how = " (coded on the graphics card" + (_cardTrack.Repeated > 0 ? ", " + _cardTrack.Repeated + " repeating the last to hold the cap" : "") + ")"; }
+                else { var fl = new System.Collections.Generic.List<byte[]>(); frames = fl; _video.Finish(fl, keys, times); vw = _video.Width; vh = _video.Height; how = _video.Dropped > 0 ? " (" + _video.Dropped + " let go while the coders were full)" : ""; }
                 var recs = System.IO.File.ReadAllBytes(_part);
                 WebmFile.Write(Path, "V_VP9", null, vw, vh, frames, times, keys, (uint)Ms(), recs, AttachName, "application/x-cdf97w");
                 System.IO.File.Delete(_part);
-                Universe.Program.WriteLog("cdf97w: " + frames.Count + " pictures in its track" + how + ", the universe's records attached");
+                Universe.Program.WriteLog("cdf97w: " + frames.Count + " pictures in its track" + how + ", the universe's records attached"); if (spool != null) spool.Dispose();   // (the film's spool let go: its file goes with it)
             }
             catch (Exception ex) { Universe.Program.WriteLog("cdf97w: its picture track could not be written (" + ex.Message + "); the universe's records are kept in " + _part); }
             lock (Finishing) Finishing.Remove(System.Threading.Thread.CurrentThread);

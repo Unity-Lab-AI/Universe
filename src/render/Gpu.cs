@@ -226,6 +226,7 @@ namespace Universe.Render
         /// <summary>Starts a frame and clears the screen to a color.</summary>
         public void BeginFrame(float r, float g, float b)
         {
+            _overlaid = false;                                                            // (the 2D layer not yet drawn this frame)
             // the card finishes the last frame while the next one's game work runs (the world, the tour, the simulation): only
             // here, before the frame's commands are recorded again, is it waited for, so the processor and the card work at once
             // instead of taking turns
@@ -282,7 +283,7 @@ namespace Universe.Render
         public void CaptureHere()
         {
             ToScreen();                                                                   // (the clip and the picture take what the player sees)
-            if (OverlayInShots && Overlay != null) { try { Overlay(_list, Rtv(_frameIndex), Width, Height); } catch (Exception ex) { Universe.Program.WriteLog("the 2D layer: " + ex.Message); } }
+            DrawOverlay();                                                                // (the 2D layer first: the clip and the picture are the screen exactly as shown, every panel in them)
             RecordForClip();
             if (_capturedEarly || (CaptureNext == null && !GrabNext)) return;
             _earlyCapture = CaptureNext; CaptureNext = null; _earlyGrab = GrabNext; GrabNext = false;
@@ -305,15 +306,51 @@ namespace Universe.Render
                 StateBefore = D3D12.RESOURCE_STATE_COPY_SOURCE, StateAfter = D3D12.RESOURCE_STATE_RENDER_TARGET };
             _barrier(_list, 1, ref back);
         }
+        // the picture behind the 2D layer, copied where the card's shaders can read it (a frosted panel blurs it): rows of pitch bytes, four to a pixel
+        private IntPtr _backdrop; private long _backdropBytes; private bool _backdropReadable;
+        [UnmanagedFunctionPointer(CallingConvention.StdCall)] private delegate ulong BackdropAddressFn(IntPtr self); // resource 11
+        /// <summary>Copies the picture now on the screen into a buffer the card's shaders read (RGBA, a byte each, rows of
+        /// <paramref name="pitch"/> bytes), within the frame's own list; its address on the card. For the 2D layer's frosted glass.</summary>
+        public ulong Backdrop(out uint pitch)
+        {
+            pitch = (uint)((Width * 4 + 255) & ~255); long bytes = (long)pitch * Height;
+            if (_backdrop == IntPtr.Zero || _backdropBytes != bytes)
+            {
+                if (_backdrop != IntPtr.Zero) { WaitForGpu(); Com.Release(ref _backdrop); }
+                var heap = new HeapProps { Type = 1, CreateMask = 1, VisibleMask = 1 };
+                var desc = new ResDesc { Dimension = 1, Width = (ulong)bytes, Height = 1, Depth = 1, Mips = 1, SampleCount = 1, Layout = 1 };
+                Guid iid = D3D12.IID_ID3D12Resource;
+                Com.Check(Com.Method<CreateCommittedResourceFn>(_device, 27)(_device, ref heap, 0, ref desc, D3D12.RESOURCE_STATE_COPY_DEST, IntPtr.Zero, ref iid, out _backdrop), "CreateCommittedResource(backdrop)");
+                _backdropBytes = bytes; _backdropReadable = false;
+            }
+            if (_backdropReadable) { var toDest = new D3D12.TransitionBarrier { Resource = _backdrop, Subresource = 0xFFFFFFFF, StateBefore = 0xC0, StateAfter = D3D12.RESOURCE_STATE_COPY_DEST }; _barrier(_list, 1, ref toDest); }
+            var toCopy = new D3D12.TransitionBarrier { Resource = _backBuffers[_frameIndex], Subresource = 0xFFFFFFFF, StateBefore = D3D12.RESOURCE_STATE_RENDER_TARGET, StateAfter = D3D12.RESOURCE_STATE_COPY_SOURCE };
+            _barrier(_list, 1, ref toCopy);
+            var src = new D3D12.TextureCopyLocation { Resource = _backBuffers[_frameIndex], Type = 0, SubresourceIndex = 0 };
+            var dst = new D3D12.TextureCopyLocation { Resource = _backdrop, Type = 1, Offset = 0, Format = D3D12.DXGI_FORMAT_R8G8B8A8_UNORM, Width = (uint)Width, Height = (uint)Height, Depth = 1, RowPitch = pitch };
+            Com.Method<D3D12.CopyTextureRegionFn>(_list, 16)(_list, ref dst, 0, 0, 0, ref src, IntPtr.Zero);
+            var back = new D3D12.TransitionBarrier { Resource = _backBuffers[_frameIndex], Subresource = 0xFFFFFFFF, StateBefore = D3D12.RESOURCE_STATE_COPY_SOURCE, StateAfter = D3D12.RESOURCE_STATE_RENDER_TARGET };
+            _barrier(_list, 1, ref back);
+            var toRead = new D3D12.TransitionBarrier { Resource = _backdrop, Subresource = 0xFFFFFFFF, StateBefore = D3D12.RESOURCE_STATE_COPY_DEST, StateAfter = 0xC0 };   // (read by every shader stage)
+            _barrier(_list, 1, ref toRead); _backdropReadable = true;
+            return Com.Method<BackdropAddressFn>(_backdrop, 11)(_backdrop);
+        }
         /// <summary>Drawn on the screen after the picture is brought to it, each frame (the 2D layer: the widgets): the command list, the
         /// screen's target, its width and height. Not in a clip filmed from the card (that takes the picture before it).</summary>
         public Action<IntPtr, IntPtr, int, int> Overlay;
-        /// <summary>The overlay in screenshots too (a check of the 2D layer: screenshots are otherwise the picture alone).</summary>
+        private bool _overlaid;
+        // the 2D layer onto the screen, once a frame (taken into the clip and the picture when they are taken, else at the frame's end)
+        private void DrawOverlay()
+        {
+            if (_overlaid || Overlay == null) return; _overlaid = true;
+            try { Overlay(_list, Rtv(_frameIndex), Width, Height); } catch (Exception ex) { Universe.Program.WriteLog("the 2D layer: " + ex.Message); }
+        }
+        /// <summary>The overlay in screenshots too (--shot, --shots, --ui-test: so the widgets can be checked in a picture); never in a clip.</summary>
         public bool OverlayInShots;
         public void EndFrame()
         {
             ToScreen();                                                                   // (the whole frame, the REC notice too, to the screen)
-            if (Overlay != null) { try { Overlay(_list, Rtv(_frameIndex), Width, Height); } catch (Exception ex) { Universe.Program.WriteLog("the 2D layer: " + ex.Message); } }
+            _overlaid = false; DrawOverlay();                                             // (again: bringing the picture to the screen once more covered the 2D layer the clip took)
             UploadBuffer.Collect();
             string capture = CaptureNext; CaptureNext = null; bool grab = GrabNext; GrabNext = false;
             IntPtr readback = IntPtr.Zero; uint pitch = 0;
@@ -489,7 +526,7 @@ namespace Universe.Render
             if (_adapter3 != IntPtr.Zero) Com.Release(ref _adapter3);
             if (_adapter != IntPtr.Zero) Com.Release(ref _adapter);
             for (int i = 0; i < FrameCount; i++) Com.Release(ref _backBuffers[i]);
-            Com.Release(ref _depth); Com.Release(ref _dsvHeap); if (_hdr != null) _hdr.Dispose();
+            Com.Release(ref _backdrop); Com.Release(ref _depth); Com.Release(ref _dsvHeap); if (_hdr != null) _hdr.Dispose();
             Com.Release(ref _fence); Com.Release(ref _list); Com.Release(ref _allocator); Com.Release(ref _rtvHeap);
             Com.Release(ref _swapChain); Com.Release(ref _queue); Com.Release(ref _device); Com.Release(ref _factory);
             if (_fenceEvent != IntPtr.Zero) { CloseHandle(_fenceEvent); _fenceEvent = IntPtr.Zero; }

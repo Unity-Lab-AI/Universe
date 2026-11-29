@@ -16,7 +16,7 @@ namespace Universe.Shell
 {
     internal sealed partial class UniverseView : IDisposable
     {
-        private sealed class Galaxy { public volatile StarVertex[] Pending; public int[] PendingKinds; public long Region; public string Type, Name; public ulong Seed; public double X, Y, Z; public float Tilt, Turn, Scale; public UploadBuffer Far; public int FarCount; public StarVertex[] FarPts; public int[] FarKinds; public UploadBuffer Struct; public int StructCount; public List<double[]> Features; }   // Struct and Features: its clusters and nebulae, made once it is near enough to see them
+        private sealed class Galaxy { public volatile StarVertex[] Pending; public int[] PendingKinds; public long Region; public string Type, Name; public ulong Seed; public double X, Y, Z; public float Tilt, Turn, Scale; public UploadBuffer Far; public int FarCount; public StarVertex[] FarPts; public int[] FarKinds; public UploadBuffer Struct; public int StructCount; public List<double[]> Features; public volatile StarVertex[] StructPending; public List<double[]> FeaturesPending; public int StructMaking; }   // Struct and Features: its clusters and nebulae, made once it is near enough to see them
         private readonly List<Galaxy> _galaxies = new List<Galaxy>();
         private readonly Gpu _gpu; private readonly BillboardDrawer _dots; private readonly ContentLibrary _content;
         private readonly List<StarKind> _kinds;
@@ -76,6 +76,9 @@ namespace Universe.Shell
         /// <summary>Where whatever rides the world (the game's state and life) hears it, made once with the world (the world is never
         /// made again in a view). Universe has no body for it.</summary>
         partial void GameAttach();
+        /// <summary>A left click (one the widgets did not take) on the ground of the world you are at: the unit direction from the planet's
+        /// centre to the point clicked (the space of GroundAt and CamFromPlanet), for the game's hand. Universe has no body for it.</summary>
+        partial void GroundClicked(double x, double y, double z);
         /// <summary>The time control's step: the world's (its laws), so a save or a replay keeps it.</summary>
         public int TimeStep { get { return World.Laws.TimeStep; } set { World.Laws.TimeStep = value; } }
         private int _timeBeforePause = 2;   // (starts at a minute a second: a day of 10 to 40 hours passes in 10 to 40 minutes, the worlds and their stars moving calmly)
@@ -170,8 +173,9 @@ namespace Universe.Shell
             }
             // the widgets drawn on the 2D layer each frame, after the world is brought to the screen
             _ui2d = new Universe.Render.Ui2D(gpu.Device);
+            _ui2d.Backdrop = gpu.Backdrop;                                               // (frosted glass reads the picture behind)
             gpu.Overlay = (list, rtv, sw, sh) => { _ui2d.Begin(sw, sh); Ui.LayoutAndDraw(_ui2d, sw, sh); _ui2d.End(list, rtv); };
-            if (Array.IndexOf(Environment.GetCommandLineArgs(), "--ui-test") >= 0) { gpu.OverlayInShots = true; } if (gpu.OverlayInShots) Ui.Add(new Universe.Platform.TextWidget { Anchor = Universe.Platform.Anchor.TopLeft, OffsetX = 24, OffsetY = 24, SizePx = 32, Source = () => "Where: " + Title, BackA = 0.55f, Pad = 8 });   // (a check of the 2D layer)
+            bool uiTest = Array.IndexOf(Environment.GetCommandLineArgs(), "--ui-test") >= 0; if (uiTest) gpu.OverlayInShots = true; if (uiTest) { var px = new uint[64 * 64]; for (int iy = 0; iy < 64; iy++) for (int ix = 0; ix < 64; ix++) { double rr = Math.Sqrt((ix - 31.5) * (ix - 31.5) + (iy - 31.5) * (iy - 31.5)); uint al = rr < 20 ? 255u : rr < 30 ? 120u : 0u; px[iy * 64 + ix] = (al << 24) | ((uint)(ix * 4) << 16) | ((uint)(iy * 4) << 8) | 200u; } Ui.Add(new Universe.Platform.ImageWidget { Anchor = Universe.Platform.Anchor.Right, OffsetX = -24, Width = 96, Height = 96, Image = _ui2d.AddImage(64, 64, px), Draggable = true }); } if (uiTest) Ui.Add(new Universe.Platform.TextWidget { Anchor = Universe.Platform.Anchor.TopLeft, OffsetX = 24, OffsetY = 24, SizePx = 32, Source = () => "Where: " + Title, BackA = 0.55f, Pad = 8, Draggable = true, Clicked = w => Universe.Program.WriteLog("ui-test: the text widget was clicked") });   // (a check of the 2D layer)
             GameAttach();   // (last, with everything set: the game rides the world here; its body is the game's own, in Universe nothing)
         }
 

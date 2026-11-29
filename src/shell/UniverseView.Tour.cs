@@ -17,7 +17,7 @@ namespace Universe.Shell
         private List<TourStop> _tour; private int _tourAt; private double _tourClock, _tourStall, _tourLastD, _tourT, _tourRate;
         /// <summary>Starts the tour of that name (content/tours/name.unt); false if there is none.</summary>
         public bool StartTour(string name)
-        { _tourVisited = 0;
+        { _tourVisited = 0; Attract = false;   // (a tour takes the camera: the landing page's drift lets go)
             var list = new List<TourStop>(); var ci = System.Globalization.CultureInfo.InvariantCulture; var fs = System.Globalization.NumberStyles.Float;
             Func<string, double, double> num = (t, f) => { double v; return double.TryParse(t, fs, ci, out v) ? v : f; };
             foreach (var e in _content.OfKind("tours/" + name + ".unt", "stop"))
@@ -686,6 +686,20 @@ namespace Universe.Shell
                             }
                     }
                     break;
+                case "wet-planet":
+                    if (_system != null)
+                    {
+                        // a rocky world with seas and land (the nearest to its star first): the same one every run, for the test pictures
+                        int wet = -1;
+                        for (int i = 0; i < _system.Bodies.Count && wet < 0; i++)
+                        {
+                            var b = _system.Bodies[i]; if (b.Parent >= 0 || b.Giant) continue;
+                            var tk = b.Terrain != null ? PlanetTerrain.TerrainKind(b.Terrain) : null;
+                            if (tk != null && tk.Water && tk.LandShare > 0) wet = i;
+                        }
+                        if (wet >= 0) { _tKind = 2; _tIndex = wet; _tName = _system.Bodies[wet].Kind; break; }
+                    }
+                    goto case "planet";                                                      // (none in this system: any solid world, as the tour picks)
                 case "planet":
                     if (_system != null)
                     {

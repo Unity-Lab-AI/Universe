@@ -44,6 +44,7 @@ namespace Universe.Platform
         /// <summary>Builds the review menu bar: Exit, Keep going or revert, Legend, and Keepers with a tick box per sample.</summary>
         public void SetReviewMenu(string[] keeperLabels, bool[] ticked)
         {
+            if (Plain) { Win32.SetMenu(Handle, IntPtr.Zero); return; }
             IntPtr bar = Win32.CreateMenu(), keep = Win32.CreatePopupMenu();
             for (int i = 0; i < keeperLabels.Length; i++)
                 Win32.AppendMenu(keep, Win32.MF_STRING | (ticked[i] ? Win32.MF_CHECKED : 0), (IntPtr)(CmdKeeperBase + i), keeperLabels[i]);
@@ -77,8 +78,11 @@ namespace Universe.Platform
         /// <summary>The preview's menu bar: Exit; View (the scale on screen, render scale); Help (Readme, Credits, About).</summary>
         /// <summary>The bookmarks' names, for the Bookmarks menu, and whether the waypoints are shown.</summary>
         public static List<string> Bookmarks = new List<string>(); public static bool Waypoints = true;
+        /// <summary>The game as a player sees it: no menu bar and a plain title (its own screen does all of it).</summary>
+        public static bool Plain { get; set; }
         public void SetWorldMenu(bool scaleOn)
         {
+            if (Plain) { Win32.SetMenu(Handle, IntPtr.Zero); return; }
             IntPtr bar = Win32.CreateMenu(), view = Win32.CreatePopupMenu(), help = Win32.CreatePopupMenu(), scale = Win32.CreatePopupMenu();
             Win32.AppendMenu(view, Win32.MF_STRING | (scaleOn ? Win32.MF_CHECKED : 0), (IntPtr)CmdScaleHud, "Scale on screen	H");
             for (int i = 0; i < ScalePercents.Length; i++)
@@ -229,7 +233,7 @@ namespace Universe.Platform
             return IsOpen;
         }
 
-        public void SetTitle(string title) { Win32.SetWindowText(Handle, title); }
+        public void SetTitle(string title) { Win32.SetWindowText(Handle, Plain ? Universe.Shell.PreviewText.AppName : title); }
 
         public void Close()
         {

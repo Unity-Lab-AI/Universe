@@ -226,6 +226,7 @@ namespace Universe.Render
         /// <summary>Starts a frame and clears the screen to a color.</summary>
         public void BeginFrame(float r, float g, float b)
         {
+            _overlaid = false;                                                            // (the 2D layer not yet drawn this frame)
             // the card finishes the last frame while the next one's game work runs (the world, the tour, the simulation): only
             // here, before the frame's commands are recorded again, is it waited for, so the processor and the card work at once
             // instead of taking turns
@@ -282,8 +283,8 @@ namespace Universe.Render
         public void CaptureHere()
         {
             ToScreen();                                                                   // (the clip and the picture take what the player sees)
+            DrawOverlay();                                                                // (the 2D layer first: the clip and the picture are the screen exactly as shown, every panel in them)
             RecordForClip();
-            if (OverlayInShots && Overlay != null) { try { Overlay(_list, Rtv(_frameIndex), Width, Height); } catch (Exception ex) { Universe.Program.WriteLog("the 2D layer: " + ex.Message); } }   // (after the clip took its picture: the widgets in screenshots, never in a clip)
             if (_capturedEarly || (CaptureNext == null && !GrabNext)) return;
             _earlyCapture = CaptureNext; CaptureNext = null; _earlyGrab = GrabNext; GrabNext = false;
             CopyBack(out _earlyRB, out _earlyPitch); _capturedEarly = true;
@@ -337,12 +338,19 @@ namespace Universe.Render
         /// <summary>Drawn on the screen after the picture is brought to it, each frame (the 2D layer: the widgets): the command list, the
         /// screen's target, its width and height. Not in a clip filmed from the card (that takes the picture before it).</summary>
         public Action<IntPtr, IntPtr, int, int> Overlay;
+        private bool _overlaid;
+        // the 2D layer onto the screen, once a frame (taken into the clip and the picture when they are taken, else at the frame's end)
+        private void DrawOverlay()
+        {
+            if (_overlaid || Overlay == null) return; _overlaid = true;
+            try { Overlay(_list, Rtv(_frameIndex), Width, Height); } catch (Exception ex) { Universe.Program.WriteLog("the 2D layer: " + ex.Message); }
+        }
         /// <summary>The overlay in screenshots too (--shot, --shots, --ui-test: so the widgets can be checked in a picture); never in a clip.</summary>
         public bool OverlayInShots;
         public void EndFrame()
         {
             ToScreen();                                                                   // (the whole frame, the REC notice too, to the screen)
-            if (Overlay != null) { try { Overlay(_list, Rtv(_frameIndex), Width, Height); } catch (Exception ex) { Universe.Program.WriteLog("the 2D layer: " + ex.Message); } }
+            DrawOverlay();
             UploadBuffer.Collect();
             string capture = CaptureNext; CaptureNext = null; bool grab = GrabNext; GrabNext = false;
             IntPtr readback = IntPtr.Zero; uint pitch = 0;

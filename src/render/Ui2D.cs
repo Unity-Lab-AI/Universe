@@ -78,7 +78,8 @@ float4 PS(VO i) : SV_Target
         }
         float d = lerp(lerp(d4[0], d4[1], f.x), lerp(d4[2], d4[3], f.x), f.y);
         float upp = max(1e-4, max(fwidth(i.uv.x) * 14, fwidth(i.uv.y) * 16));    // units of the letter in one pixel
-        a = saturate(0.5 - (d - i.hw) / upp);
+        if (i.hw < 0) { float gl = saturate(1 - d / -i.hw); a = gl * gl; }            // (a soft glow round the strokes, fading out over -hw units)
+        else a = saturate(0.5 - (d - i.hw) / upp);
     }
     if (i.kind == 5)
     {
@@ -218,6 +219,16 @@ float4 PS(VO i) : SV_Target
         public void Circle(float cx, float cy, float radius, float r, float g, float b, float a) { RoundRect(cx - radius, cy - radius, 2 * radius, 2 * radius, radius, r, g, b, a); }
         /// <summary>A ring <paramref name="width"/> pixels wide, or an arc of it: from and to are shares of the way round (0 at the top, clockwise; 0 to 1 the whole ring), for meters.</summary>
         public void Ring(float cx, float cy, float radius, float width, float r, float g, float b, float a, float from = 0, float to = 1) { float m = radius + width * 0.5f + 1; Shape(cx - m, cy - m, 2 * m, 2 * m, r, g, b, a, 0, cx - radius, cy - radius, 2 * radius, 2 * radius, radius, Math.Max(0.5f, width), 0, 4, 0, 0, 0, 0, Math.Max(0, Math.Min(1, from)), Math.Max(0, Math.Min(1, to))); }
+        /// <summary>One of our own icons (UiFont.IconNames: the power groups, the hand tools, the machine god's groups, the menu's items),
+        /// drawn in thin lines in a box <paramref name="size"/> pixels across from its top left, with a little glow round it (glow 0: none).
+        /// False if there is no icon by that name.</summary>
+        public bool Icon(string name, float x, float y, float size, float r, float g, float b, float a, float glow = 1, float pen = 0.38f)
+        {
+            int sl = UiFont.IconSlot(name); if (sl < 0) return false; float u = size / 10f, qx = x + UiFont.Left * u, qy = y + (9.5f - UiFont.Top) * u, qw = UiFont.CellW / UiFont.PerUnit * u, qh = UiFont.CellH / UiFont.PerUnit * u;
+            if (glow > 0) { _q.Add(new StarVertex { X = qx, Y = qy, Z = qw, Size = qh, R = r, G = g, B = b, A = a * 0.35f * Math.Min(1, glow) }); _q.Add(new StarVertex { X = _clip[0], Y = _clip[1], Z = _clip[2], Size = _clip[3], R = 3, G = sl, B = -1.6f * Math.Max(0.2f, glow), A = 0 }); _q.Add(new StarVertex()); _q.Add(new StarVertex()); }
+            _q.Add(new StarVertex { X = qx, Y = qy, Z = qw, Size = qh, R = r, G = g, B = b, A = a }); _q.Add(new StarVertex { X = _clip[0], Y = _clip[1], Z = _clip[2], Size = _clip[3], R = 3, G = sl, B = Math.Max(0.1f, pen), A = 0 }); _q.Add(new StarVertex()); _q.Add(new StarVertex());
+            return true;
+        }
         /// <summary>Frosted glass: the picture behind a rounded rectangle blurred over <paramref name="blur"/> pixels, then tinted
         /// (<paramref name="tintA"/>: how much of the tint, 0 none). Draw it first, the panel's own colour over it.</summary>
         public void Frost(float x, float y, float w, float h, float radius, float blur, float r, float g, float b, float tintA)

@@ -135,6 +135,31 @@ namespace Universe.Render
             "\u00a9 10|E 5 5 4 5 0 360;E 5.3 5 1.8 2.4 45 315",
             "\u2014 9|L 0.6 4 8.4 4",
             "\u2013 6|L 0.6 4 5.4 4",
+            // the icons (each in a box 10 across, from 0 to 10 and -0.5 to 9.5 up), kept as letters of their own past the letters' codes
+            "\ue000 10|E 5 1.6 1.6 1.6 0 360;L 4.2 2.9 4.2 8.5;L 5.8 2.9 5.8 8.5;E 5 8.5 0.8 0.8 0 180;L 6.9 7.2 8 7.2;L 6.9 5.7 8 5.7;L 6.9 4.2 8 4.2",
+            "\ue001 10|L 0.5 3.2 3.5 8 5.5 5 6.5 6.4 9.5 3.2;E 1.75 1 1.25 0.8 180 360;E 4.25 1 1.25 0.8 180 0;E 6.75 1 1.25 0.8 180 360;E 9.25 1 1.25 0.8 180 270",
+            "\ue002 10|L 4 9 4 6 1.5 0.5 8.5 0.5 6 6 6 9;L 3.4 9 6.6 9;L 2.5 3 7.5 3;E 4.4 1.8 0.35 0.35 0 360;E 6 2.1 0.45 0.45 0 360",
+            "\ue003 10|L 1 0.5 2 5 5 8 9 9 8 5 5 2 1 0.5;L 1 0.5 6.5 6.5;L 4 3.5 4 5.4;L 5.5 5 7.2 5",
+            "\ue004 10|L 3 0 7 3 3 6 7 9;L 7 0 3 3 7 6 3 9;L 4 0.75 6 0.75;L 4 2.25 6 2.25;L 4 3.75 6 3.75;L 4 5.25 6 5.25;L 4 6.75 6 6.75;L 4 8.25 6 8.25",
+            "\ue005 10|L 0.5 0 9.5 0;L 1.5 0 1.5 5 4 5 4 0;L 4 0 4 8 6.5 8 6.5 0;L 6.5 3.5 8.5 3.5 8.5 0;L 2.4 3.5 3.1 3.5;L 2.4 2 3.1 2;L 4.9 6.5 5.6 6.5;L 4.9 5 5.6 5;L 4.9 3.5 5.6 3.5",
+            "\ue006 10|E 5 4.5 2.6 2.6 0 360;E 5 4.5 4.6 1.4 165 375;L 8.6 8.2 8.6 9.2;L 8.1 8.7 9.1 8.7;L 1.3 8.5 1.3 8.6",
+            "\ue007 10|L 1 7 9 7;L 1 4.5 9 4.5;L 1 2 9 2;E 3 7 0.8 0.8 0 360;E 7 4.5 0.8 0.8 0 360;E 4.5 2 0.8 0.8 0 360",
+            "\ue008 10|E 5.5 4.5 4 4 -30 160;E 5.5 3.3 2.6 2.4 -10 160;L 4.5 2.6 1.2 -0.5",
+            "\ue009 10|L 6 9.5 2.5 4 5.5 4 4 -0.5 7.5 5.5 4.5 5.5 6 9.5",
+            "\ue00a 10|L 1.5 0 6 6;L 4.5 8 8 4.5 9 5.5 5.5 9 4.5 8",
+            "\ue00b 10|L 2.5 2 7.5 2 7.5 7 2.5 7 2.5 2;L 4 2 4 0.5;L 6 2 6 0.5;L 4 7 4 8.5;L 6 7 6 8.5;L 2.5 3.5 1 3.5;L 2.5 5.5 1 5.5;L 7.5 3.5 9 3.5;L 7.5 5.5 9 5.5;E 5 4.5 1 1 0 360",
+            "\ue00c 10|L 1.2 0 8.5 8.8;L 8.8 0 1.5 8.8;L 0.6 1.9 2.9 -0.3;L 7.1 -0.3 9.4 1.9",
+            "\ue00d 10|L 1.5 4.5 1.5 8.5 8.5 8.5 8.5 4.5;E 5 4.5 3.5 4.5 0 -180;L 5 8.5 5 0",
+            "\ue00e 10|L 1 7.5 9 7.5;L 1 4.5 9 4.5;L 1 1.5 9 1.5",
+            "\ue00f 10|L 5 1 5 8.5;L 5 8.5 1 9 1 1.5 5 1 9 1.5 9 9 5 8.5;L 2.2 6.6 3.9 6.4;L 2.2 4.6 3.9 4.4;L 6.1 6.4 7.8 6.6;L 6.1 4.4 7.8 4.6",
+            "\ue010 10|L 2 9 6.5 9 8 7.5 8 0 2 0 2 9;L 6.5 9 6.5 7.5 8 7.5;L 3.5 6 6.5 6;L 3.5 4.2 6.5 4.2;L 3.5 2.4 5.5 2.4",
+            "\ue011 10|E 5 4.5 4 4 0 360;E 5 4.5 1.7 4 0 360;L 1 4.5 9 4.5;L 1.8 2.3 8.2 2.3;L 1.8 6.7 8.2 6.7",
+            "\ue012 10|E 5 4.5 2.6 2.6 0 360;E 5 4.5 1 1 0 360;L 5 7.1 5 8.6;L 5 1.9 5 0.4;L 7.6 4.5 9.1 4.5;L 2.4 4.5 0.9 4.5;L 6.84 6.34 7.9 7.4;L 3.16 2.66 2.1 1.6;L 6.84 2.66 7.9 1.6;L 3.16 6.34 2.1 7.4",
+            "\ue013 10|L 0.5 1 9.5 1 9.5 3.5 0.5 3.5 0.5 1;L 3.5 1 3.5 3.5;L 6.5 1 6.5 3.5;L 0.5 6 9.5 6 9.5 8.5 0.5 8.5 0.5 6;L 3.5 6 3.5 8.5;L 6.5 6 6.5 8.5",
+            "\ue014 10|L 0.5 3.4 9.5 3.4 9.5 5.6 0.5 5.6 0.5 3.4;L 2.75 3.4 2.75 5.6;L 5 3.4 5 5.6;L 7.25 3.4 7.25 5.6",
+            "\ue015 10|L 0.8 0 9.2 0;L 2 0.8 2 4;L 4.3 0.8 4.3 7;L 6.6 0.8 6.6 5.5;L 8.9 0.8 8.9 9",
+            "\ue016 10|L 1.5 1 8.5 8;L 8.5 1 1.5 8",
+            "\ue017 10|L 2 0 8 0 8 5 2 5 2 0;E 5 5 2.2 2.8 0 180;L 5 2.9 5 1.4",
         };
         // the pairs that sit closer together (units), as a type designer would set them
         private static readonly string Kern = "AV-1 AW-0.8 AY-1 AT-0.9 Av-0.5 Aw-0.4 Ay-0.5 TA-0.9 Ta-1 Te-1 To-1 Tr-0.7 Tu-0.7 Ty-0.7 T.-1.2 T,-1.2 VA-1 Va-0.7 Ve-0.7 Vo-0.7 V.-1 V,-1 WA-0.8 Wa-0.5 We-0.5 Wo-0.5 W.-0.8 YA-1 Ya-0.8 Ye-0.8 Yo-0.8 Y.-1.1 Y,-1.1 LT-1 LV-1 LW-0.8 LY-1 Ly-0.5 P.-1.2 P,-1.2 PA-0.8 F.-1 F,-1 FA-0.7 r.-0.7 r,-0.7 y.-0.6 y,-0.6 v.-0.6 v,-0.6 w.-0.5 w,-0.5 ff-0.4 rv-0.2 ry-0.2";
@@ -173,6 +198,10 @@ namespace Universe.Render
             _adv = adv.ToArray(); _segs = segs.ToArray(); _kern = kern; _slot = slot;
         }
 
+        /// <summary>The icons' names, in the order of their codes (the first U+E000).</summary>
+        public static readonly string[] IconNames = { "heat-cold-weather", "land-and-sea", "air-and-chemistry", "life-nudges", "gene-powers", "civilization-nudges", "space-powers", "management", "reap", "power", "making", "minds", "war", "sides", "menu", "journal", "codex", "wiki", "settings", "toolbars", "strip", "stats", "close", "lock" };
+        /// <summary>An icon's place in the atlas by its name (-1: none).</summary>
+        public static int IconSlot(string name) { int i = Array.IndexOf(IconNames, name); if (i < 0) return -1; Load(); int s; return _slot.TryGetValue((char)(0xE000 + i), out s) ? s : -1; }
         /// <summary>The letter's place in the atlas (-1: none: drawn as a space of its own width).</summary>
         public static int Slot(char c) { Load(); int s; if (_slot.TryGetValue(c, out s)) return s; if (char.IsLetter(c)) { char b = RemoveMark(c); if (b != c && _slot.TryGetValue(b, out s)) return s; } return _slot.TryGetValue('?', out s) ? s : -1; }
         private static char RemoveMark(char c) { string n = c.ToString().Normalize(System.Text.NormalizationForm.FormD); return n.Length > 0 ? n[0] : c; }

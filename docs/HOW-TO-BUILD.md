@@ -31,6 +31,7 @@ What is scratch-made and what comes from Windows, layer by layer. Nothing is dow
 | **Toolchain** | `build.cmd` and `release.cmd`; every warning an error | `csc.exe`, the C# 5 compiler inside the .NET Framework that ships with Windows |
 | **The window** | `Win32.cs` (our own declarations), `Window` (the window and the menus), `Input` (keys and mouse), `Launcher` (the landing page), `DocViewer` (Markdown rendered to rich text, tables and links included), `Settings`, `Watchdog`, `Stats` | `user32`, `gdi32`, `kernel32`, `psapi`, the RichEdit control |
 | **Graphics** | `D3D12.cs` and `Com.cs` (Direct3D 12 and DXGI called through their COM method tables by hand), `Gpu` (device, swap chain, fences, a frame in flight, timestamps, the DRED crash record in `GpuLog`), `Pipeline` and `MeshPipeline` (root signatures, pipeline states, the HLSL shaders compiled as the program starts), `Draw`, `UploadBuffer` | `d3d12.dll`, `dxgi.dll`, `d3dcompiler_47.dll` |
+| **The screen's own things** | `Ui2D` (the 2D layer: flat quads, our own letters with smooth edges at any size, our own images, clipping and transparency, drawn after the picture is brought to the screen), `Widgets` (the widget tree: anchors, sizes, visibility, fading, hit-testing; text, image and panel widgets; the mouse taken by the widgets first, with capture, focus, drag and drop; keys to the widget with the focus), `Input.Actions` (each thing the player does by name, on keys the player may change, saved as plain text) | nothing |
 | **Maths** | `MathCore`, `Wavelet97` (CDF 9/7), `Waveform`, `ModeE`, `Physics` | nothing |
 | **Content** | The content format and `Content.cs`, its reader; 30 template files | nothing |
 | **Generators** | `GalaxyGen`, `StarGen`, `SpaceGen`, `PlanetGen`, `PlanetTerrain`, `BodyGen`, `GrainField`, `ElementGen`, `IconFont` (the blocky letters on screen) | nothing |
@@ -72,6 +73,7 @@ Every warning is an error (`/warnaserror+`), so a build that finishes is clean.
 | `--record clip.cdf97w` | With `--tour`, films the whole tour as a `.cdf97w.webm` |
 | `--shots S` | Saves a PNG of the view every S seconds |
 | `--native` | Opens at your screen's full resolution |
+| `--ui-test` | Shows a line of live text and an image in the widgets (draggable), and puts the 2D layer in screenshots: a check of the widgets |
 
 The program also keeps `build\last-run.log` beside the exe: each line of the run with its time, and how the run ended (closed, the start page's Quit, the watchdog's safety exit, a crash). The run before is kept as `build\previous-run.log`, so a run that closed on its own can still be read after the next start. The watchdog's safety exits are also listed in `build\watchdog.log`.
 
@@ -160,7 +162,8 @@ Be warned before you open it: the code is **dense**. It is readable, but not the
 | Kinds of worlds, stars, galaxies | `content/*.unt` (see **Build your own universe**) |
 | A different universe | Change the seed: the same seed always makes the same universe |
 | The look of points | The pixel shader in `src/render/Pipeline.cs` |
-| Controls | `UniverseView.Update` |
+| Controls | `UniverseView.Update`; the keys of named actions: `Input.Actions` |
+| The widgets on screen | `UniverseView.Ui` (the widget tree: `src/platform/Widgets.cs`), drawn by `src/render/Ui2D.cs` |
 | The tour's camera | `UniverseView.TourStep`, and the stops in `content/tours/` |
 | The info cards | `UniverseView.Card` (what they say), `ScaleHud.DrawCard` (how they look) |
 | The Help documents | `docs/` (built in by `build.cmd`'s `/resource` lines), shown by `DocViewer` |

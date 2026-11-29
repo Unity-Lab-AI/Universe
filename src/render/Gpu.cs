@@ -20,6 +20,9 @@ namespace Universe.Render
 
         private IntPtr _factory, _device, _queue, _swapChain, _rtvHeap, _allocator, _list, _fence, _fenceEvent;
         private IntPtr _dsvHeap, _depth, _dsv;   // depth: near things hide what is behind them
+        private HdrTarget _hdr;                  // the picture in real light, brought to the screen at the frame's end (src/render/HdrTarget.cs)
+        /// <summary>The picture's exposure and tone curve.</summary>
+        public HdrTarget Hdr { get { return _hdr; } }
         private D3D12.ClearDepthStencilViewFn _clearDepth;
         private readonly IntPtr[] _backBuffers = new IntPtr[FrameCount];
         private uint _rtvStep; private IntPtr _rtvStart;
@@ -92,6 +95,7 @@ namespace Universe.Render
             Com.Check(Com.Method<D3D12.CreateDescriptorHeapFn>(_device, 14)(_device, ref dd, ref iid, out _dsvHeap), "CreateDescriptorHeap(depth)");
             Com.Method<D3D12.GetCpuHandleStartFn>(_dsvHeap, 9)(_dsvHeap, out _dsv);
             CreateDepth();
+            _hdr = new HdrTarget(_device, Width, Height);
 
             iid = D3D12.IID_ID3D12CommandAllocator;
             Com.Check(Com.Method<D3D12.CreateCommandAllocatorFn>(_device, 9)(_device, D3D12.COMMAND_LIST_TYPE_DIRECT, ref iid, out _allocator), "CreateCommandAllocator");
@@ -215,7 +219,7 @@ namespace Universe.Render
             Com.Check(Com.Method<D3D12.ResizeBuffersFn>(_swapChain, 13)(_swapChain, FrameCount, (uint)width, (uint)height, D3D12.DXGI_FORMAT_R8G8B8A8_UNORM, 0), "ResizeBuffers");
             Width = width; Height = height;
             CreateTargets();
-            Com.Release(ref _depth); CreateDepth();
+            Com.Release(ref _depth); CreateDepth(); _hdr.Resize(width, height);
             _frameIndex = _getIndex(_swapChain);
         }
 
@@ -233,7 +237,7 @@ namespace Universe.Render
             var toTarget = new D3D12.TransitionBarrier { Resource = _backBuffers[_frameIndex], Subresource = 0xFFFFFFFF,
                 StateBefore = D3D12.RESOURCE_STATE_PRESENT, StateAfter = D3D12.RESOURCE_STATE_RENDER_TARGET };
             _barrier(_list, 1, ref toTarget);
-            IntPtr rtv = Rtv(_frameIndex);
+            IntPtr rtv = _hdr.Rtv;                                                        // (the frame is drawn in real light; the screen gets it at the end)
             IntPtr dsv = _dsv;
             _setRT(_list, 1, ref rtv, 0, ref dsv);
             _clear(_list, rtv, new[] { r, g, b, 1f }, 0, IntPtr.Zero);
@@ -246,8 +250,14 @@ namespace Universe.Render
         /// <summary>Clears the picture (and depth) again partway through a frame, to a new colour.</summary>
         public void ClearNow(float r, float g, float b)
         {
-            _clear(_list, Rtv(_frameIndex), new[] { r, g, b, 1f }, 0, IntPtr.Zero);
+            _clear(_list, _hdr.Rtv, new[] { r, g, b, 1f }, 0, IntPtr.Zero);
             _clearDepth(_list, _dsv, 1, 0f, 0, 0, IntPtr.Zero);
+        }
+        // the picture so far brought to the screen (the exposure, the curve); drawing goes on into the real-light target after it
+        private void ToScreen()
+        {
+            _hdr.ToScreen(_list, Rtv(_frameIndex), _barrier, _setRT);
+            IntPtr rtv = _hdr.Rtv, dsv = _dsv; _setRT(_list, 1, ref rtv, 0, ref dsv);
         }
 
         /// <summary>Clears only the depth, so what is drawn next shows on top of everything drawn so far.</summary>
@@ -271,6 +281,7 @@ namespace Universe.Render
         public void WaitIdle() { WaitForGpu(); }
         public void CaptureHere()
         {
+            ToScreen();                                                                   // (the clip and the picture take what the player sees)
             RecordForClip();
             if (_capturedEarly || (CaptureNext == null && !GrabNext)) return;
             _earlyCapture = CaptureNext; CaptureNext = null; _earlyGrab = GrabNext; GrabNext = false;
@@ -295,6 +306,7 @@ namespace Universe.Render
         }
         public void EndFrame()
         {
+            ToScreen();                                                                   // (the whole frame, the REC notice too, to the screen)
             UploadBuffer.Collect();
             string capture = CaptureNext; CaptureNext = null; bool grab = GrabNext; GrabNext = false;
             IntPtr readback = IntPtr.Zero; uint pitch = 0;
@@ -470,7 +482,7 @@ namespace Universe.Render
             if (_adapter3 != IntPtr.Zero) Com.Release(ref _adapter3);
             if (_adapter != IntPtr.Zero) Com.Release(ref _adapter);
             for (int i = 0; i < FrameCount; i++) Com.Release(ref _backBuffers[i]);
-            Com.Release(ref _depth); Com.Release(ref _dsvHeap);
+            Com.Release(ref _depth); Com.Release(ref _dsvHeap); if (_hdr != null) _hdr.Dispose();
             Com.Release(ref _fence); Com.Release(ref _list); Com.Release(ref _allocator); Com.Release(ref _rtvHeap);
             Com.Release(ref _swapChain); Com.Release(ref _queue); Com.Release(ref _device); Com.Release(ref _factory);
             if (_fenceEvent != IntPtr.Zero) { CloseHandle(_fenceEvent); _fenceEvent = IntPtr.Zero; }

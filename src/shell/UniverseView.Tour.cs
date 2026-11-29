@@ -686,6 +686,20 @@ namespace Universe.Shell
                             }
                     }
                     break;
+                case "wet-planet":
+                    if (_system != null)
+                    {
+                        // a rocky world with seas and land (the nearest to its star first): the same one every run, for the test pictures
+                        int wet = -1;
+                        for (int i = 0; i < _system.Bodies.Count && wet < 0; i++)
+                        {
+                            var b = _system.Bodies[i]; if (b.Parent >= 0 || b.Giant) continue;
+                            var tk = b.Terrain != null ? PlanetTerrain.TerrainKind(b.Terrain) : null;
+                            if (tk != null && tk.Water && tk.LandShare > 0) wet = i;
+                        }
+                        if (wet >= 0) { _tKind = 2; _tIndex = wet; _tName = _system.Bodies[wet].Kind; break; }
+                    }
+                    goto case "planet";                                                      // (none in this system: any solid world, as the tour picks)
                 case "planet":
                     if (_system != null)
                     {

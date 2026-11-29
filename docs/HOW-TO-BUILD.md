@@ -74,6 +74,7 @@ Every warning is an error (`/warnaserror+`), so a build that finishes is clean.
 | `--shots S` | Saves a PNG of the view every S seconds |
 | `--native` | Opens at your screen's full resolution |
 | `--ui-test` | Shows a line of live text and an image in the widgets (draggable), and puts the 2D layer in screenshots: a check of the widgets |
+| `--world --ground` | A test flight down to a world's ground (content/tours/ground.unt): a galaxy, a star, its first rocky world with seas and land, a spot of dry land, down to about 300 m over it and held there (arrives in about 80 s); with `--shot` and `--smoke` for pictures, `--seed` for the same world each run |
 
 The program also keeps `build\last-run.log` beside the exe: each line of the run with its time, and how the run ended (closed, the start page's Quit, the watchdog's safety exit, a crash). The run before is kept as `build\previous-run.log`, so a run that closed on its own can still be read after the next start. The watchdog's safety exits are also listed in `build\watchdog.log`.
 

@@ -31,7 +31,7 @@ namespace Universe.Core
                 return null;
             }, WorldValue.Kinds.Long);
             // power.cast: a god's power on the world (the game has already checked and charged it: src/game in the game). Its physical side is
-            // the engine's, by the world's laws (heat, cold, water, wind, quakes, impacts, an element added; content/game/powers.dnat says);
+            // the engine's, by the world's laws (heat, cold, water, wind, quakes, impacts, an element added; the game's powers content says);
             // for now it is only said to have happened, and each effect comes with the simulation it acts through. The game never applies one.
             w.Commands.Register("power.cast", (c, events) =>
             {

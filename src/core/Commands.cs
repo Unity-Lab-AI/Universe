@@ -1,4 +1,4 @@
-// Universe · core · commands: everything that changes the world comes in as one (docs/COMMANDS-AND-EVENTS.md in DNA-AND, the
+// Universe · core · commands: everything that changes the world comes in as one (the game's docs/COMMANDS-AND-EVENTS.md, the
 // contract between the engine and the game). A command names the world tick it applies at, who sent it and their own running
 // number, its kind and its arguments, all plain typed values, so it is written to a replay or sent to another player exactly.
 // Commands apply only at tick boundaries, in (tick, player, seq) order; one that cannot apply does nothing and is refused out loud

@@ -1,4 +1,4 @@
-// Universe · core · events: everything the game learns from the world goes out as one (docs/COMMANDS-AND-EVENTS.md in DNA-AND).
+// Universe · core · events: everything the game learns from the world goes out as one (the game's docs/COMMANDS-AND-EVENTS.md).
 // The simulation emits them in tick order after the tick's commands; at the tick's end they are handed to every subscriber (the
 // game, the UI, milestones), in the order they were emitted. The game never reads the simulation's insides. Events are worked out
 // from the world, never put into it: a replay makes them again, so they are never saved and never sent between players. Things

@@ -1,4 +1,4 @@
-// Universe · core · the world's hash and its replay (S1, docs/COMMANDS-AND-EVENTS.md in DNA-AND): a world is its seed and its ordered
+// Universe · core · the world's hash and its replay (S1, the game's docs/COMMANDS-AND-EVENTS.md): a world is its seed and its ordered
 // commands, so a replay is just those, with what made it (the program's version, the content it read) so that one made by another
 // program, or against other content, is refused instead of drifting. The hash sums everything in the world state (its tick, its time,
 // its laws, every open frame's place, speed and clock) in the one order every machine walks it: two machines that agree on it agree

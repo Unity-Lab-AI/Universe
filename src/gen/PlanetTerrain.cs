@@ -426,7 +426,7 @@ namespace Universe.Gen
         /// <summary>Bumped whenever the planet's shape changes; pieces made before are remade, a few each frame.</summary>
         public int Generation;
         /// <summary>How far the seas have fallen (km; ice ages lock water in ice), so the ground stands that much higher against them.</summary>
-        public double SeaDropKm = 0;   // (set by the planet view of life, DNA-AND; 0 where none does)
+        public double SeaDropKm = 0;   // (set by the planet view of life, the game's; 0 where none does)
         /// <summary>How tall each place's mountains now stand against how they began (from erosion and uplift); null: unchanged.</summary>
         public Func<double, double, double, double> MountainScale = null;   // (the same: null, the mountains as they were made)
         /// <summary>Where the ground at a spot came from, as its plate carried it, and where the neighbouring plate's would have

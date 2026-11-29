@@ -21,7 +21,11 @@ namespace Universe.Gen
         public bool StandIn { get; private set; }
         /// <summary>How many steps the last frame took.</summary>
         public int LastSteps { get; private set; }
-        private const int MostSteps = 200000;                                           // (a frame's worth of steps at the most: past that, Kepler stands in)
+        // a frame's gravity held to a time, not a count of steps: what a step costs is measured as it runs, and a frame that would
+        // take longer than this stands in on Kepler's orbits (as one too far ahead always has); past three times it, it stops there
+        private const double BudgetMs = 6;
+        private double _msPerStep = 0.001;
+        private static readonly double TicksPerMs = System.Diagnostics.Stopwatch.Frequency / 1000.0;
 
         public SystemGravity(SpaceGen.StarSystem sys, double t)
         {
@@ -79,7 +83,9 @@ namespace Universe.Gen
             if (t < T - 1e-12) { SetFromKepler(sys, t); StandIn = true; return; }
             double span = t - T; if (span <= 0) return;
             long need = (long)Math.Ceiling(span / _dt);
-            if (need > MostSteps) { if (double.IsNaN(offYear) || t <= offYear) { SetFromKepler(sys, t); StandIn = true; return; } need = MostSteps; }
+            long most = Math.Max(1, (long)(BudgetMs / Math.Max(1e-6, _msPerStep)));
+            if (need > most) { if (double.IsNaN(offYear) || t <= offYear) { SetFromKepler(sys, t); StandIn = true; return; } need = most; }   // (gravity off: straight lines, so bigger steps lose nothing)
+            long t0 = System.Diagnostics.Stopwatch.GetTimestamp(), cut = t0 + (long)(BudgetMs * 3 * TicksPerMs);
             StandIn = false; double dt = span / Math.Max(1, need);
             for (long s = 0; s < need; s++)
             {
@@ -90,8 +96,15 @@ namespace Universe.Gen
                 Accelerations(pull);
                 for (int i = 0; i < _n; i++) { _vx[i] += _ax[i] * dt * 0.5; _vy[i] += _ay[i] * dt * 0.5; _vz[i] += _az[i] * dt * 0.5; }
                 T += dt;
+                if ((s & 63) == 63 && System.Diagnostics.Stopwatch.GetTimestamp() > cut) { SetFromKepler(sys, t); StandIn = true; LastSteps = (int)s + 1; Learn(t0, s + 1); return; }   // (far over: Kepler finishes the frame)
             }
-            T = t; LastSteps = (int)need;
+            T = t; LastSteps = (int)need; Learn(t0, need);
+        }
+        // what one step costs here, learnt from the frames just run (smoothed)
+        private void Learn(long t0, long steps)
+        {
+            double ms = (System.Diagnostics.Stopwatch.GetTimestamp() - t0) / TicksPerMs / Math.Max(1, steps);
+            if (steps >= 16) _msPerStep = _msPerStep * 0.7 + ms * 0.3;
         }
 
         /// <summary>Where body i (0 the star) is against the star now, in universe units.</summary>

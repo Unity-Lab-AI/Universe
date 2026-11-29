@@ -587,13 +587,8 @@ namespace Universe.Gen
             }
             return p;
         }
-        /// <summary>Gravity switched off (content/physics.unt @law gravity-off): the year it went off (NaN: on). From then on every
-        /// body carries straight on at the speed it had on its orbit, and the star swells by <see cref="StarSwell"/>.</summary>
-        public static double GravityOffYear = double.NaN;
-        /// <summary>The year gravity came back on after it went off (NaN: not back).</summary>
-        public static double GravityOnYear = double.NaN;
-        /// <summary>How much the star has swollen since gravity went off (1: not at all), set by the view each frame.</summary>
-        public static double StarSwell = 1;
+        // the laws as nothing has changed them (gravity on, no star swollen): for views with no world of their own (the samples, the deep zoom)
+        private static readonly Laws NoChange = new Laws();
 
         /// <summary>
         /// Builds this frame's star, planet and moon billboards. Calm motion: a body whose on-screen turn would be faster
@@ -610,17 +605,22 @@ namespace Universe.Gen
         /// without shaking. The focus position (unscaled, star-centred) is given back for anything drawn with it.</summary>
         public static int BodyVerts(StarSystem sys, double simYears, double yearsPerSecond, double maxTurnPerSecond, StarVertex[] outV,
             int focus, double scale, out double fx, out double fy, out double fz)
+        { return BodyVerts(sys, simYears, yearsPerSecond, maxTurnPerSecond, outV, focus, scale, null, out fx, out fy, out fz); }
+        /// <summary>The same under the world's laws as they stand (gravity off from a year, the star swollen): null, unchanged.</summary>
+        public static int BodyVerts(StarSystem sys, double simYears, double yearsPerSecond, double maxTurnPerSecond, StarVertex[] outV,
+            int focus, double scale, Laws laws, out double fx, out double fy, out double fz)
         {
+            if (laws == null) laws = NoChange;
             int count = sys.Bodies.Count;
             var px = new double[count]; var py = new double[count]; var pz = new double[count];
             // every body where it truly is (no calm motion standing in for a fast one): from gravity as a live force, the bodies'
             // own pulls moment by moment (src/gen/SystemGravity.cs), started from their Kepler orbits; with gravity off, straight on
             if (sys.Live == null) sys.Live = new SystemGravity(sys, simYears);
-            sys.Live.Advance(sys, simYears, GravityOffYear, GravityOnYear);
+            sys.Live.Advance(sys, simYears, laws.GravityOffYear, laws.GravityOnYear);
             for (int i = 0; i < count; i++) sys.Live.Place(i + 1, out px[i], out py[i], out pz[i]);
             fx = focus >= 0 && focus < count ? px[focus] : 0; fy = focus >= 0 && focus < count ? py[focus] : 0; fz = focus >= 0 && focus < count ? pz[focus] : 0;
             int n = 0;
-            outV[n++] = Star(new Vec3((float)(-fx * scale), (float)(-fy * scale), (float)(-fz * scale)), (float)(sys.StarRadius * StarSwell * scale), sys.SR, sys.SG, sys.SB, 1f);
+            outV[n++] = Star(new Vec3((float)(-fx * scale), (float)(-fy * scale), (float)(-fz * scale)), (float)(sys.StarRadius * laws.StarSwell * scale), sys.SR, sys.SG, sys.SB, 1f);
             for (int i = 0; i < count; i++)
             {
                 var b = sys.Bodies[i];

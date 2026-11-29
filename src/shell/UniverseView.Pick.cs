@@ -337,7 +337,7 @@ namespace Universe.Shell
             {
                 _ax = r.ReadDouble(); _ay = r.ReadDouble(); _az = r.ReadDouble(); _ox = r.ReadDouble(); _oy = r.ReadDouble(); _oz = r.ReadDouble();
                 _fx = r.ReadSingle(); _fy = r.ReadSingle(); _fz = r.ReadSingle(); _camUp = new Vec3(r.ReadSingle(), r.ReadSingle(), r.ReadSingle());
-                _farScale = r.ReadDouble(); _spaceScale = r.ReadDouble(); _spaceTop = r.ReadDouble(); _matterScale = r.ReadDouble(); _simYears = r.ReadDouble();
+                _farScale = r.ReadDouble(); _spaceScale = r.ReadDouble(); _spaceTop = r.ReadDouble(); _matterScale = r.ReadDouble(); _simYears = r.ReadDouble(); World.LoadYears(_simYears);
                 _matter.ReadFocus(r);
             }
         }
@@ -577,7 +577,7 @@ namespace Universe.Shell
                 if (input.WasPressed(0x20)) TogglePause();
                 if (input.WasPressed(0xBC)) SetTime(TimeStep - 1);
                 if (input.WasPressed(0xBE)) SetTime(TimeStep + 1);
-                _simYears += dt * TimeSpeeds[TimeStep]; SpaceGen.StarSwell = StarSwell; _matter.SetClock(_simYears * 31557600.0, TimeSpeeds[TimeStep] * 31557600.0, TimeNames[TimeStep]);
+                World.Run(dt); _simYears = World.YearsToDraw; World.Laws.StarSwell = StarSwell; _matter.SetClock(_simYears * 31557600.0, TimeSpeeds[TimeStep] * 31557600.0, TimeNames[TimeStep]);
                 if (TimeStep > 0) _matterClock += dt;
                 return true;
             }
@@ -606,7 +606,7 @@ namespace Universe.Shell
                 if (input.WasPressed(0x20)) TogglePause();
                 if (input.WasPressed(0xBC)) SetTime(TimeStep - 1);
                 if (input.WasPressed(0xBE)) SetTime(TimeStep + 1);
-                _simYears += dt * TimeSpeeds[TimeStep]; SpaceGen.StarSwell = StarSwell; _matter.SetClock(_simYears * 31557600.0, TimeSpeeds[TimeStep] * 31557600.0, TimeNames[TimeStep]);
+                World.Run(dt); _simYears = World.YearsToDraw; World.Laws.StarSwell = StarSwell; _matter.SetClock(_simYears * 31557600.0, TimeSpeeds[TimeStep] * 31557600.0, TimeNames[TimeStep]);
                 if (TimeStep > 0) _matterClock += dt;
                 if (_matterScale > _matterTop)
                 {
@@ -800,7 +800,7 @@ namespace Universe.Shell
             if (input.WasPressed(0x20)) TogglePause();                                 // Space: pause, or carry on
             if (input.WasPressed(0xBC)) SetTime(TimeStep - 1);                        // , slower
             if (input.WasPressed(0xBE)) SetTime(TimeStep + 1);                        // . faster
-            _simYears += dt * TimeSpeeds[TimeStep]; SpaceGen.StarSwell = StarSwell; _matter.SetClock(_simYears * 31557600.0, TimeSpeeds[TimeStep] * 31557600.0, TimeNames[TimeStep]);                                    // time runs at the speed chosen
+            World.Run(dt); _simYears = World.YearsToDraw; World.Laws.StarSwell = StarSwell; _matter.SetClock(_simYears * 31557600.0, TimeSpeeds[TimeStep] * 31557600.0, TimeNames[TimeStep]);                                    // time runs at the speed chosen
             if (TimeStep > 0) _matterClock += dt;
             ChooseNear(); Jumped("ChooseNear"); ClusterStars();
             LocalStars(); Jumped("LocalStars");

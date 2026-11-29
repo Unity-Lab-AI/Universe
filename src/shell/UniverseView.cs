@@ -53,7 +53,11 @@ namespace Universe.Shell
         // second at first ──
         public static readonly double[] TimeSpeeds = { 0, 1 / 31557600.0, 60 / 31557600.0, 3600 / 31557600.0, 86400 / 31557600.0, 7 * 86400 / 31557600.0, 30.44 * 86400 / 31557600.0, 1 / 20.0, 1, 10, 1e3, 1e6, 1e9 };
         public static readonly string[] TimeNames = { "paused", "real time", "a minute a second", "an hour a second", "a day a second", "a week a second", "a month a second", "a year in 20 seconds", "a year a second", "ten years a second", "a thousand years a second", "a million years a second", "a billion years a second" };
-        public int TimeStep = 2; private int _timeBeforePause = 2;   // (starts at a minute a second: a day of 10 to 40 hours passes in 10 to 40 minutes, the worlds and their stars moving calmly)
+        /// <summary>The one world this view shows (its seed, its laws, its tick, its commands and events): S1's world state.</summary>
+        public readonly WorldState World;
+        /// <summary>The time control's step: the world's (its laws), so a save or a replay keeps it.</summary>
+        public int TimeStep { get { return World.Laws.TimeStep; } set { World.Laws.TimeStep = value; } }
+        private int _timeBeforePause = 2;   // (starts at a minute a second: a day of 10 to 40 hours passes in 10 to 40 minutes, the worlds and their stars moving calmly)
         /// <summary>Pauses, or carries on at the speed it had.</summary>
         public void TogglePause() { if (TimeStep == 0) TimeStep = _timeBeforePause; else { _timeBeforePause = TimeStep; TimeStep = 0; } MenuChanged = true; }
         public void SetTime(int step) { TimeStep = Math.Max(0, Math.Min(TimeSpeeds.Length - 1, step)); if (TimeStep > 0) _timeBeforePause = TimeStep; MenuChanged = true; }
@@ -92,6 +96,8 @@ namespace Universe.Shell
 
         public UniverseView(Gpu gpu, BillboardPipeline pipe, MeshPipes meshes, ContentLibrary content, ulong seed)
         {
+            World = new WorldState(seed) { TimeSpeeds = TimeSpeeds }; World.Laws.TimeStep = 2;                          // (time starts at a minute a second: a day of 10 to 40 hours in 10 to 40 minutes, the worlds and their stars moving calmly)
+            World.Commands.Register("law.set", LawSet, WorldValue.Kinds.Text, WorldValue.Kinds.Long);
             using (Universe.Platform.Watchdog.Hold())   // (making the universe can take longer than a stall: the watchdog waits)
             {
             _meshes = meshes; _gpu = gpu; _hud = new ScaleHud(gpu.Device); _matter = new MatterView(gpu, pipe, content); MatterView.Log = ZoomLog; _dots = new BillboardDrawer(gpu.CommandList, pipe); _content = content; Physics.Load(content); NebulaGas.Load(content);   // (the laws of nature, content/physics.unt)

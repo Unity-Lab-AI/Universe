@@ -47,7 +47,7 @@ namespace Universe.Shell
                         var v0 = rb[q]; var pp = new Vec3(v0.X, v0.Y, v0.Z); double rr = Math.Sqrt((double)pp.X * pp.X + (double)pp.Y * pp.Y + (double)pp.Z * pp.Z); var tg = Vec3.Cross(nrm, pp).Normalized;
                         double fl = Math.Sqrt(gm / Math.Max(1, rr * rKm * 1000)) * secs / (rKm * 1000);   // (its flight so far, in the planet's radii)
                         double fx = v0.X + tg.X * fl, fy = v0.Y + tg.Y * fl, fz = v0.Z + tg.Z * fl;
-                        if (Window.GravityOn && !double.IsNaN(_gravityOnYear) && _simYears > _gravityOnYear)
+                        if (GravityOn && !double.IsNaN(_gravityOnYear) && _simYears > _gravityOnYear)
                         {
                             // gravity back: falling back on its new orbit round the planet from where it flew to (radii and seconds)
                             double vr = Math.Sqrt(gm / Math.Max(1, rr * rKm * 1000)) / (rKm * 1000), nx, ny, nz, nvx, nvy, nvz, mu = gm / Math.Pow(rKm * 1000, 3);
@@ -399,7 +399,7 @@ namespace Universe.Shell
         {
             if (!ex.Orbits || ex.OrbPeriod <= 0) return;
             ex.LX = ex.X; ex.LY = ex.Y; ex.LZ = ex.Z; ex.LOffX = ex.OffX; ex.LOffY = ex.OffY; ex.LOffZ = ex.OffZ;
-            double off = SpaceGen.GravityOffYear, t = _simYears, lx, ly, lz;
+            double off = World.Laws.GravityOffYear, t = _simYears, lx, ly, lz;
             if (!double.IsNaN(off) && t > off)
             {
                 // its place and velocity at the moment gravity went, worked out once (a step either side, a millionth of its orbit), then

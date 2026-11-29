@@ -54,6 +54,17 @@ namespace Universe.Sim
             Last = "a " + Sizes[biggest] + " hit the planet: " + Effect(biggest);
         }
 
+        /// <summary>A real rock hitting (one of the system's own small bodies, sim/SmallBodySims.cs): its size class from its width (a
+        /// kilometre a country-killer, ten an extinction-size rock, five hundred a world-breaker), its crater, its dark and its harm to life
+        /// as any hit of that size; where on the world, from the rock's own seed.</summary>
+        public void Hit(double km, double kms, IWorldLife life)
+        {
+            int sz = km >= 500 ? 8 : km >= 10 ? 7 : km >= 1 ? 6 : km >= 0.15 ? 5 : km >= 0.05 ? 4 : 3;
+            if (sz >= 4) Total++;
+            Harm(sz, life); Biggest = Math.Max(Biggest, sz);
+            Last = ("aeiou".IndexOf(Sizes[sz][0]) >= 0 ? "an " : "a ") + Sizes[sz] + " (" + km.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture) + " km, " + kms.ToString("0", System.Globalization.CultureInfo.InvariantCulture) + " km/s) hit the planet: " + Effect(sz);
+        }
+
         // how many hits, given how many are expected (a Poisson count; large counts are close to the expected number)
         private int Hits(double expect)
         {
@@ -81,6 +92,7 @@ namespace Universe.Sim
         {
             switch (size)
             {
+                case 3: return "burst high in the air";
                 case 4: return "flattened a forest's worth of land";
                 case 5: return "wiped out life across a region";
                 case 6: return "firestorms across a continent and a winter for the world";

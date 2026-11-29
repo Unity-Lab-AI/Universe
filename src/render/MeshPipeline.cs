@@ -511,7 +511,7 @@ float4 PS(VO i) : SV_Target
         /// <summary>Draws vertexCount vertices starting at firstVertex of the buffer (one stone of many, its own constants).</summary>
         public void Draw(UploadBuffer buffer, int firstVertex, int vertexCount, float[] constants, int x, int y, int w, int h)
         {
-            if (vertexCount <= 0) return;
+            if (!Bound(buffer, firstVertex, ref vertexCount)) return;
             var vp = new Viewport { X = x, Y = y, W = w, H = h, MinZ = 0, MaxZ = 1 };
             var r = new Rect { L = x, T = y, R = x + w, B = y + h };
             _pso(_list, _pipe.Pipeline); _rs(_list, _pipe.RootSignature);
@@ -522,9 +522,16 @@ float4 PS(VO i) : SV_Target
             _vp(_list, 1, ref vp); _sc(_list, 1, ref r);
             _draw(_list, (uint)vertexCount, 1, (uint)firstVertex, 0); GpuLog.Draw(vertexCount);
         }
+        // a mesh draw goes to the card only within its buffer, whole triangles only, and never without the waveform its pixels read (t1)
+        private static bool Bound(UploadBuffer buffer, int firstVertex, ref int vertexCount)
+        {
+            if (WaveAddress == 0) { DrawBounds.Once("mesh, no waveform", "a mesh draw was refused: the waveform (t1) was not on the card yet (" + GpuLog.Pass + ")"); return false; }
+            vertexCount = DrawBounds.Fit(buffer, firstVertex, vertexCount, "mesh"); vertexCount -= vertexCount % 3;
+            return vertexCount > 0;
+        }
         public void Draw(UploadBuffer buffer, int vertexCount, float[] constants, int x, int y, int w, int h)
         {
-            if (vertexCount <= 0) return;
+            if (!Bound(buffer, 0, ref vertexCount)) return;
             var vp = new Viewport { X = x, Y = y, W = w, H = h, MinZ = 0, MaxZ = 1 };
             var r = new Rect { L = x, T = y, R = x + w, B = y + h };
             _pso(_list, _pipe.Pipeline); _rs(_list, _pipe.RootSignature);

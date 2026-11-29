@@ -61,8 +61,8 @@ namespace Universe.Gen
                     State = e.Get("state-at-room-temp", "unknown"), Origin = e.Get("origin", ""), Use = e.Get("in-game", "") };
                 Place(z, out s.Col, out s.Row);
                 double mk, bk;
-                if (double.TryParse(e.Get("melt-k", "x"), out mk)) s.MeltK = mk;
-                if (double.TryParse(e.Get("boil-k", "x"), out bk)) s.BoilK = bk;
+                if (double.TryParse(e.Get("melt-k", "x"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out mk)) s.MeltK = mk;
+                if (double.TryParse(e.Get("boil-k", "x"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out bk)) s.BoilK = bk;
                 bool metal = s.Group.Contains("metal") || s.Group == "Transition" || s.Group == "Post-transition" || s.Group == "Lanthanide" || s.Group == "Actinide";
                 s.R = 0.72f; s.G = 0.73f; s.B = 0.76f; s.Shiny = metal;
                 float[] look;
@@ -81,7 +81,7 @@ namespace Universe.Gen
 
         private static string FoundIn(ElementSample s)
         {
-            if (s.Origin.StartsWith("lab")) return "nowhere in nature in any amount: made in laboratories, one atom at a time";
+            if (s.Origin.StartsWith("lab", StringComparison.Ordinal)) return "nowhere in nature in any amount: made in laboratories, one atom at a time";
             switch (s.Symbol)
             {
                 case "H": case "He": return "stars, gas giants and nebula gas; hydrogen also in ocean water";

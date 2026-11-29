@@ -186,7 +186,8 @@ namespace Universe.Render
             else
             {
                 pso(list, _sbDiag);
-                for (int d = 0; d < SbRows + SbCols - 1; d++) { int r0 = Math.Max(0, d - SbCols + 1), r1 = Math.Min(d, SbRows - 1); k[0] = (uint)d; k[1] = (uint)r0; setC(list, 0, 32, k, 0); dispatch(list, (uint)(r1 - r0 + 1), 1, 1); Uav(barrier, list); }   // (each diagonal's superblocks, the rows on it)
+                int tiles = 1 << TileLog2, tw = 0; for (int t = 0; t < tiles; t++) tw = Math.Max(tw, ((t + 1) * SbCols >> TileLog2) - (t * SbCols >> TileLog2));   // (the widest tile: its diagonals are the waves)
+                for (int d = 0; d < SbRows + tw - 1; d++) { int r0 = Math.Max(0, d - tw + 1), r1 = Math.Min(d, SbRows - 1); k[0] = (uint)d; k[1] = (uint)r0; setC(list, 0, 32, k, 0); dispatch(list, (uint)(r1 - r0 + 1), (uint)tiles, 1); Uav(barrier, list); }   // (each tile's diagonal at once: the rows on it, a group each)
             }
             if (lvl > 0)
             {
@@ -199,7 +200,10 @@ namespace Universe.Render
             foreach (var r in new[] { _grid, _len, _out }) { b = Turn(r, 0x8, 0x800); barrier(list, 1, ref b); }
             copy(list, _dGrid[_slot], 0, _grid, 0, (ulong)_nMi * 2 * 4);
             copy(list, _dLen[_slot], 0, _len, 0, ((ulong)_nSb * 2 + 2) * 4);
-            copy(list, _dOut[_slot], 0, _out, 0, (ulong)OutCap * 4);
+            // only as many coefficient words as a frame like this one needs: a whole frame (one in sixty) all the room; a change
+            // frame what the last ones took, with room to spare (a frame over it is marked over, as one over the card's room is)
+            long words = key ? OutCap : _wantChange; _copied[_slot] = words;
+            copy(list, _dOut[_slot], 0, _out, 0, (ulong)words * 4);
             foreach (var r in new[] { _grid, _len, _out }) { b = Turn(r, 0x800, 0x8); barrier(list, 1, ref b); }
             _flip = !_flip;                                                             // (this frame's picture, the next one's reference)
             lock (_ready) { _pending[_slot] = new CardFrame { Key = key, Q = q, Level = lvl, Ms = ms }; _ready[_slot] = false; }
@@ -210,6 +214,14 @@ namespace Universe.Render
 
         /// <summary>Marks the frames the card has finished (call after its fence) ready to read.</summary>
         public void Finished() { lock (_ready) for (int s = 0; s < 2; s++) if (_pending[s] != null) _ready[s] = true; }
+        // the change frames' copy-back, sized from what they took: never under a million words (4 MB), three times the most of the
+        // last few, all the room at first and after one ran over
+        private const long LeastCopy = 1 << 20;
+        private long _wantChange = OutCap; private readonly long[] _copied = new long[2]; private long _recentMost; private int _recentN;
+        // the arrays a frame is read into, used again once the writer is done with it (Return): never new ones every frame
+        private readonly System.Collections.Concurrent.ConcurrentBag<uint[]> _grids = new System.Collections.Concurrent.ConcurrentBag<uint[]>(), _wordBufs = new System.Collections.Concurrent.ConcurrentBag<uint[]>();
+        private readonly System.Collections.Concurrent.ConcurrentBag<int[]> _starts = new System.Collections.Concurrent.ConcurrentBag<int[]>();
+        private uint[] _lenBack;
         /// <summary>The oldest finished frame, read from its slot (null: none ready); the slot is then free.</summary>
         public CardFrame Take()
         {
@@ -217,16 +229,33 @@ namespace Universe.Render
             lock (_ready) { for (int k = 0; k < 2; k++) { int c = _slot ^ k; if (_pending[c] != null && _ready[c]) { s = c; break; } } }
             if (s < 0) return null;
             var f = _pending[s]; IntPtr p;
-            f.Grid = new uint[_nMi * 2];
+            uint[] grid; if (!_grids.TryTake(out grid)) grid = new uint[_nMi * 2]; f.Grid = grid;
             Com.Check(Com.Method<MapFn>(_dGrid[s], 8)(_dGrid[s], 0, IntPtr.Zero, out p), "Map(grid)"); Marshal.Copy(p, (int[])(object)f.Grid, 0, f.Grid.Length); Com.Method<UnmapFn>(_dGrid[s], 9)(_dGrid[s], 0, IntPtr.Zero);
-            var len = new uint[_nSb * 2 + 2];
+            var len = _lenBack ?? (_lenBack = new uint[_nSb * 2 + 2]);
             Com.Check(Com.Method<MapFn>(_dLen[s], 8)(_dLen[s], 0, IntPtr.Zero, out p), "Map(lengths)"); Marshal.Copy(p, (int[])(object)len, 0, len.Length); Com.Method<UnmapFn>(_dLen[s], 9)(_dLen[s], 0, IntPtr.Zero);
-            uint total = len[_nSb * 2]; f.Overflow = len[_nSb * 2 + 1] != 0;
-            f.Start = new int[_nSb]; for (int i = 0; i < _nSb; i++) f.Start[i] = (int)len[_nSb + i];
-            f.Words = new uint[f.Overflow ? 0 : total];
+            uint total = len[_nSb * 2]; f.Overflow = len[_nSb * 2 + 1] != 0 || total > _copied[s];   // (more than was copied back: over, as over the card's room)
+            if (!f.Key)
+            {
+                if (total > _copied[s]) { _wantChange = OutCap; _recentMost = 0; _recentN = 0; }   // (one ran over: all the room again, then sized anew)
+                else { _recentMost = Math.Max(_recentMost, total); if (++_recentN >= 8) { _wantChange = Math.Min(OutCap, Math.Max(LeastCopy, _recentMost * 3)); _recentMost = total; _recentN = 1; } }
+            }
+            int[] start; if (!_starts.TryTake(out start)) start = new int[_nSb]; f.Start = start;
+            for (int i = 0; i < _nSb; i++) f.Start[i] = (int)len[_nSb + i];
+            uint[] words = null;
+            if (!f.Overflow && total > 0) { if (!_wordBufs.TryTake(out words) || words.Length < total) words = new uint[Math.Min((long)OutCap, (long)total * 5 / 4 + 4096)]; }   // (a buffer too small is let go; a new one with room to grow)
+            f.Words = words ?? new uint[0];
             if (!f.Overflow && total > 0) { Com.Check(Com.Method<MapFn>(_dOut[s], 8)(_dOut[s], 0, IntPtr.Zero, out p), "Map(coefficients)"); Marshal.Copy(p, (int[])(object)f.Words, 0, (int)total); Com.Method<UnmapFn>(_dOut[s], 9)(_dOut[s], 0, IntPtr.Zero); }
             lock (_ready) { _pending[s] = null; _ready[s] = false; }
             return f;
+        }
+        /// <summary>Gives back a frame's arrays once the writer has written it, to be read into again.</summary>
+        public void Return(CardFrame f)
+        {
+            if (f == null) return;
+            if (f.Grid != null && f.Grid.Length == _nMi * 2) _grids.Add(f.Grid);
+            if (f.Start != null && f.Start.Length == _nSb) _starts.Add(f.Start);
+            if (f.Words != null && f.Words.Length > 0) _wordBufs.Add(f.Words);
+            f.Grid = null; f.Start = null; f.Words = null;
         }
         /// <summary>For a check: the picture the card rebuilt for the last frame recorded (Y, Cb, Cr at the writer's strides), read
         /// from a readback buffer the caller copies it to.</summary>

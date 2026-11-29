@@ -32,7 +32,7 @@ namespace Universe.Render
             {
                 foreach (var f in _queue.GetConsumingEnumerable())
                 {
-                    _writer.AddCard(f.Item1, 33);
+                    _writer.AddCard(f.Item1, 33); _card.Return(f.Item1);   // (written: its arrays go back to be read into again)
                     var bytes = _writer.LastFrame; _frames.Add(bytes); _keys.Add(_writer.LastKey); _times.Add(f.Item2);
                     if (_capPerFrame > 0)
                         lock (_rc)

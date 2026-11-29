@@ -68,6 +68,25 @@ namespace Universe.Render
         }
     }
 
+    /// <summary>Every buffer is bound as a root view, which the card never checks for its end: each draw is held to what its
+    /// buffer holds here, before it goes to the card, and a draw that asks for more is cut to fit (said once in the log).</summary>
+    internal static class DrawBounds
+    {
+        /// <summary>The bytes one record takes, for the billboards' Star and the meshes' V alike (float3 + float + float4).</summary>
+        public const int Stride = 32;
+        private static readonly System.Collections.Generic.HashSet<string> Said = new System.Collections.Generic.HashSet<string>();
+        /// <summary>How many of the records first.. the buffer really holds (0: none to draw).</summary>
+        public static int Fit(UploadBuffer buffer, int first, int count, string who)
+        {
+            if (buffer == null || buffer.GpuAddress == 0 || count <= 0 || first < 0) return 0;
+            long holds = buffer.Bytes / Stride, fit = Math.Max(0, Math.Min((long)count, holds - first));
+            if (fit < count) Once(who + " · " + GpuLog.Pass, who + " asked for records " + first + ".." + (first + count) + " of a buffer of " + holds + "; drew " + fit + " (" + GpuLog.Pass + ")");
+            return (int)fit;
+        }
+        /// <summary>Writes a warning to the log the first time its kind (key: who, in which pass) is met.</summary>
+        public static void Once(string key, string what) { lock (Said) if (!Said.Add(key)) return; Universe.Program.WriteLog("draw held to its buffer · " + what); }
+    }
+
     /// <summary>Records billboard draws into the frame's command list.</summary>
     internal sealed class BillboardDrawer
     {
@@ -96,8 +115,12 @@ namespace Universe.Render
         }
 
         /// <summary>Draws <paramref name="count"/> billboards from <paramref name="buffer"/> into a screen tile.</summary>
-        public void Draw(UploadBuffer buffer, int count, float[] constants, int x, int y, int w, int h)
+        /// <param name="perRecord">How many points the card grows from each record (a nebula's cloud from its seed; 1: one point a
+        /// record): <paramref name="count"/> is then records times this, and only the records are held to the buffer.</param>
+        public void Draw(UploadBuffer buffer, int count, float[] constants, int x, int y, int w, int h, int perRecord = 1)
         {
+            int per = Math.Max(1, perRecord), records = DrawBounds.Fit(buffer, 0, (count + per - 1) / per, "billboards"); if (records == 0) return;   // (never more records than the buffer holds)
+            count = (int)Math.Min((long)count, (long)records * per);
             var vp = new Viewport { X = x, Y = y, W = w, H = h, MinZ = 0, MaxZ = 1 };
             var r = new Rect { L = x, T = y, R = x + w, B = y + h };
             _pso(_list, _pipe.Pipeline); _rs(_list, _pipe.RootSignature);

@@ -601,7 +601,7 @@ namespace Universe.Shell
                         double au = Units.Au(1);
                         for (int k = 0; k < _localCount; k++)
                         {
-                            var v = _localList[k]; v.A = 1; { double ddx, ddy, ddz; LocalDrift(k, out ddx, out ddy, out ddz); v.X += (float)ddx; v.Y += (float)ddy; v.Z += (float)ddz; }   // (gravity off: flown on from its place at its own speed)
+                            var v = _localList[k]; v.A = 1; { double ddx, ddy, ddz; LocalDrift(k, out ddx, out ddy, out ddz); v.X += (float)ddx; v.Y += (float)ddy; v.Z += (float)ddz; int ri = k < _regionOf.Length ? _regionOf[k] : -1; if (ri >= 0 && ri < Region.Count) { Region.WanderAt(ri, out ddx, out ddy, out ddz); v.X += (float)ddx; v.Y += (float)ddy; v.Z += (float)ddz; } }   // (the nearest ones moving by gravity on the world's tick: their way from their circular orbits)   // (gravity off: flown on from its place at its own speed)
                             double wx = v.X * pm.M11 + v.Y * pm.M21 + v.Z * pm.M31 + pm.M41, wy = v.X * pm.M12 + v.Y * pm.M22 + v.Z * pm.M32 + pm.M42, wz = v.X * pm.M13 + v.Y * pm.M23 + v.Z * pm.M33 + pm.M43;
                             int born = k < _localKind.Count ? _localKind[k] : -1, now = LocalKindNow(k, born);   // (its life: on its main sequence, a giant, or what it left: UniverseView.Lives.cs)
                             if (now != born && born >= 0 && born < _kinds.Count)

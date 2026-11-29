@@ -619,7 +619,7 @@ namespace Universe.Gen
             // every body where it truly is (no calm motion standing in for a fast one): from gravity as a live force, the bodies'
             // own pulls moment by moment (src/gen/SystemGravity.cs), started from their Kepler orbits; with gravity off, straight on
             if (sys.Live == null) sys.Live = new SystemGravity(sys, simYears);
-            sys.Live.Advance(sys, simYears, laws.GravityOffYear, laws.GravityOnYear);
+            if (!sys.Live.OnTick) sys.Live.Advance(sys, simYears, laws.GravityOffYear, laws.GravityOnYear);   // (on the world's tick it is stepped there, read here)
             for (int i = 0; i < count; i++) sys.Live.Place(i + 1, out px[i], out py[i], out pz[i]);
             fx = focus >= 0 && focus < count ? px[focus] : 0; fy = focus >= 0 && focus < count ? py[focus] : 0; fz = focus >= 0 && focus < count ? pz[focus] : 0;
             int n = 0;

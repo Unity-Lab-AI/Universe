@@ -16,8 +16,16 @@ namespace Universe.Shell
         // the merger come of the physics; drawn from outside them, a galaxy's own far stars (2,500 each) ──
         private sealed class Collide
         {
-            public int A = -1, B = -1; public double T; public double[] Cx = new double[2], Cy = new double[2], Cz = new double[2], Vx = new double[2], Vy = new double[2], Vz = new double[2], Gm = new double[2], Eps = new double[2];
-            public double[] X, Y, Z, PVx, PVy, PVz; public int[] Of; public StarVertex[] Base, Drawn; public UploadBuffer Buf;
+            // the physics is the world's (sim/WebSims.cs: on its tick, saved with it); the view keeps which two these are and how it draws them
+            public Universe.Sim.GalaxyPair P = new Universe.Sim.GalaxyPair();
+            public int A = -1, B = -1; public StarVertex[] Base, Drawn; public UploadBuffer Buf;
+            public double T { get { return P.T; } set { P.T = value; } }
+            public double[] Cx { get { return P.Cx; } } public double[] Cy { get { return P.Cy; } } public double[] Cz { get { return P.Cz; } }
+            public double[] Vx { get { return P.Vx; } } public double[] Vy { get { return P.Vy; } } public double[] Vz { get { return P.Vz; } }
+            public double[] Gm { get { return P.Gm; } } public double[] Eps { get { return P.Eps; } }
+            public double[] X { get { return P.X; } set { P.X = value; } } public double[] Y { get { return P.Y; } set { P.Y = value; } } public double[] Z { get { return P.Z; } set { P.Z = value; } }
+            public double[] PVx { get { return P.PVx; } set { P.PVx = value; } } public double[] PVy { get { return P.PVy; } set { P.PVy = value; } } public double[] PVz { get { return P.PVz; } set { P.PVz = value; } }
+            public int[] Of { get { return P.Of; } set { P.Of = value; } }
         }
         private Collide _col;
         private double GU { get { double au = Units.Au(1); return 4 * Math.PI * Math.PI * au * au * au; } }   // (G in universe units cubed per solar mass per year squared)
@@ -37,7 +45,7 @@ namespace Universe.Shell
             if (_col != null && ((_col.A == _near && _col.B == best) || (_col.A == best && _col.B == _near))) return;
             DropCollision(); StartCollision(_near, best);
         }
-        private void DropCollision() { if (_col != null && _col.Buf != null) _col.Buf.Dispose(); _col = null; }
+        private void DropCollision() { if (_col != null && _col.Buf != null) _col.Buf.Dispose(); _col = null; Falls.Pair = null; }
         private void StartCollision(int ia, int ib)
         {
             var c = new Collide { A = ia, B = ib, T = 0 }; var gs = new[] { _galaxies[ia], _galaxies[ib] }; double G = GU;
@@ -66,28 +74,11 @@ namespace Universe.Shell
                 }
             }
             c.Buf = new UploadBuffer(_gpu.Device, (long)n * Stride); _col = c;
+            c.P.SeedA = gs[0].Seed; c.P.SeedB = gs[1].Seed;
+            { var sp = Falls.Saved; if (sp != null && sp.SeedA == c.P.SeedA && sp.SeedB == c.P.SeedB && sp.X != null && sp.X.Length == n) c.P = Falls.TakeSaved(); }   // (a saved fall goes on as it was)
+            Falls.Pair = c.P;                                                                    // (on the world's tick from here: sim/WebSims.cs)
         }
-        // carried on to the game's time: leapfrog steps of at most two million years (a galaxy turns in a couple of hundred), at most forty a frame
-        private void StepCollision()
-        {
-            var c = _col; if (c == null) return; double t = Math.Max(0, _simYears); if (t < c.T) { int a = c.A, b = c.B; DropCollision(); StartCollision(a, b); c = _col; }
-            double span = t - c.T; if (span <= 0) return; int steps = (int)Math.Min(40, Math.Ceiling(span / 2e6)); double dt = span / Math.Max(1, steps);
-            for (int s = 0; s < steps; s++)
-            {
-                // the two galaxies on each other (kick, drift, kick)
-                double dx = c.Cx[1] - c.Cx[0], dy = c.Cy[1] - c.Cy[0], dz = c.Cz[1] - c.Cz[0], e2 = c.Eps[0] * c.Eps[0] + c.Eps[1] * c.Eps[1], r2 = dx * dx + dy * dy + dz * dz + e2, inv = 1 / (r2 * Math.Sqrt(r2));
-                c.Vx[0] += dx * c.Gm[1] * inv * dt; c.Vy[0] += dy * c.Gm[1] * inv * dt; c.Vz[0] += dz * c.Gm[1] * inv * dt; c.Vx[1] -= dx * c.Gm[0] * inv * dt; c.Vy[1] -= dy * c.Gm[0] * inv * dt; c.Vz[1] -= dz * c.Gm[0] * inv * dt;
-                for (int k = 0; k < 2; k++) { c.Cx[k] += c.Vx[k] * dt; c.Cy[k] += c.Vy[k] * dt; c.Cz[k] += c.Vz[k] * dt; }
-                // each star in both pulls
-                for (int i = 0; i < c.X.Length; i++)
-                {
-                    double ax = 0, ay = 0, az = 0;
-                    for (int k = 0; k < 2; k++) { double ex = c.Cx[k] - c.X[i], ey = c.Cy[k] - c.Y[i], ez = c.Cz[k] - c.Z[i], q2 = ex * ex + ey * ey + ez * ez + c.Eps[k] * c.Eps[k], f = c.Gm[k] / (q2 * Math.Sqrt(q2)); ax += ex * f; ay += ey * f; az += ez * f; }
-                    c.PVx[i] += ax * dt; c.PVy[i] += ay * dt; c.PVz[i] += az * dt; c.X[i] += c.PVx[i] * dt; c.Y[i] += c.PVy[i] * dt; c.Z[i] += c.PVz[i] * dt;
-                }
-            }
-            c.T = t;
-        }
+        private void StepCollision() { }   // (the fall is stepped on the world's tick now, with the gravity switch: sim/WebSims.cs)
         /// <summary>True when galaxy i is drawn by the collision instead (you outside both).</summary>
         // drawn by the collision only once the two are within two of their widths together, where their pulls on each other's stars show
         // (the tails, the bridge); further apart each is drawn whole as it is, its own hundred thousand points, never its 2,500 test stars

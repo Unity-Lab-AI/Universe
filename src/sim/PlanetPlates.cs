@@ -58,12 +58,32 @@ namespace Universe.Sim
             return new[] { (pl.Ay * p[2] - pl.Az * p[1]) * pl.Rate, (pl.Az * p[0] - pl.Ax * p[2]) * pl.Rate, (pl.Ax * p[1] - pl.Ay * p[0]) * pl.Rate };
         }
 
+        // each plate's middle where it is now: its first place turned on about its own axis by how far it has moved, so the plates'
+        // borders move with them (worked out again only when the years moved change)
+        private double[] _cx, _cy, _cz; private double _centresAt = double.NaN;
+        private void Centres()
+        {
+            if (_cx != null && _cx.Length == Plates.Count && _centresAt == MovedYears) return;
+            int n = Plates.Count; _cx = new double[n]; _cy = new double[n]; _cz = new double[n];
+            for (int i = 0; i < n; i++) Forward(Plates[i], Plates[i].X, Plates[i].Y, Plates[i].Z, out _cx[i], out _cy[i], out _cz[i]);
+            _centresAt = MovedYears;
+        }
+        // a spot carried on with a plate, by the angle it has turned
+        private void Forward(Plate pl, double x, double y, double z, out double fx, out double fy, out double fz)
+        {
+            double ang = pl.Rate * MovedYears;
+            double c = Math.Cos(ang), s = Math.Sin(ang), k = pl.Ax * x + pl.Ay * y + pl.Az * z;
+            fx = x * c + (pl.Ay * z - pl.Az * y) * s + pl.Ax * k * (1 - c);
+            fy = y * c + (pl.Az * x - pl.Ax * z) * s + pl.Ay * k * (1 - c);
+            fz = z * c + (pl.Ax * y - pl.Ay * x) * s + pl.Az * k * (1 - c);
+        }
+
         private void Nearest2(double[] p, out int a, out int b, out double da, out double db)
         {
-            a = b = 0; da = db = double.MaxValue;
+            a = b = 0; da = db = double.MaxValue; Centres();
             for (int i = 0; i < Plates.Count; i++)
             {
-                double d = 1 - (Plates[i].X * p[0] + Plates[i].Y * p[1] + Plates[i].Z * p[2]);
+                double d = 1 - (_cx[i] * p[0] + _cy[i] * p[1] + _cz[i] * p[2]);
                 if (d < da) { db = da; b = a; da = d; a = i; } else if (d < db) { db = d; b = i; }
             }
         }
@@ -128,10 +148,10 @@ namespace Universe.Sim
                 double big = 8 + Math.Log10(years * act) - Math.Log10(-Math.Log(Math.Max(1e-12, _rng.NextDouble())));
                 if (big >= 6.5)
                 {
-                    var e = PickEdge(1, 0.6);
+                    var e = PickEdge(1, 0.6); var en = EdgeNow(e);
                     double m = Math.Min(e.Kind == 1 ? 9.5 : e.Kind == 2 ? 8.2 : 7.0, big);
-                    Note(new Event { Age = core.Age, What = "a magnitude " + m.ToString("0.0") + " earthquake on a " + EdgeKinds[e.Kind] + " plate edge" + (m >= 8.5 && e.Kind == 1 && Plates[e.A].Oceanic ? ", with a tsunami" : ""), X = e.X, Y = e.Y, Z = e.Z, Size = m });
-                    if (m >= 9) disaster(e.X, e.Y, e.Z, 0.15);
+                    Note(new Event { Age = core.Age, What = "a magnitude " + m.ToString("0.0") + " earthquake on a " + EdgeKinds[e.Kind] + " plate edge" + (m >= 8.5 && e.Kind == 1 && Plates[e.A].Oceanic ? ", with a tsunami" : ""), X = en[0], Y = en[1], Z = en[2], Size = m });
+                    if (m >= 9) disaster(en[0], en[1], en[2], 0.15);
                 }
             }
             // eruptions: VEI 6 about once a century, VEI 7 once in a thousand years, VEI 8 once in 50,000; more on a hotter world
@@ -142,12 +162,15 @@ namespace Universe.Sim
                 bool super = _rng.NextDouble() < p8 / Math.Max(1e-12, p7 + p8) || p8 > 0.5;
                 double[] at;
                 string where;
-                if (core.Plates && Edges.Count > 0 && _rng.NextDouble() < 0.8) { var e = PickEdge(1, 0.75); at = new[] { e.X, e.Y, e.Z }; where = "on a " + EdgeKinds[e.Kind] + " plate edge"; }
+                if (core.Plates && Edges.Count > 0 && _rng.NextDouble() < 0.8) { var e = PickEdge(1, 0.75); at = EdgeNow(e); where = "on a " + EdgeKinds[e.Kind] + " plate edge"; }
                 else { at = RandomPoint(); where = "over a hot spot"; }
                 Note(new Event { Age = core.Age, What = (super ? "a super-eruption (VEI 8)" : "a great eruption (VEI 7)") + " " + where + (super ? ": ash cools the whole world" : ""), X = at[0], Y = at[1], Z = at[2], Size = super ? 8 : 7 });
                 disaster(at[0], at[1], at[2], super ? 0.6 : 0.2);
             }
         }
+
+        // where an edge is now: carried on with its first plate
+        private double[] EdgeNow(Edge e) { double x, y, z; Forward(Plates[e.A], e.X, e.Y, e.Z, out x, out y, out z); return new[] { x, y, z }; }
 
         // an edge, preferring one kind (crashing edges hold most of the big quakes and explosive volcanoes)
         private Edge PickEdge(int kind, double prefer)

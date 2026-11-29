@@ -31,7 +31,7 @@ What is scratch-made and what comes from Windows, layer by layer. Nothing is dow
 | **Toolchain** | `build.cmd` and `release.cmd`; every warning an error | `csc.exe`, the C# 5 compiler inside the .NET Framework that ships with Windows |
 | **The window** | `Win32.cs` (our own declarations), `Window` (the window and the menus), `Input` (keys and mouse), `Launcher` (the landing page), `DocViewer` (Markdown rendered to rich text, tables and links included), `Settings`, `Watchdog`, `Stats` | `user32`, `gdi32`, `kernel32`, `psapi`, the RichEdit control |
 | **Graphics** | `D3D12.cs` and `Com.cs` (Direct3D 12 and DXGI called through their COM method tables by hand), `Gpu` (device, swap chain, fences, a frame in flight, timestamps, the DRED crash record in `GpuLog`), `Pipeline` and `MeshPipeline` (root signatures, pipeline states, the HLSL shaders compiled as the program starts), `Draw`, `UploadBuffer` | `d3d12.dll`, `dxgi.dll`, `d3dcompiler_47.dll` |
-| **The screen's own things** | `Ui2D` (the 2D layer: flat quads, our own letters with smooth edges at any size, our own images, clipping and transparency, drawn after the picture is brought to the screen), `Widgets` (the widget tree: anchors, sizes, visibility, fading, hit-testing; text, image and panel widgets; the mouse taken by the widgets first, with capture, focus, drag and drop; keys to the widget with the focus), `Input.Actions` (each thing the player does by name, on keys the player may change, saved as plain text) | nothing |
+| **The screen's own things** | `Ui2D` (the 2D layer, drawn after the picture is brought to the screen: our own font, every letter drawn by hand as strokes and baked to a distance atlas, smooth at any size, light, regular and bold, kerned, `Measure` exact (`UiFont`); our own icons the same way (`Icon`); rounded rectangles filled and outlined, gradients, soft glows and drop shadows, lines, circles, rings and arcs; frosted glass over the picture behind; our own images; clipping and transparency), `Ease` (curves for movement and fades, and easing toward a target at the same feel at any frame rate), `Widgets` (the widget tree: anchors, sizes, visibility, fading, hit-testing; text, image and panel widgets; the mouse taken by the widgets first, with capture, focus, drag and drop; keys to the widget with the focus), `Input.Actions` (each thing the player does by name, on keys the player may change, saved as plain text) | nothing |
 | **Maths** | `MathCore`, `Wavelet97` (CDF 9/7), `Waveform`, `ModeE`, `Physics` | nothing |
 | **Content** | The content format and `Content.cs`, its reader; 30 template files | nothing |
 | **Generators** | `GalaxyGen`, `StarGen`, `SpaceGen`, `PlanetGen`, `PlanetTerrain`, `BodyGen`, `GrainField`, `ElementGen`, `IconFont` (the blocky letters on screen) | nothing |
@@ -165,7 +165,11 @@ Be warned before you open it: the code is **dense**. It is readable, but not the
 | A different universe | Change the seed: the same seed always makes the same universe |
 | The look of points | The pixel shader in `src/render/Pipeline.cs` |
 | Controls | `UniverseView.Update`; the keys of named actions: `Input.Actions` |
-| The widgets on screen | `UniverseView.Ui` (the widget tree: `src/platform/Widgets.cs`), drawn by `src/render/Ui2D.cs` |
+| The widgets on screen | `UniverseView.Ui` (the widget tree: `src/platform/Widgets.cs`), drawn by `src/render/Ui2D.cs`; letters and icons in `src/render/UiFont.cs` |
+| The view's own words on screen | `UniverseView.Readouts` (each text as a live readout: stats, scale, where, tour, making, picked, note) and `OwnTexts` (off: the view draws none of them itself) |
+| What a power looks like where it is cast | `UniverseView.Powers` (lightning, storms, fire, cold, rain, quakes, the life nudges' waves, reap's rising souls, a spark of life) |
+| Auroras | `UniverseView.Aurora` (rings round a world's magnetic poles, from its core's field) |
+| Life drawn on the ground | `UniverseView.Life` (`DrawLife`, `LifeDots`: many small things at once in the planet's own space) |
 | The tour's camera | `UniverseView.TourStep`, and the stops in `content/tours/` |
 | The info cards | `UniverseView.Card` (what they say), `ScaleHud.DrawCard` (how they look) |
 | The Help documents | `docs/` (built in by `build.cmd`'s `/resource` lines), shown by `DocViewer` |

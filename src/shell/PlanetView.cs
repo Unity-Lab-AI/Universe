@@ -57,7 +57,7 @@ namespace Universe.Shell
         private readonly Universe.Sim.SeaLife _sea = new Universe.Sim.SeaLife();
         private UploadBuffer _seaBuf, _veilBuf; private StarVertex[] _seaVerts = new StarVertex[2400];
         /// <summary>Part of the one journey from the galaxy: zooming out past the planet goes back up to its solar system.</summary>
-        public bool Journey; public bool Ascend;
+        public bool Journey = false; public bool Ascend;
         private Universe.Sim.MicrobeWorld _microbes; private double _mx, _my, _mz;      // the living microbes on the spot below, once you are small enough
         private Vec3 _mEast, _mNorth, _mUp; private double _microbeAccum;
         private UploadBuffer _microbeBuf; private StarVertex[] _microbeVerts;
@@ -69,7 +69,7 @@ namespace Universe.Shell
         private bool _flyReady;
         private bool _centre; private double _centreTurn;   // floating near the star, looking out at the whole inner world                      // inside a Dyson shell: standing on the inner land, the star overhead
         private UploadBuffer _starBuf; private int _starCount;
-        public StarVertex[] Extras;                // the structure's own pieces (docks, ships, collectors), in km around the star; set by the sample viewer
+        public StarVertex[] Extras = null;              // the structure's own pieces (docks, ships, collectors), in km around the star; set by the sample viewer
         private UploadBuffer _extraBuf;
 
         // weather near the camera: rain, snow, ash or dust, falling through a box around the camera

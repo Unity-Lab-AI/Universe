@@ -16,6 +16,10 @@ namespace Universe.Core
         /// <summary>Writes a save file from named chunks (name, version, bytes).</summary>
         public static void Write(string path, IList<Chunk> chunks)
         {
+            using (Universe.Platform.Watchdog.Hold()) WriteHeld(path, chunks);   // (a big save can take longer than a stall: the watchdog waits)
+        }
+        private static void WriteHeld(string path, IList<Chunk> chunks)
+        {
             string tmp = path + ".part";                                         // written aside first: a crash never leaves half a save
             using (var f = new FileStream(tmp, FileMode.Create, FileAccess.Write))
             {
@@ -33,6 +37,10 @@ namespace Universe.Core
 
         /// <summary>Reads every chunk of a save file.</summary>
         public static List<Chunk> Read(string path)
+        {
+            using (Universe.Platform.Watchdog.Hold()) return ReadHeld(path);
+        }
+        private static List<Chunk> ReadHeld(string path)
         {
             var list = new List<Chunk>();
             using (var f = new FileStream(path, FileMode.Open, FileAccess.Read))

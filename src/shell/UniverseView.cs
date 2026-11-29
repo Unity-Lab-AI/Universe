@@ -76,6 +76,9 @@ namespace Universe.Shell
         /// <summary>Where whatever rides the world (the game's state and life) hears it, made once with the world (the world is never
         /// made again in a view). Universe has no body for it.</summary>
         partial void GameAttach();
+        /// <summary>A left click (one the widgets did not take) on the ground of the world you are at: the unit direction from the planet's
+        /// centre to the point clicked (the space of GroundAt and CamFromPlanet), for the game's hand. Universe has no body for it.</summary>
+        partial void GroundClicked(double x, double y, double z);
         /// <summary>The time control's step: the world's (its laws), so a save or a replay keeps it.</summary>
         public int TimeStep { get { return World.Laws.TimeStep; } set { World.Laws.TimeStep = value; } }
         private int _timeBeforePause = 2;   // (starts at a minute a second: a day of 10 to 40 hours passes in 10 to 40 minutes, the worlds and their stars moving calmly)

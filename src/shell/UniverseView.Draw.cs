@@ -152,7 +152,7 @@ namespace Universe.Shell
                     });
                     BuildGrid();
                     // its star clusters and nebulae, in place among its stars
-                    EnsureStruct(g); _features = g.Features; _structBuf = g.Struct; _structCount = g.StructCount;
+                    EnsureStruct(g); _features = g.Features ?? new List<double[]>(); _structBuf = g.Struct; _structCount = g.StructCount;
                 }
             }
             // the rest of the near galaxy's stars, when they are ready: added after the ones already shown (nothing changes on screen)
@@ -175,7 +175,7 @@ namespace Universe.Shell
         private void ClusterStars()
         {
             int inF = -1; double ly = Units.Km(9.4607e12);
-            if (_near >= 0)
+            if (_near >= 0 && _features != null)                                         // (a galaxy's clusters are made in the background: none yet, none to be in)
             {
                 var g = _galaxies[_near];
                 for (int q = 0; q < _features.Count; q++)
@@ -234,7 +234,7 @@ namespace Universe.Shell
                 if (st == null || g.Features != null) continue;
                 g.StructCount = st.Length; g.Struct = new UploadBuffer(_gpu.Device, (long)Math.Max(1, st.Length) * Stride); if (st.Length > 0) g.Struct.Write(st, st.Length);
                 g.Features = f;
-                if (_near >= 0 && _near < _galaxies.Count && ReferenceEquals(_galaxies[_near], g)) { _features = g.Features; _structBuf = g.Struct; _structCount = g.StructCount; }
+                if (_near >= 0 && _near < _galaxies.Count && ReferenceEquals(_galaxies[_near], g)) { _features = g.Features ?? new List<double[]>(); _structBuf = g.Struct; _structCount = g.StructCount; }
             }
         }
         private int _tGal = -1;                                                           // the galaxy of a picked cluster or nebula

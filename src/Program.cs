@@ -266,7 +266,7 @@ namespace Universe
                     // a saved world or a new universe asked for from inside (the game's menu): this one let go and a whole new view made
                     // between frames, as a new seed has always been made; then what the asker wants done with it (the saved sims put back)
                     var then = world.AfterReplace; var loaded = world.LoadRequested; ulong? seed = world.NewUniverseRequested;
-                    if (rec != null) { rec.Dispose(); rec = null; }
+                    // (a clip being filmed goes on into the new view: one film)
                     scenes.Clear(); worldScene = null; world.Dispose(); world = null; clipPlayer = null;
                     if (loaded == null) { Seed = seed.Value; WriteLog("universe seed " + Seed + " (a new universe, asked for in the game)"); } else { Seed = loaded.Seed; WriteLog("a saved world opened (seed " + Seed + ", tick " + loaded.Tick + ")"); }
                     try { if (firstHud == null) firstHud = new Universe.Shell.ScaleHud(gpu.Device); gpu.BeginFrame(0.005f, 0.006f, 0.012f); firstHud.DrawLoading(meshes, gpu.Width, gpu.Height, 0, new[] { "Making the universe", loaded != null ? "from the save" : "a new one, from its seed" }); gpu.EndFrame(); } catch { }

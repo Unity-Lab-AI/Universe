@@ -28,7 +28,7 @@ namespace Universe.Shell
             double fl = OffWatchFlight, vx = (x1 - x0) / 0.01, vy = (y1 - y0) / 0.01, vz = (z1 - z0) / 0.01; x = x0 + vx * fl; y = y0 + vy * fl; z = z0 + vz * fl;
             // gravity back on: falling back under the hole's pull on its new path (as the card draws it: mu nine K squared)
             // (about the hole's middle, its pull in these units: nine K squared times its horizon's radius cubed; its turn changes nothing)
-            if (Window.GravityOn && off > fl && hp.K > 0)
+            if (GravityOn && off > fl && hp.K > 0)
             {
                 double rs = Units.Km(Physics.HorizonKm(ex.Mass)), hx = RelX(ex) - _ox, hy = RelY(ex) - _oy, hz = RelZ(ex) - _oz, nx, ny, nz, nvx, nvy, nvz;
                 Kepler.Propagate(9.0 * hp.K * hp.K * rs * rs * rs, x - hx, y - hy, z - hz, vx, vy, vz, off - fl, out nx, out ny, out nz, out nvx, out nvy, out nvz);

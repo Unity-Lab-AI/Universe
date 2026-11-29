@@ -632,8 +632,8 @@ namespace Universe.Shell
                 // the orbits worked out again only when time has moved the fastest of them a ten-thousandth of a turn, or gravity
                 // changed (each frame they had cost the frame eight milliseconds more, at a minute a second barely moving)
                 if (_smallX == null || _smallX.Length != st.Length || _smallFor != _system) { _smallX = new double[st.Length]; _smallY = new double[st.Length]; _smallZ = new double[st.Length]; _smallFor = _system; _smallYrs = double.NaN; _smallMax = 0; if (sr != null) foreach (var q in sr) _smallMax = Math.Max(_smallMax, q); }
-                bool redo = double.IsNaN(_smallYrs) || Math.Abs(yrs - _smallYrs) * _smallMax > 6e-4 || (Flown && yrs > _gravityOffYear) || _smallGrav != Window.GravityOn;
-                if (redo) { _smallYrs = yrs; _smallGrav = Window.GravityOn; }
+                bool redo = double.IsNaN(_smallYrs) || Math.Abs(yrs - _smallYrs) * _smallMax > 6e-4 || (Flown && yrs > _gravityOffYear) || _smallGrav != GravityOn;
+                if (redo) { _smallYrs = yrs; _smallGrav = GravityOn; }
                 for (int i = 0; i < st.Length; i++)
                 {
                     var v = st[i]; double px0 = st[i].X, py0 = st[i].Y, pz0 = st[i].Z; float rate = sr != null && i < sr.Length ? sr[i] : 0;
@@ -647,7 +647,7 @@ namespace Universe.Shell
                         if (off)
                         {
                             vx *= rate; vy *= rate; vz *= rate; px0 += vx * OffYears; py0 += vy * OffYears; pz0 += vz * OffYears;
-                            if (Window.GravityOn && !double.IsNaN(_gravityOnYear) && yrs > _gravityOnYear)
+                            if (GravityOn && !double.IsNaN(_gravityOnYear) && yrs > _gravityOnYear)
                             {
                                 // gravity back: from where it flew to, at the speed it had, falling back on its new orbit round the star (an
                                 // ellipse if still bound, flying free if it went past twice its old distance: the universal Kepler path)

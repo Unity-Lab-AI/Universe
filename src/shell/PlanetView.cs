@@ -39,6 +39,16 @@ namespace Universe.Shell
         public bool TestGoToCiv;
         /// <summary>Test runs: once life is run forward, save it to this file; or load life from this file instead of starting it.</summary>
         public string TestSaveLife, TestLoadLife;
+        // what a save held, by chunk: each part of the planet takes its own as it is made (it is made a little after the save is read)
+        private readonly System.Collections.Generic.Dictionary<string, Universe.Core.Chunk> _loaded = new System.Collections.Generic.Dictionary<string, Universe.Core.Chunk>();
+        // every part of the planet that is running, saved: its life, inside, air, plates, ground, weather and impacts
+        private Universe.Core.Chunk[] SimChunks()
+        {
+            var l = new System.Collections.Generic.List<Universe.Core.Chunk> { _life.Save() };
+            if (_core != null) l.Add(_core.Save()); if (_air != null) l.Add(_air.Save()); if (_plates != null) l.Add(_plates.Save());
+            if (_surface != null) l.Add(_surface.Save()); if (_weather != null) l.Add(_weather.Save()); if (_impacts != null) l.Add(_impacts.Save());
+            return l.ToArray();
+        }
         /// <summary>Test runs: force an intelligent species' step (0 wild to 5 space) on land.</summary>
         public int TestCivStep = -1;
         private string _testNote = "";
@@ -264,7 +274,7 @@ namespace Universe.Shell
                     if (_seaBodies != null && _seaBodies.Here.Length > 0) names.Insert(0, _seaBodies.Here);
                     where += " · in the water around you: " + string.Join(", ", names.ToArray());
                 }
-                if (_core != null) where += " · PLANET: " + _core.Describe() + (_plates != null && _core.Plates ? ", " + _plates.Describe() : "") + (_air != null ? " · " + _air.Describe() : "") + (_weather != null ? ", " + _weather.Describe() : "") + (_surface != null ? ", " + _surface.Describe(_life) : "") + (_impacts != null ? ", " + _impacts.Describe() + ", " + _normal.Craters.Count + " craters on the ground (changed " + _normal.Swaps + " times" + (_normal.ChangeTerms != null ? ", " + _normal.ChangeTermCount.ToString("N0") + " wavelet terms for " + (12 * Universe.Gen.PlanetTerrain.ChangeGrid * Universe.Gen.PlanetTerrain.ChangeGrid).ToString("N0") + " cells" : "") + ")" : "") + (_time < _coreNewsUntil ? " · NEWS: " + _coreNews : "");
+                if (_core != null) where += " · PLANET: " + _core.Describe() + (_plates != null && _core.Plates ? ", " + _plates.Describe() : "") + (_air != null ? " · " + _air.Describe() : "") + (_weather != null ? ", " + _weather.Describe() : "") + (_surface != null ? ", " + _surface.Describe() : "") + (_impacts != null ? ", " + _impacts.Describe() + ", " + _normal.Craters.Count + " craters on the ground (changed " + _normal.Swaps + " times" + (_normal.ChangeTerms != null ? ", " + _normal.ChangeTermCount.ToString("N0") + " wavelet terms for " + (12 * Universe.Gen.PlanetTerrain.ChangeGrid * Universe.Gen.PlanetTerrain.ChangeGrid).ToString("N0") + " cells" : "") + ")" : "") + (_time < _coreNewsUntil ? " · NEWS: " + _coreNews : "");
                 if (_life != null)
                 {
                     where += " · LIFE: " + (_life.Sparks == 0 ? "none yet (L: lightning, the first spark is free)" :
@@ -321,7 +331,7 @@ namespace Universe.Shell
             var scales = (double[])_shapeScales.Clone();
             _plates.MovedYears = _shapeMoved;
             _normal.SeaDropKm = _shapeSea;
-            _normal.MountainScale = (x, y, z) => scales[Universe.Sim.PlanetLife.RegionAt(x, y, z)];
+            _normal.MountainScale = (x, y, z) => scales[Universe.Sim.PlanetRegions.RegionAt(x, y, z)];
             var newCraters = new System.Collections.Generic.List<double[]>(); foreach (var c in _impacts.Craters) if (c[3] >= 8) newCraters.Add(c);
             _normal.Craters = newCraters;
             _normal.BakeChanges();                                                   // the changes become wavelet terms
@@ -338,7 +348,7 @@ namespace Universe.Shell
             if (_life == null && _terrain.Solid && !_terrain.Shell)
             {
                 if (!Lives.TryGetValue(_normal, out _life)) { var tt = _normal; _life = new Universe.Sim.PlanetLife((x, y, z) => tt.GroundAt(x, y, z), 77); Lives[_normal] = _life; }
-                if (TestLoadLife != null) { var saved = Universe.Core.SaveFile.Read(TestLoadLife); foreach (var c0 in saved) { if (c0.Name == "LIFE") _life.Load(c0); if (c0.Name == "CORE") _loadedCore = c0; if (c0.Name == "AIR ") _loadedAir = c0; } _testNote = " · test: life loaded"; TestEvolveYears = Math.Max(TestEvolveYears, _life.Years); TestLoadLife = null; }
+                if (TestLoadLife != null) { var saved = Universe.Core.SaveFile.Read(TestLoadLife); foreach (var c0 in saved) { _loaded[c0.Name] = c0; if (c0.Name == "LIFE") _life.Load(c0); if (c0.Name == "CORE") _loadedCore = c0; if (c0.Name == "AIR ") _loadedAir = c0; } _testNote = " · test: life loaded"; TestEvolveYears = Math.Max(TestEvolveYears, _life.Years); TestLoadLife = null; }
             }
             if (_life != null && TestEvolveYears > 0)
             {
@@ -348,7 +358,7 @@ namespace Universe.Shell
                 var sw = System.Diagnostics.Stopwatch.StartNew();                        // a little each frame, so the window keeps answering
                 while (_life.Years < TestEvolveYears && sw.ElapsedMilliseconds < 120) _life.Step(1e6);
                 if (_life.Years >= TestEvolveYears) TestEvolveYears = 0;
-                if (TestEvolveYears == 0 && TestSaveLife != null) { Universe.Core.SaveFile.Write(TestSaveLife, _core != null && _air != null ? new[] { _life.Save(), _core.Save(), _air.Save() } : new[] { _life.Save() }); _testNote = " · test: life saved"; TestSaveLife = null; }
+                if (TestEvolveYears == 0 && TestSaveLife != null) { Universe.Core.SaveFile.Write(TestSaveLife, SimChunks()); _testNote = " · test: life saved"; TestSaveLife = null; }
                 if (TestEvolveYears == 0 && TestGoToCiv)
                 {
                     TestGoToCiv = false; _testNote = " · test: no intelligent species on land";
@@ -377,18 +387,18 @@ namespace Universe.Shell
                     if (_loadedCore != null) { _core.Load(_loadedCore); _loadedCore = null; }
                 }
                 _core.Age = 2e8 + _life.Years; _core.Update();
-                if (_plates == null) _plates = new Universe.Sim.PlanetPlates(_terrain.Radius, 992);
+                if (_plates == null) { _plates = new Universe.Sim.PlanetPlates(_terrain.Radius, Universe.Core.DetMath.Hash(_terrain.GrainSeed, 0x992UL)); Universe.Core.Chunk lc; if (_loaded.TryGetValue("PLAT", out lc)) _plates.Load(lc); }
                 if (_air == null) { _air = new Universe.Sim.PlanetAir(_terrain.Traits.BaseK); if (_loadedAir != null) { _air.Load(_loadedAir); _loadedAir = null; } }
                 _air.Advance(_core, _life.Producers, _life.Microbes, _terrain.HasWater);
                 if (_air.Events.Length > 0) { _coreNews = _air.Events; _coreNewsUntil = _time + 8; }
                 _life.WarmerK = _air.TempK - 288; _life.Oxygen = _air.O2;
-                if (_weather == null) { _weather = new Universe.Sim.PlanetWeather(_life.RegionCount, _terrain.Traits.Tides); /* a locked world has almost no tides */ _life.Weather = _weather; }
+                if (_weather == null) { _weather = new Universe.Sim.PlanetWeather(_life.RegionCount, _terrain.Traits.Tides); /* a locked world has almost no tides */ _life.Weather = _weather; Universe.Core.Chunk lw; if (_loaded.TryGetValue("WTHR", out lw)) _weather.Load(lw); }
                 double yps = _life.YearsPerSecond;
-                _weather.Update(_life, _air, _core.Age, _terrain.HasWater, yps < 3 ? (_core.Age % 1.0) : -1);
+                _weather.Update(_life.Grid, _air, _core.Age, _terrain.HasWater, yps < 3 ? (_core.Age % 1.0) : -1);
                 if (_weather.Events.Length > 0) { _coreNews = _weather.Events; _coreNewsUntil = _time + 8; }
-                if (_surface == null) { var tt2 = _normal; _surface = new Universe.Sim.PlanetSurface(_life, _plates, (x, y, z) => tt2.GroundAt(x, y, z)); _life.Surface = _surface; }
+                if (_surface == null) { var tt2 = _normal; _surface = new Universe.Sim.PlanetSurface(_life.Grid, _plates, (x, y, z) => tt2.GroundAt(x, y, z), Universe.Core.DetMath.Hash(_terrain.GrainSeed, 0x31337UL)); _life.Surface = _surface; Universe.Core.Chunk ls; if (_loaded.TryGetValue("SURF", out ls)) _surface.Load(ls); }
                 _surface.Advance(_core, _life, _weather);
-                if (_impacts == null) _impacts = new Universe.Sim.PlanetImpacts(993);
+                if (_impacts == null) { _impacts = new Universe.Sim.PlanetImpacts(Universe.Core.DetMath.Hash(_terrain.GrainSeed, 0x993UL)); Universe.Core.Chunk li; if (_loaded.TryGetValue("IMPC", out li)) _impacts.Load(li); }
                 _impacts.Advance(_core, _life);
                 if (_impacts.Total != _seenImpacts) { _seenImpacts = _impacts.Total; _coreNews = _impacts.Last; _coreNewsUntil = _time + 8; }
                 _air.DarkK = _impacts.DarkYearsLeft > 0 ? 15 : 0;

@@ -47,8 +47,11 @@ namespace Universe.Sim
             if (_age < 0) { _age = core.Age; Work(); return; }
             double years = core.Age - _age; _age = core.Age;
             if (years <= 0) return;
-            // the star brightens as it ages: about 30% dimmer when young than at 4.6 billion years, brighter after
-            StarNow = 1 / (1 + 0.4 * (1 - core.Age / 4.6e9));
+            // the star brightens as it ages: about 30% dimmer when young than at 4.6 billion years (Gough 1981, 1 / (1 + 0.4 (1 - t / 4.6 Gyr)),
+            // which holds up to the Sun's age now), and past that brighter at the same rate it had then, to at most three times (the
+            // formula alone went to infinity at 16 billion years, then below nothing)
+            double tSun = Math.Max(0, core.Age) / 4.6e9;
+            StarNow = tSun <= 1 ? 1 / (1 + 0.4 * (1 - tSun)) : Math.Min(3, 1 + 0.4 * (tSun - 1));
             // carbon dioxide: in from volcanoes, out by rain on rock (needs liquid water; faster when warm and when plates make new rock)
             double outgas = 1e-6 * core.Volcanism;
             if (hasWater && !Snowball && !Runaway)
@@ -114,14 +117,16 @@ namespace Universe.Sim
         {
             var ms = new System.IO.MemoryStream(); var o = new System.IO.BinaryWriter(ms);
             o.Write(Pressure); o.Write(CO2); o.Write(O2); o.Write(CH4); o.Write(BaseK); o.Write(Runaway); o.Write(_age); o.Write(_iron);
-            o.Flush(); return new Chunk { Name = "AIR ", Version = 1, Data = ms.ToArray() };
+            o.Write(DarkK); o.Write(Snowball); o.Write(_wasOxygen); o.Write(_wasRunaway); o.Write(_wasSnowball); o.Write(_wasThin); o.Write(Events ?? "");   // (version 2: what version 1 left out)
+            o.Flush(); return new Chunk { Name = "AIR ", Version = 2, Data = ms.ToArray() };
         }
 
         public void Load(Chunk c)
         {
-            if (c.Name != "AIR " || c.Version > 1) throw new System.IO.InvalidDataException("not an air chunk this game can read");
+            if (c.Name != "AIR " || c.Version > 2) throw new System.IO.InvalidDataException("not an air chunk this game can read");
             var r = new System.IO.BinaryReader(new System.IO.MemoryStream(c.Data));
             Pressure = r.ReadDouble(); CO2 = r.ReadDouble(); O2 = r.ReadDouble(); CH4 = r.ReadDouble(); BaseK = r.ReadDouble(); Runaway = r.ReadBoolean(); _age = r.ReadDouble(); _iron = r.ReadDouble();
+            if (c.Version >= 2) { DarkK = r.ReadDouble(); Snowball = r.ReadBoolean(); _wasOxygen = r.ReadBoolean(); _wasRunaway = r.ReadBoolean(); _wasSnowball = r.ReadBoolean(); _wasThin = r.ReadBoolean(); Events = r.ReadString(); }
             Work();
         }
     }

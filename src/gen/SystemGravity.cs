@@ -21,11 +21,9 @@ namespace Universe.Gen
         public bool StandIn { get; private set; }
         /// <summary>How many steps the last frame took.</summary>
         public int LastSteps { get; private set; }
-        // a frame's gravity held to a time, not a count of steps: what a step costs is measured as it runs, and a frame that would
-        // take longer than this stands in on Kepler's orbits (as one too far ahead always has); past three times it, it stops there
-        private const double BudgetMs = 6;
-        private double _msPerStep = 0.001;
-        private static readonly double TicksPerMs = System.Diagnostics.Stopwatch.Frequency / 1000.0;
+        // a frame's gravity held to a fixed count of steps (the same on every machine, so a replay gets the same orbits); past it
+        // Kepler stands in, as one too far ahead always has. The count keeps a frame's work to a few milliseconds on a modest machine
+        private const long MostSteps = 8000;
 
         public SystemGravity(SpaceGen.StarSystem sys, double t)
         {
@@ -83,9 +81,8 @@ namespace Universe.Gen
             if (t < T - 1e-12) { SetFromKepler(sys, t); StandIn = true; return; }
             double span = t - T; if (span <= 0) return;
             long need = (long)Math.Ceiling(span / _dt);
-            long most = Math.Max(1, (long)(BudgetMs / Math.Max(1e-6, _msPerStep)));
+            long most = MostSteps;
             if (need > most) { if (double.IsNaN(offYear) || t <= offYear) { SetFromKepler(sys, t); StandIn = true; return; } need = most; }   // (gravity off: straight lines, so bigger steps lose nothing)
-            long t0 = System.Diagnostics.Stopwatch.GetTimestamp(), cut = t0 + (long)(BudgetMs * 3 * TicksPerMs);
             StandIn = false; double dt = span / Math.Max(1, need);
             for (long s = 0; s < need; s++)
             {
@@ -96,15 +93,8 @@ namespace Universe.Gen
                 Accelerations(pull);
                 for (int i = 0; i < _n; i++) { _vx[i] += _ax[i] * dt * 0.5; _vy[i] += _ay[i] * dt * 0.5; _vz[i] += _az[i] * dt * 0.5; }
                 T += dt;
-                if ((s & 63) == 63 && System.Diagnostics.Stopwatch.GetTimestamp() > cut) { SetFromKepler(sys, t); StandIn = true; LastSteps = (int)s + 1; Learn(t0, s + 1); return; }   // (far over: Kepler finishes the frame)
             }
-            T = t; LastSteps = (int)need; Learn(t0, need);
-        }
-        // what one step costs here, learnt from the frames just run (smoothed)
-        private void Learn(long t0, long steps)
-        {
-            double ms = (System.Diagnostics.Stopwatch.GetTimestamp() - t0) / TicksPerMs / Math.Max(1, steps);
-            if (steps >= 16) _msPerStep = _msPerStep * 0.7 + ms * 0.3;
+            T = t; LastSteps = (int)need;
         }
 
         /// <summary>Where body i (0 the star) is against the star now, in universe units.</summary>
@@ -117,6 +107,24 @@ namespace Universe.Gen
         {
             double vx = _vx[i] - _vx[0], vy = _vy[i] - _vy[0], vz = _vz[i] - _vz[0];
             return Math.Sqrt(vx * vx + vy * vy + vz * vz) * 1.495978707e8 / 31557600.0;
+        }
+
+        // ── saved (GRAV): where every body truly is and how it moves after gravity has shaped it, which its Kepler orbit no longer says ──
+        public Universe.Core.Chunk Save()
+        {
+            var ms = new System.IO.MemoryStream(); var o = new System.IO.BinaryWriter(ms);
+            o.Write(_n); o.Write(T); o.Write(_dt); o.Write(StandIn);
+            for (int i = 0; i < _n; i++) { o.Write(_x[i]); o.Write(_y[i]); o.Write(_z[i]); o.Write(_vx[i]); o.Write(_vy[i]); o.Write(_vz[i]); o.Write(_gm[i]); }
+            o.Flush(); return new Universe.Core.Chunk { Name = "GRAV", Version = 1, Data = ms.ToArray() };
+        }
+        public void Load(Universe.Core.Chunk c)
+        {
+            if (c.Name != "GRAV" || c.Version > 1) throw new System.IO.InvalidDataException("not a gravity chunk this game can read");
+            var r = new System.IO.BinaryReader(new System.IO.MemoryStream(c.Data));
+            int n = r.ReadInt32(); if (n != _n) throw new System.IO.InvalidDataException("a gravity chunk for " + n + " bodies, not " + _n);
+            T = r.ReadDouble(); _dt = r.ReadDouble(); StandIn = r.ReadBoolean();
+            for (int i = 0; i < _n; i++) { _x[i] = r.ReadDouble(); _y[i] = r.ReadDouble(); _z[i] = r.ReadDouble(); _vx[i] = r.ReadDouble(); _vy[i] = r.ReadDouble(); _vz[i] = r.ReadDouble(); _gm[i] = r.ReadDouble(); }
+            Accelerations(true);
         }
     }
 }

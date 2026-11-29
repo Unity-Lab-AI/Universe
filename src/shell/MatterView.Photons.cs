@@ -25,7 +25,7 @@ namespace Universe.Shell
             double a = Math.Max(1e-12, Hash01(u, 1)), b = Math.Max(1e-12, Hash01(v, 2)), c = Math.Max(1e-12, Hash01(u + v, 3));
             return -Math.Log(a * b * c) / n;
         }
-        private static double Hash01(double a, int t) { double h = Math.Sin(a * 12.9898 + t * 78.233) * 43758.5453; return h - Math.Floor(h); }
+        private static double Hash01(double a, int t) { return Universe.Core.DetMath.Hash01(Universe.Core.DetMath.Bits(a), (ulong)t, 0xF070UL); }
         // the colour of light of a wavelength (nm) where the eye sees it (380 to 700 nm), and beyond it the band's mark (infrared a
         // dull red, ultraviolet a violet, X-rays and gamma a blue-white): a mark, not light, as the card says
         private static void WaveColour(double nm, out float r, out float g, out float b)

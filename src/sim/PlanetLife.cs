@@ -17,9 +17,11 @@ namespace Universe.Sim
         public double Spoke = -1;               // when its line first reached communication (years), or -1
     }
 
-    internal sealed class PlanetLife
+    internal sealed class PlanetLife : IWorldLife
     {
-        public const int Regions = 100;                            // the 100 rule: 100 regions spread evenly over the planet
+        public const int Regions = PlanetRegions.Count;           // the 100 rule: 100 regions spread evenly over the planet (the engine's, PlanetRegions)
+        /// <summary>The planet's regions, which life lives in: the engine's ground, measured once for this world.</summary>
+        public readonly PlanetRegions Grid;
         public readonly Dictionary<int, Species> All = new Dictionary<int, Species>();   // the living species; extinct ones are let go
         public int Climbs;                                         // how many lineages have climbed a step
         public int EverLived { get { return _nextId - 1; } }
@@ -48,25 +50,10 @@ namespace Universe.Sim
         /// <summary>Living things give off Souls slowly: this many a year for every crowd of life (a starting value, to be balanced).</summary>
         public const double SoulsPerCrowdYear = 5e-11;
         private readonly Dictionary<int, double>[] _cells = new Dictionary<int, double>[Regions];   // species -> crowds, per region
-        private readonly double[] _warm = new double[Regions], _wet = new double[Regions], _light = new double[Regions];
-        private static readonly double[] PX = new double[Regions], PY = new double[Regions], PZ = new double[Regions];
-        private static readonly int[][] Near = new int[Regions][];     // each region's six nearest neighbours
+        private readonly double[] _warm, _wet, _light;                 // (the regions' own, from Grid)
+        private static readonly double[] PX = PlanetRegions.PX, PY = PlanetRegions.PY, PZ = PlanetRegions.PZ;
+        private static readonly int[][] Near = PlanetRegions.Near;     // each region's six nearest neighbours
 
-        static PlanetLife()
-        {
-            // 100 points spread evenly over the sphere (a golden-angle spiral); a region is everything nearest its point
-            for (int i = 0; i < Regions; i++)
-            {
-                double y = 1 - 2 * (i + 0.5) / Regions, r = Math.Sqrt(1 - y * y), th = i * 2.399963229728653;
-                PX[i] = Math.Cos(th) * r; PY[i] = y; PZ[i] = Math.Sin(th) * r;
-            }
-            for (int i = 0; i < Regions; i++)
-            {
-                var order = new List<int>(); for (int j = 0; j < Regions; j++) if (j != i) order.Add(j);
-                order.Sort((a, b) => (PX[b] * PX[i] + PY[b] * PY[i] + PZ[b] * PZ[i]).CompareTo(PX[a] * PX[i] + PY[a] * PY[i] + PZ[a] * PZ[i]));
-                Near[i] = order.GetRange(0, 6).ToArray();
-            }
-        }
         private readonly Rng _rng;
         private int _nextId = 1;
         public int Alive { get; private set; }
@@ -93,38 +80,15 @@ namespace Universe.Sim
         public PlanetLife(Func<double, double, double, double> groundAt, ulong seed)
         {
             _rng = new Rng(seed ^ 0x11FEUL);
-            // each region is measured over its whole area, not just its middle: 4,000 spots spread over the planet
-            var cnt = new int[Regions];
+            // each region measured over its whole area (the engine's PlanetRegions: 4,000 spots spread over the planet)
+            Grid = new PlanetRegions(groundAt); _wet = Grid.Wet; _warm = Grid.Warm; _light = Grid.Light;
             for (int i = 0; i < Regions; i++) _cells[i] = new Dictionary<int, double>();
-            const int S = 4000;
-            // the ground heights are measured on every core at once (each spot writes only its own slot); the first one
-            // is measured alone, so anything the ground sets up on first use is ready before the workers start
-            var gs = new double[S];
-            Func<int, double> spotY = k => 1 - 2 * (k + 0.5) / S;
-            Action<int, double[]> spot = (k, xyz) => { double y = spotY(k), r = Math.Sqrt(1 - y * y), th = k * 2.399963229728653; xyz[0] = Math.Cos(th) * r; xyz[1] = y; xyz[2] = Math.Sin(th) * r; };
-            { var p0 = new double[3]; spot(0, p0); gs[0] = groundAt(p0[0], p0[1], p0[2]); }
-            Jobs.For(S - 1, j => { var p = new double[3]; spot(j + 1, p); gs[j + 1] = groundAt(p[0], p[1], p[2]); });
-            for (int k = 0; k < S; k++)
-            {
-                double y = spotY(k), r = Math.Sqrt(1 - y * y), th = k * 2.399963229728653, x = Math.Cos(th) * r, z = Math.Sin(th) * r;
-                int i = RegionAt(x, y, z); double g = gs[k];
-                _wet[i] += g < 0 ? 1 : Math.Max(0, 0.5 - g * 0.2);          // seas are wet; low land is damp, high land is dry
-                _warm[i] += 1 - Math.Abs(y) - Math.Max(0, g) * 0.06;        // warm at the middle, cold at the poles and on mountains
-                _light[i] += g < -2 ? 0.3 : 1;                               // deep water is dim
-                cnt[i]++;
-            }
-            for (int i = 0; i < Regions; i++) { double c = Math.Max(1, cnt[i]); _wet[i] /= c; _warm[i] /= c; _light[i] /= c; }
         }
 
         private static void Centre(int i, out double x, out double y, out double z) { x = PX[i]; y = PY[i]; z = PZ[i]; }
 
         /// <summary>The region holding a unit direction: the one whose point is nearest.</summary>
-        public static int RegionAt(double x, double y, double z)
-        {
-            int best = 0; double bd = -2;
-            for (int i = 0; i < Regions; i++) { double d = PX[i] * x + PY[i] * y + PZ[i] * z; if (d > bd) { bd = d; best = i; } }
-            return best;
-        }
+        public static int RegionAt(double x, double y, double z) { return PlanetRegions.RegionAt(x, y, z); }
 
         /// <summary>Lightning (or the spark of life) at a spot: the first cells of a new family tree, if the place can hold life.
         /// The first spark on a planet is free; every one after costs Souls. Returns a plain reason when it does not work.</summary>

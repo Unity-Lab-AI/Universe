@@ -239,10 +239,10 @@ namespace Universe.Gen
             {
                 // ang runs evenly with time (the mean anomaly): Kepler's equation gives where on its ellipse that puts it, fast
                 // at its closest point, slow at its farthest; its distance from what it circles follows
-                double e = Math.Min(0.95, Math.Max(0, Ecc)), M = ang % (2 * Math.PI), E = M + e * Math.Sin(M);
-                for (int it = 0; it < 12; it++) { double dE = (E - e * Math.Sin(E) - M) / (1 - e * Math.Cos(E)); E -= dE; if (Math.Abs(dE) < 1e-12) break; }
-                double nu = 2 * Math.Atan2(Math.Sqrt(1 + e) * Math.Sin(E / 2), Math.Sqrt(1 - e) * Math.Cos(E / 2)), r = OrbitUnits * (1 - e * Math.Cos(E)), u = nu + Peri + PeriRate * (ang - Phase) / (2 * Math.PI);   // (its closest point turning on, by relativity, with each orbit)
-                double cu = Math.Cos(u), su = Math.Sin(u), cn = Math.Cos(Node), sn = Math.Sin(Node), ci = Math.Cos(Incl), si = Math.Sin(Incl);
+                double e = Math.Min(0.95, Math.Max(0, Ecc)), M = ang % (2 * Math.PI), E = M + e * DetMath.Sin(M);
+                for (int it = 0; it < 12; it++) { double dE = (E - e * DetMath.Sin(E) - M) / (1 - e * DetMath.Cos(E)); E -= dE; if (Math.Abs(dE) < 1e-12) break; }
+                double nu = 2 * DetMath.Atan2(Math.Sqrt(1 + e) * DetMath.Sin(E / 2), Math.Sqrt(1 - e) * DetMath.Cos(E / 2)), r = OrbitUnits * (1 - e * DetMath.Cos(E)), u = nu + Peri + PeriRate * (ang - Phase) / (2 * Math.PI);   // (its closest point turning on, by relativity, with each orbit)
+                double cu = DetMath.Cos(u), su = DetMath.Sin(u), cn = DetMath.Cos(Node), sn = DetMath.Sin(Node), ci = DetMath.Cos(Incl), si = DetMath.Sin(Incl);
                 x = r * (cn * cu - sn * su * ci); y = r * su * si; z = r * (sn * cu + cn * su * ci);
             }
             public int Parent = -1; // index of the planet a moon circles
@@ -355,7 +355,7 @@ namespace Universe.Gen
             sys.Planets = count;
             foreach (var b in sys.Bodies)
             {
-                double u1 = Frac(Math.Sin(b.Phase * 91.7 + b.OrbitUnits * 1e-3) * 43758.5453), u2 = Frac(Math.Sin(b.Phase * 37.3 + 4.1) * 24634.6345), u3 = Frac(Math.Sin(b.Phase * 13.1 + 9.7) * 15731.743);
+                double u1 = DetMath.Hash01(DetMath.Bits(b.Phase * 91.7 + b.OrbitUnits * 1e-3), 0x1B00UL), u2 = DetMath.Hash01(DetMath.Bits(b.Phase * 37.3 + 4.1), 0x1B01UL), u3 = DetMath.Hash01(DetMath.Bits(b.Phase * 13.1 + 9.7), 0x1B02UL);
                 b.Node = u2 * Math.PI * 2;
                 if (b.Parent < 0)
                     b.Incl = (u3 < wildShare ? wildLo + u1 * (wildHi - wildLo) : Math.Sqrt(-2 * Math.Log(Math.Max(1e-9, u1))) * tiltSpread) * Math.PI / 180;   // most within the kind's spread; a share far out of line
@@ -369,7 +369,7 @@ namespace Universe.Gen
                 // speed (root 2) a long thin loop flown through its closest point ultra-fast and crawled through its farthest.
                 // Faster than circular, the place is its closest point: a = r / (2 - f^2), e = f^2 - 1; slower, its farthest:
                 // e = 1 - f^2. Everything else (its size, its period, its speed everywhere) follows
-                double u4 = Frac(Math.Sin(b.Phase * 7.7 + 2.3) * 31415.9265), u5 = Frac(Math.Sin(b.Phase * 3.1 + 7.9) * 27182.818), u6 = Frac(Math.Sin(b.Phase * 5.3 + 1.1) * 16180.339);
+                double u4 = DetMath.Hash01(DetMath.Bits(b.Phase * 7.7 + 2.3), 0x1B03UL), u5 = DetMath.Hash01(DetMath.Bits(b.Phase * 3.1 + 7.9), 0x1B04UL), u6 = DetMath.Hash01(DetMath.Bits(b.Phase * 5.3 + 1.1), 0x1B05UL);
                 b.Peri = u5 * Math.PI * 2;
                 double f;
                 if (b.Parent < 0)
@@ -444,11 +444,14 @@ namespace Universe.Gen
             if (firstGiant > 0 && rng.NextDouble() < Orbit(content, "oort-share", 0.8))
             {
                 bool ring = rng.NextDouble() < Orbit(content, "oort-ring-share", 0.25);
-                sys.OortShape = ring ? "ring" : "shell"; sys.OortInAu = 2000 * scale; sys.OortOutAu = 50000 * scale;
-                double hills = Units.Au(Orbit(content, "oort-hills-au", 20000) * scale), htl = Orbit(content, "oort-hills-tilt", 30), rtl = Orbit(content, "oort-ring-tilt", 15);
+                // its size by where the star's pull outlasts the galaxy's tide, which strips the comets away beyond it: that grows with the
+                // cube root of the star's mass, not with its light (by its light, an O star's cloud came out 250 light-years across)
+                double oortScale = DetMath.Cbrt(Math.Max(0.08, sys.MassSol));
+                sys.OortShape = ring ? "ring" : "shell"; sys.OortInAu = 2000 * oortScale; sys.OortOutAu = 50000 * oortScale;
+                double hills = Units.Au(Orbit(content, "oort-hills-au", 20000) * oortScale), htl = Orbit(content, "oort-hills-tilt", 30), rtl = Orbit(content, "oort-ring-tilt", 15);
                 for (int i = 0; i < 6000; i++)
                 {
-                    double aa = Units.Au(rng.Range(2000, 50000) * scale);
+                    double aa = Units.Au(rng.Range(2000, 50000) * oortScale);
                     double tilt = ring ? Rayleigh(rng, rtl) : aa < hills ? Rayleigh(rng, htl) : Math.Acos(1 - 2 * rng.NextDouble()) * 180 / Math.PI;   // (beyond the Hills cloud: any tilt, backwards too)
                     Small(stat, rates, els, rng, aa, rng.NextDouble() * 0.6, tilt, 0.55f, 0.7f, 0.85f, 0.06f, ms);
                 }
@@ -562,10 +565,10 @@ namespace Universe.Gen
         /// anomaly (times the mean motion for per year); y up from the system's plane, the same frame as <see cref="Body.At"/>.</summary>
         public static void OrbitState(double a, double e, double incl, double node, double peri, double m, out double x, out double y, out double z, out double vx, out double vy, out double vz)
         {
-            m %= 2 * Math.PI; double E = m + e * Math.Sin(m);
-            for (int it = 0; it < 10; it++) { double dE = (E - e * Math.Sin(E) - m) / (1 - e * Math.Cos(E)); E -= dE; if (Math.Abs(dE) < 1e-10) break; }
-            double cE = Math.Cos(E), sE = Math.Sin(E), q = Math.Sqrt(1 - e * e), px = a * (cE - e), py = a * q * sE, k = a / (1 - e * cE), pvx = -k * sE, pvy = k * q * cE;
-            double cw = Math.Cos(peri), sw = Math.Sin(peri), cn = Math.Cos(node), sn = Math.Sin(node), ci = Math.Cos(incl), si = Math.Sin(incl);
+            e = Math.Max(0, Math.Min(0.9999, e)); m %= 2 * Math.PI; double E = e > 0.8 ? Math.PI : m + e * DetMath.Sin(m);   // (a bound orbit only; a long thin one started at its far end, where Newton always settles)
+            for (int it = 0; it < 30; it++) { double dE = (E - e * DetMath.Sin(E) - m) / (1 - e * DetMath.Cos(E)); if (double.IsNaN(dE) || double.IsInfinity(dE)) break; E -= dE; if (Math.Abs(dE) < 1e-10) break; }
+            double cE = DetMath.Cos(E), sE = DetMath.Sin(E), q = Math.Sqrt(1 - e * e), px = a * (cE - e), py = a * q * sE, k = a / (1 - e * cE), pvx = -k * sE, pvy = k * q * cE;
+            double cw = DetMath.Cos(peri), sw = DetMath.Sin(peri), cn = DetMath.Cos(node), sn = DetMath.Sin(node), ci = DetMath.Cos(incl), si = DetMath.Sin(incl);
             double ux = px * cw - py * sw, uy = px * sw + py * cw, wx = pvx * cw - pvy * sw, wy = pvx * sw + pvy * cw;
             x = cn * ux - sn * uy * ci; y = uy * si; z = sn * ux + cn * uy * ci;
             vx = cn * wx - sn * wy * ci; vy = wy * si; vz = sn * wx + cn * wy * ci;
@@ -587,13 +590,8 @@ namespace Universe.Gen
             }
             return p;
         }
-        /// <summary>Gravity switched off (content/physics.unt @law gravity-off): the year it went off (NaN: on). From then on every
-        /// body carries straight on at the speed it had on its orbit, and the star swells by <see cref="StarSwell"/>.</summary>
-        public static double GravityOffYear = double.NaN;
-        /// <summary>The year gravity came back on after it went off (NaN: not back).</summary>
-        public static double GravityOnYear = double.NaN;
-        /// <summary>How much the star has swollen since gravity went off (1: not at all), set by the view each frame.</summary>
-        public static double StarSwell = 1;
+        // the laws as nothing has changed them (gravity on, no star swollen): for views with no world of their own (the samples, the deep zoom)
+        private static readonly Laws NoChange = new Laws();
 
         /// <summary>
         /// Builds this frame's star, planet and moon billboards. Calm motion: a body whose on-screen turn would be faster
@@ -610,17 +608,22 @@ namespace Universe.Gen
         /// without shaking. The focus position (unscaled, star-centred) is given back for anything drawn with it.</summary>
         public static int BodyVerts(StarSystem sys, double simYears, double yearsPerSecond, double maxTurnPerSecond, StarVertex[] outV,
             int focus, double scale, out double fx, out double fy, out double fz)
+        { return BodyVerts(sys, simYears, yearsPerSecond, maxTurnPerSecond, outV, focus, scale, null, out fx, out fy, out fz); }
+        /// <summary>The same under the world's laws as they stand (gravity off from a year, the star swollen): null, unchanged.</summary>
+        public static int BodyVerts(StarSystem sys, double simYears, double yearsPerSecond, double maxTurnPerSecond, StarVertex[] outV,
+            int focus, double scale, Laws laws, out double fx, out double fy, out double fz)
         {
+            if (laws == null) laws = NoChange;
             int count = sys.Bodies.Count;
             var px = new double[count]; var py = new double[count]; var pz = new double[count];
             // every body where it truly is (no calm motion standing in for a fast one): from gravity as a live force, the bodies'
             // own pulls moment by moment (src/gen/SystemGravity.cs), started from their Kepler orbits; with gravity off, straight on
             if (sys.Live == null) sys.Live = new SystemGravity(sys, simYears);
-            sys.Live.Advance(sys, simYears, GravityOffYear, GravityOnYear);
+            sys.Live.Advance(sys, simYears, laws.GravityOffYear, laws.GravityOnYear);
             for (int i = 0; i < count; i++) sys.Live.Place(i + 1, out px[i], out py[i], out pz[i]);
             fx = focus >= 0 && focus < count ? px[focus] : 0; fy = focus >= 0 && focus < count ? py[focus] : 0; fz = focus >= 0 && focus < count ? pz[focus] : 0;
             int n = 0;
-            outV[n++] = Star(new Vec3((float)(-fx * scale), (float)(-fy * scale), (float)(-fz * scale)), (float)(sys.StarRadius * StarSwell * scale), sys.SR, sys.SG, sys.SB, 1f);
+            outV[n++] = Star(new Vec3((float)(-fx * scale), (float)(-fy * scale), (float)(-fz * scale)), (float)(sys.StarRadius * laws.StarSwell * scale), sys.SR, sys.SG, sys.SB, 1f);
             for (int i = 0; i < count; i++)
             {
                 var b = sys.Bodies[i];

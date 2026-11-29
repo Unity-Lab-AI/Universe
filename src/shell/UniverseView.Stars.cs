@@ -222,7 +222,7 @@ namespace Universe.Shell
         private void BodyPos(int i, out double x, out double y, out double z)
         {
             var tmp = new StarVertex[_system.Bodies.Count + 1]; double fx, fy, fz;
-            SpaceGen.BodyVerts(_system, _simYears, 1 / 20.0, 0.05, tmp, i, 1.0, out fx, out fy, out fz);
+            SpaceGen.BodyVerts(_system, _simYears, 1 / 20.0, 0.05, tmp, i, 1.0, World.Laws, out fx, out fy, out fz);
             x = fx; y = fy; z = fz;
         }
 
@@ -441,7 +441,7 @@ namespace Universe.Shell
         {
             if (_system == null) return double.MaxValue;
             double fx, fy, fz;
-            _bodyCount = SpaceGen.BodyVerts(_system, _simYears, 1 / 20.0, 0.05, _bodyVerts, -1, 1.0, out fx, out fy, out fz);
+            _bodyCount = SpaceGen.BodyVerts(_system, _simYears, 1 / 20.0, 0.05, _bodyVerts, -1, 1.0, World.Laws, out fx, out fy, out fz);
             double best = double.MaxValue;
             for (int i = 0; i < _bodyCount; i++)
             {

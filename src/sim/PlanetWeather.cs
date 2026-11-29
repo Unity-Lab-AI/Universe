@@ -26,7 +26,7 @@ namespace Universe.Sim
 
         /// <summary>Works out every region's weather at the planet's age. <paramref name="seasonPhase"/>: 0 to 1 through the year,
         /// or a negative number when time runs too fast for seasons to show.</summary>
-        public void Update(PlanetLife life, PlanetAir air, double age, bool hasWater, double seasonPhase)
+        public void Update(PlanetRegions life, PlanetAir air, double age, bool hasWater, double seasonPhase)
         {
             double tw = 2 * Math.PI;
             IceAgeK = 2.5 * Math.Sin(tw * age / 100000) + 1.2 * Math.Sin(tw * age / 41000) + 0.8 * Math.Sin(tw * age / 23000);
@@ -84,6 +84,19 @@ namespace Universe.Sim
                    ", tides " + TideM.ToString("0.0") + " m" +
                    (HurricanesPerYear > 0 ? ", about " + HurricanesPerYear.ToString("0") + " hurricanes a year" : "") +
                    (IceAgeK < -2 ? " (orbit cooling)" : IceAgeK > 2 ? " (orbit warming)" : "");
+        }
+        // ── saved (WTHR): everything that changes as it runs; what the seed makes again is not kept ──
+        public Universe.Core.Chunk Save()
+        {
+            var ms = new System.IO.MemoryStream(); var o = new System.IO.BinaryWriter(ms);
+            o.Write(IceShare); o.Write(HurricanesPerYear); o.Write(TiltDeg); o.Write(Events ?? ""); o.Write(_wasGlacial);
+            o.Flush(); return new Universe.Core.Chunk { Name = "WTHR", Version = 1, Data = ms.ToArray() };
+        }
+        public void Load(Universe.Core.Chunk c)
+        {
+            if (c.Name != "WTHR" || c.Version > 1) throw new System.IO.InvalidDataException("not a weather chunk this game can read");
+            var r = new System.IO.BinaryReader(new System.IO.MemoryStream(c.Data));
+            IceShare = r.ReadDouble(); HurricanesPerYear = r.ReadDouble(); TiltDeg = r.ReadDouble(); Events = r.ReadString(); _wasGlacial = r.ReadBoolean();
         }
     }
 }

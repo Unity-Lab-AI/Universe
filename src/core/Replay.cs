@@ -11,7 +11,8 @@ namespace Universe.Core
 {
     internal static class WorldHash
     {
-        /// <summary>The world's hash now: its seed, tick, time, laws and every open frame, folded in the tree's own order.</summary>
+        /// <summary>The world's hash now: its seed, tick, time, laws, every open frame, folded in the tree's own order, and every
+        /// simulation's saved state (its chunk's name, version and bytes), in the order they step.</summary>
         public static ulong Of(WorldState w)
         {
             ulong h = DetMath.Hash(w.Seed, (ulong)w.Tick, DetMath.Bits(w.Years));
@@ -23,6 +24,14 @@ namespace Universe.Core
                 h = DetMath.Hash(h, f.Id, (ulong)f.ProperTime, (ulong)f.Rate);
                 h = DetMath.Hash(h, DetMath.Bits(f.X), DetMath.Bits(f.Y), DetMath.Bits(f.Z));
                 h = DetMath.Hash(h, DetMath.Bits(f.Vx), DetMath.Bits(f.Vy), DetMath.Bits(f.Vz));
+            }
+            foreach (var s in w.Sims)
+            {
+                var saved = s as ISavedSim; if (saved == null) continue;
+                var c = saved.Save(); foreach (char ch in c.Name ?? "") h = DetMath.Hash(h, ch);
+                h = DetMath.Hash(h, c.Version); ulong word = 0; int k = 0; var bytes = c.Data ?? new byte[0];
+                for (int j = 0; j < bytes.Length; j++) { word = word << 8 | bytes[j]; if (++k == 8) { h = DetMath.Hash(h, word); word = 0; k = 0; } }
+                h = DetMath.Hash(h, word, (ulong)bytes.Length);
             }
             return h;
         }

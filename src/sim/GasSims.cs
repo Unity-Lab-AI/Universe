@@ -10,7 +10,7 @@ using Universe.Core;
 
 namespace Universe.Sim
 {
-    internal sealed class GasSims : ITickSim
+    internal sealed class GasSims : ISavedSim
     {
         /// <summary>The most clouds open at once (more are not opened: the nearest gas is what is simulated).</summary>
         public const int MostClouds = 8;

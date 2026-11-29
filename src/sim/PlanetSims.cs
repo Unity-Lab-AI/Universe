@@ -29,7 +29,7 @@ namespace Universe.Sim
         public double Age { get { return Spec.AgeAtStart + Lived; } }
     }
 
-    internal sealed class PlanetSims : ITickSim
+    internal sealed class PlanetSims : ISavedSim
     {
         private readonly SortedDictionary<ulong, PlanetWorld> _open = new SortedDictionary<ulong, PlanetWorld>();   // by frame id: the same order everywhere
         // saved worlds not opened again yet: their spec, their years, and their simulations' chunks, waiting for their ground

@@ -171,7 +171,7 @@ namespace Universe
             double titleTimer = 0; int frames = 0; bool firstFrame = true;
             double nextAsk = tryEvery > 0 ? tryEvery : double.MaxValue;
             int menuSet = -1; bool menuDirty = true; string lastTitle = "";
-            string endReason = "closed normally";
+            string endReason = "closed normally"; bool showcase = Array.IndexOf(args, "--showcase") >= 0;   // (the game's showcase film: landing page, a new universe, the god's tour)
             DeepView deep = null;
             PlanetView planet = null;
             if (openSet > 0) viewer.ShowSet(openSet);
@@ -205,7 +205,7 @@ namespace Universe
             if (handed != null && Universe.Platform.Launcher.ReplayClip == null) { Universe.Platform.ClipPlayer.Play(window.Handle, handed, () => watchdog.Beat()); waveHanded = true; }
             bool landing = args.Length == 0 || waveHanded; landing = landing && PreviewBuild;
 #if !UNIVERSE
-            bool attract = args.Length == 0; landing = landing && !attract; if (attract) Window.Plain = true;   // (and as a player sees it: no menu bar, a plain title)   // (the game's plain launch: its own landing page over the drifting universe, never the start window)
+            bool attract = args.Length == 0 || Array.IndexOf(args, "--showcase") >= 0; landing = landing && !attract; if (attract) Window.Plain = true;   // (and as a player sees it: no menu bar, a plain title)   // (the game's plain launch: its own landing page over the drifting universe, never the start window)
 #else
             bool attract = false;
 #endif                            // a plain launch: the landing page first
@@ -444,6 +444,8 @@ namespace Universe
                     if (inp.WasPressed(0x78)) wantRecord = true;
                     if (inp.WasPressed('T') && world != null && !world.Touring) wantTour = true;
                     if (wantTour && world != null) { if (world.Touring) world.StopTour(); else if (world.TourPaused) world.ResumeTour(); else world.StartTour("grand-tour"); wantTour = false; menuDirty = true; }
+                    // --showcase with --record: the film from the very first frame (the landing page), never paused, saved whole when the window closes
+                    if (showcase && recordTour != null && world != null && rec == null) { try { Universe.Render.ClipWriters.Seed = Seed; Universe.Render.ClipWriters.Tour = "grand-tour"; rec = OpenClip = Universe.Render.ClipWriters.Open(recordTour, gpu.Width, gpu.Height); WriteLog("showcase: filming from the first frame · " + recordTour); } catch (Exception ex) { WriteLog("record error · " + ex.Message); } recordTour = null; }
                     if (recordTour != null && world != null && world.Touring && rec == null && !recForTour) { try { Universe.Render.ClipWriters.Seed = Seed; Universe.Render.ClipWriters.Tour = "grand-tour"; rec = OpenClip = Universe.Render.ClipWriters.Open(recordTour, gpu.Width, gpu.Height); recForTour = true; } catch (Exception ex) { WriteLog("record error · " + ex.Message); recordTour = null; } }
                     if (recForTour && world != null && !world.Touring && !(world.TourPaused && !world.TourFinished)) { if (rec != null) { rec.Dispose(); WriteLog("clip saved · " + rec.Path); rec = null; } recForTour = false; recordTour = null; menuDirty = true; }
                     if (wantRecord)

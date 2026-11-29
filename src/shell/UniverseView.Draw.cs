@@ -211,12 +211,31 @@ namespace Universe.Shell
                     }
         }
         // a galaxy's clusters and nebulae, made once and kept with it
+        // a galaxy's clusters and nebulae made in the background (each from its seed: the same whenever they are made), and taken to the card
+        // a frame later: made on the frame itself they had held it for 150 to 370 ms each, two seconds for the first, as the universe was made
+        private readonly object _structLock = new object();
         private void EnsureStruct(Galaxy g)
         {
-            if (g.Features != null) return;
-            int cc, nc; g.Features = new List<double[]>();
-            var st = SpaceGen.Structures(g.Type, g.Seed, _kinds, out cc, out nc, g.Features);
-            g.StructCount = st.Length; g.Struct = new UploadBuffer(_gpu.Device, (long)Math.Max(1, st.Length) * Stride); if (st.Length > 0) g.Struct.Write(st, st.Length);
+            if (g.Features != null || g.StructMaking != 0) return;
+            g.StructMaking = 1; var gt = g.Type; var gs = g.Seed; var kinds = _kinds;
+            Jobs.Run(() =>
+            {
+                var f = new List<double[]>(); int cc, nc; var st = SpaceGen.Structures(gt, gs, kinds, out cc, out nc, f);
+                lock (_structLock) { g.FeaturesPending = f; g.StructPending = st; }
+            });
+        }
+        // the made ones to the card, each frame (a few hundred records each: quick)
+        private void TakeStructs()
+        {
+            foreach (var g in _galaxies)
+            {
+                if (g.StructPending == null) continue; StarVertex[] st; List<double[]> f;
+                lock (_structLock) { st = g.StructPending; f = g.FeaturesPending; g.StructPending = null; g.FeaturesPending = null; }
+                if (st == null || g.Features != null) continue;
+                g.StructCount = st.Length; g.Struct = new UploadBuffer(_gpu.Device, (long)Math.Max(1, st.Length) * Stride); if (st.Length > 0) g.Struct.Write(st, st.Length);
+                g.Features = f;
+                if (_near >= 0 && _near < _galaxies.Count && ReferenceEquals(_galaxies[_near], g)) { _features = g.Features; _structBuf = g.Struct; _structCount = g.StructCount; }
+            }
         }
         private int _tGal = -1;                                                           // the galaxy of a picked cluster or nebula
         // -- the nebulae close up: a nebula had been only its far marker (eight soft points scattered over it, for the galaxy's sky seen from
@@ -460,7 +479,7 @@ namespace Universe.Shell
                 _web[0] = 0;
                 }   // each a galaxy at its true size (a pinpoint from afar), faint, so the web shows where they crowd
             }
-            Render.GpuLog.Pass = "galaxies";
+            Render.GpuLog.Pass = "galaxies"; TakeStructs();
             for (int i = 0; i < _galaxies.Count && !skyHidden; i++)
             {
                 // every galaxy is one field of its own stars: the near one shows more of them as it grows on screen, each point
@@ -518,12 +537,12 @@ namespace Universe.Shell
                 foreach (var kv in order)
                 {
                     if (drawn >= 12 || skyHidden) break; var g = _galaxies[kv.Value];
-                    if (g.Features == null) { if (made) continue; EnsureStruct(g); made = true; }
+                    if (g.Features == null) { if (!made) { EnsureStruct(g); made = true; } continue; }   // (being made in the background: drawn once it is ready)
                     if (g.StructCount > 0) { DrawPoints(g.Struct, g.StructCount, Placement(g) * vp, right, up, 1f, 0.0016f, w, h, time, 0, (float)Math.Max(0, Math.Min(1, (60 - kv.Key) / 20))); drawn++; }   // fading in from 60 to 40 of its sizes
                 }
             }
             Render.GpuLog.Pass = "supernovae";
-            if (!skyHidden && _sky > 0.003f) DrawSupernovae(vp, right, up, w, h, time);   // (inside a solid below a micrometre no sky is drawn: its supernovae had still been worked out, a third of each frame at the atoms)
+            if (!skyHidden && _sky > 0.003f) DrawSupernovae(vp, right, up, w, h, time);
             Render.GpuLog.Pass = "black holes and bodies";
             UpdateExtras();
             DrawShadows(w, h);                                                          // every hole's shadow, black, at its real size from where you stand

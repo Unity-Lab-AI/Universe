@@ -69,6 +69,9 @@ namespace Universe.Shell
         public readonly Universe.Sim.WebSims Falls = new Universe.Sim.WebSims();
         /// <summary>The stars round the nearest feeding black hole in its N-body on the world's tick (S3).</summary>
         public readonly Universe.Sim.HoleSims Holes = new Universe.Sim.HoleSims();
+        /// <summary>The screen's widgets (src/platform/Widgets.cs): made with the view, before what rides the world adds its own to them.</summary>
+        public readonly Universe.Platform.WidgetRoot Ui = new Universe.Platform.WidgetRoot();
+        private Universe.Render.Ui2D _ui2d;
         private Frame _sysFrame;
         /// <summary>Where whatever rides the world (the game's state and life) hears it, made once with the world (the world is never
         /// made again in a view). Universe has no body for it.</summary>
@@ -165,6 +168,10 @@ namespace Universe.Shell
             _ox = 30; _oy = 14; _oz = 22;
             LookAt(0, 0, 0);
             }
+            // the widgets drawn on the 2D layer each frame, after the world is brought to the screen
+            _ui2d = new Universe.Render.Ui2D(gpu.Device);
+            gpu.Overlay = (list, rtv, sw, sh) => { _ui2d.Begin(sw, sh); Ui.LayoutAndDraw(_ui2d, sw, sh); _ui2d.End(list, rtv); };
+            if (Array.IndexOf(Environment.GetCommandLineArgs(), "--ui-test") >= 0) { gpu.OverlayInShots = true; } if (gpu.OverlayInShots) Ui.Add(new Universe.Platform.TextWidget { Anchor = Universe.Platform.Anchor.TopLeft, OffsetX = 24, OffsetY = 24, SizePx = 32, Source = () => "Where: " + Title, BackA = 0.55f, Pad = 8 });   // (a check of the 2D layer)
             GameAttach();   // (last, with everything set: the game rides the world here; its body is the game's own, in Universe nothing)
         }
 
@@ -215,6 +222,7 @@ namespace Universe.Shell
 
         public void Dispose()
         {
+            if (_ui2d != null) { if (_gpu.Overlay != null) _gpu.Overlay = null; _gpu.WaitIdle(); _ui2d.Dispose(); _ui2d = null; }   // (the card done with the 2D layer first: its pipeline goes at once)
             foreach (var g in _galaxies) if (g.Far != null) g.Far.Dispose(); if (_glowBuf != null) _glowBuf.Dispose();
             if (_nearBuf != null) _nearBuf.Dispose(); foreach (var g in _galaxies) if (g.Struct != null) g.Struct.Dispose(); foreach (var kv in _nebBufs) kv.Value.Dispose(); _nebBufs.Clear(); if (_flareBuf != null) _flareBuf.Dispose(); foreach (var kv in _nebStarBufs) if (kv.Value != null) kv.Value.Dispose(); _nebStarBufs.Clear(); _nebNs.Clear(); _nebUsed.Clear();
             CloseSystem();

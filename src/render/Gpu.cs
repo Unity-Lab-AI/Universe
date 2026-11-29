@@ -256,7 +256,7 @@ namespace Universe.Render
         // the picture so far brought to the screen (the exposure, the curve); drawing goes on into the real-light target after it
         private void ToScreen()
         {
-            _hdr.ToScreen(_list, Rtv(_frameIndex), _barrier, _setRT);
+            _hdr.ToScreen(_list, Rtv(_frameIndex), _barrier);
             IntPtr rtv = _hdr.Rtv, dsv = _dsv; _setRT(_list, 1, ref rtv, 0, ref dsv);
         }
 

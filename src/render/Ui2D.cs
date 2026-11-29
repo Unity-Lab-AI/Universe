@@ -33,18 +33,18 @@ namespace Universe.Render
 
         private const string Hlsl = @"
 cbuffer K : register(b0) { float2 screen; float2 unused; };
-StructuredBuffer<float4> quads : register(t0);    // four to a quad: its rect (x y w h, pixels), its colour, its clip rect, (kind, glyph)
+StructuredBuffer<float4> quads : register(t0);    // eight to a quad: its rect (x y w h, pixels), its colour, its clip rect, (kind, glyph, ...), and for a shape: its own rect or line, (radius, width, spread, form), a second colour, (arc from, arc to)
 StructuredBuffer<float2> images : register(t2);   // the images' pixels, two to a pixel: its colour as one whole number (r 65536 + g 256 + b), its alpha (0 to 255)
 StructuredBuffer<float4> glyphs : register(t1);   // one to a letter: its 35 cells as bits, kept as whole numbers (x the low sixteen, y the next sixteen, z the last three)
-struct VO { float4 pos : SV_Position; float2 uv : UV; float4 col : COL; float4 clip : CLIP; float2 px : PX; nointerpolation uint kind : KIND; nointerpolation uint g : GLYPH; nointerpolation uint img : IMG; nointerpolation uint iwh : IWH; nointerpolation float hw : HW; };
+struct VO { float4 pos : SV_Position; float2 uv : UV; float4 col : COL; float4 clip : CLIP; float2 px : PX; nointerpolation uint kind : KIND; nointerpolation uint g : GLYPH; nointerpolation uint img : IMG; nointerpolation uint iwh : IWH; nointerpolation float hw : HW; nointerpolation float4 sr : SR; nointerpolation float4 sp : SP; nointerpolation float4 c2 : C2; nointerpolation float4 sx : SX; };
 VO VS(uint vid : SV_VertexID)
 {
     uint q = vid / 6, c = vid % 6;
     float2 corner[6] = { float2(0, 0), float2(1, 0), float2(0, 1), float2(0, 1), float2(1, 0), float2(1, 1) };
-    float4 r = quads[q * 4], col = quads[q * 4 + 1], cl = quads[q * 4 + 2], m = quads[q * 4 + 3];
+    float4 r = quads[q * 8], col = quads[q * 8 + 1], cl = quads[q * 8 + 2], m = quads[q * 8 + 3];
     float2 p = r.xy + corner[c] * r.zw;
     VO o; o.pos = float4(p.x / screen.x * 2 - 1, 1 - p.y / screen.y * 2, 0, 1); o.uv = corner[c]; o.col = col; o.clip = cl; o.px = p;
-    o.kind = (uint)m.x; o.g = (uint)m.y; o.img = (uint)m.z; o.iwh = (uint)m.w; o.hw = m.z; return o;
+    o.kind = (uint)m.x; o.g = (uint)m.y; o.img = (uint)m.z; o.iwh = (uint)m.w; o.hw = m.z; o.sr = quads[q * 8 + 4]; o.sp = quads[q * 8 + 5]; o.c2 = quads[q * 8 + 6]; o.sx = quads[q * 8 + 7]; return o;
 }
 float4 PS(VO i) : SV_Target
 {
@@ -78,6 +78,35 @@ float4 PS(VO i) : SV_Target
         float d = lerp(lerp(d4[0], d4[1], f.x), lerp(d4[2], d4[3], f.x), f.y);
         float upp = max(1e-4, max(fwidth(i.uv.x) * 14, fwidth(i.uv.y) * 16));    // units of the letter in one pixel
         a = saturate(0.5 - (d - i.hw) / upp);
+    }
+    if (i.kind == 4)
+    {
+        // a shape, worked out per pixel as a distance from its edge (so every edge is smooth): form 0 a rounded rectangle filled,
+        // 1 its outline, 2 its glow (a soft edge fading out over the spread: a drop shadow too), 3 a line with round ends, 4 a ring or
+        // an arc of one; its colour, or a gradient to the second colour down it (1) or across it (2)
+        float2 p = i.px; float d; uint form = (uint)i.sp.w; float rad = i.sp.x, wid = i.sp.y, spr = max(1e-3, i.sp.z);
+        if (form == 3)
+        {
+            float2 a0 = i.sr.xy, ab = i.sr.zw - i.sr.xy; float t = saturate(dot(p - a0, ab) / max(1e-6, dot(ab, ab)));
+            d = length(p - a0 - ab * t) - wid * 0.5;
+        }
+        else if (form == 4)
+        {
+            float2 c = i.sr.xy + i.sr.zw * 0.5, v = p - c; d = abs(length(v) - rad) - wid * 0.5;
+            float ang = frac(atan2(v.x, -v.y) / 6.2831853 + 1);                 // (0 at the top, going round clockwise)
+            if (i.sx.y - i.sx.x < 0.9999) { float fa = ang - i.sx.x, span = i.sx.y - i.sx.x; float outside = fa < 0 ? -fa : fa > span ? fa - span : 0; d = max(d, outside * 6.2831853 * rad - wid * 0.5); }
+        }
+        else
+        {
+            float2 hs = i.sr.zw * 0.5, c = i.sr.xy + hs, e = abs(p - c) - hs + rad; d = length(max(e, 0)) + min(max(e.x, e.y), 0) - rad;
+            if (form == 1) d = abs(d + wid * 0.5) - wid * 0.5;
+        }
+        if (form == 2) { float g = saturate(1 - d / spr); a = g * g * (3 - 2 * g); }
+        else a = saturate(0.5 - d);
+        float4 cc = i.col; uint gm = i.iwh;
+        if (gm == 1) cc = lerp(i.col, i.c2, saturate((p.y - i.sr.y) / max(1, i.sr.w)));
+        if (gm == 2) cc = lerp(i.col, i.c2, saturate((p.x - i.sr.x) / max(1, i.sr.z)));
+        return float4(cc.rgb, cc.a * a);
     }
     if (i.kind == 2)
     {
@@ -128,7 +157,7 @@ float4 PS(VO i) : SV_Target
             for (int i = 0; i < s.Length; i++)
             {
                 char ch = s[i]; if (prev != (char)0) cx += UiFont.KernOf(prev, ch) * u;
-                if (draw && ch != ' ') { int sl = UiFont.Slot(ch); if (sl >= 0) { _q.Add(new StarVertex { X = cx + UiFont.Left * u, Y = bl - UiFont.Top * u, Z = UiFont.CellW / UiFont.PerUnit * u, Size = UiFont.CellH / UiFont.PerUnit * u, R = r, G = g, B = b, A = a }); _q.Add(new StarVertex { X = _clip[0], Y = _clip[1], Z = _clip[2], Size = _clip[3], R = 3, G = sl, B = hw, A = 0 }); } }
+                if (draw && ch != ' ') { int sl = UiFont.Slot(ch); if (sl >= 0) { _q.Add(new StarVertex { X = cx + UiFont.Left * u, Y = bl - UiFont.Top * u, Z = UiFont.CellW / UiFont.PerUnit * u, Size = UiFont.CellH / UiFont.PerUnit * u, R = r, G = g, B = b, A = a }); _q.Add(new StarVertex { X = _clip[0], Y = _clip[1], Z = _clip[2], Size = _clip[3], R = 3, G = sl, B = hw, A = 0 }); _q.Add(new StarVertex()); _q.Add(new StarVertex()); } }
                 cx += (UiFont.Advance(ch) + extra) * u + (i < s.Length - 1 ? tracking : 0); prev = ch;
             }
             return cx - x;
@@ -146,10 +175,33 @@ float4 PS(VO i) : SV_Target
         {
             if (id < 0 || id >= _imgs.Count) return; var im = _imgs[id];
             _q.Add(new StarVertex { X = x, Y = y, Z = w, Size = h, R = r, G = g, B = b, A = a });
-            _q.Add(new StarVertex { X = _clip[0], Y = _clip[1], Z = _clip[2], Size = _clip[3], R = 2, G = 0, B = im[0], A = im[1] * 4096 + im[2] });
+            _q.Add(new StarVertex { X = _clip[0], Y = _clip[1], Z = _clip[2], Size = _clip[3], R = 2, G = 0, B = im[0], A = im[1] * 4096 + im[2] }); _q.Add(new StarVertex()); _q.Add(new StarVertex());
         }
         /// <summary>How wide a line of letters is at a size.</summary>
         public float Measure(string s, float sizePx, UiWeight weight = UiWeight.Regular, float tracking = 0) { return Letters(0, 0, s, sizePx, 0, 0, 0, 0, weight, tracking, false); }
+        // ── shapes: each edge worked out per pixel, smooth at any size ──
+        private void Shape(float qx, float qy, float qw, float qh, float r, float g, float b, float a, int grad, float sx, float sy, float sw, float sh, float radius, float width, float spread, int form, float r2 = 0, float g2 = 0, float b2 = 0, float a2 = 0, float from = 0, float to = 1)
+        {
+            _q.Add(new StarVertex { X = qx, Y = qy, Z = qw, Size = qh, R = r, G = g, B = b, A = a });
+            _q.Add(new StarVertex { X = _clip[0], Y = _clip[1], Z = _clip[2], Size = _clip[3], R = 4, G = 0, B = 0, A = grad });
+            _q.Add(new StarVertex { X = sx, Y = sy, Z = sw, Size = sh, R = radius, G = width, B = spread, A = form });
+            _q.Add(new StarVertex { X = r2, Y = g2, Z = b2, Size = a2, R = from, G = to });
+        }
+        private static float Rad(float radius, float w, float h) { return Math.Max(0, Math.Min(radius, Math.Min(w, h) * 0.5f)); }
+        /// <summary>A rectangle with rounded corners (radius in pixels), filled.</summary>
+        public void RoundRect(float x, float y, float w, float h, float radius, float r, float g, float b, float a) { Shape(x - 1, y - 1, w + 2, h + 2, r, g, b, a, 0, x, y, w, h, Rad(radius, w, h), 0, 0, 0); }
+        /// <summary>A rounded rectangle's outline, <paramref name="width"/> pixels wide, inside its edge.</summary>
+        public void RoundRectLine(float x, float y, float w, float h, float radius, float width, float r, float g, float b, float a) { Shape(x - 1, y - 1, w + 2, h + 2, r, g, b, a, 0, x, y, w, h, Rad(radius, w, h), Math.Max(0.5f, width), 0, 1); }
+        /// <summary>A rounded rectangle filled with a gradient: from the first colour at its top to the second at its bottom (across: left to right).</summary>
+        public void Gradient(float x, float y, float w, float h, float radius, float r0, float g0, float b0, float a0, float r1, float g1, float b1, float a1, bool across = false) { Shape(x - 1, y - 1, w + 2, h + 2, r0, g0, b0, a0, across ? 2 : 1, x, y, w, h, Rad(radius, w, h), 0, 0, 0, r1, g1, b1, a1); }
+        /// <summary>A soft glow round a rounded rectangle, fading out over <paramref name="spread"/> pixels (black, offset and half see-through: its drop shadow); full under the rectangle itself.</summary>
+        public void Glow(float x, float y, float w, float h, float radius, float spread, float r, float g, float b, float a) { spread = Math.Max(1, spread); Shape(x - spread, y - spread, w + 2 * spread, h + 2 * spread, r, g, b, a, 0, x, y, w, h, Rad(radius, w, h), 0, spread, 2); }
+        /// <summary>A line of any width with round ends.</summary>
+        public void Line(float x0, float y0, float x1, float y1, float width, float r, float g, float b, float a) { float m = width * 0.5f + 1; Shape(Math.Min(x0, x1) - m, Math.Min(y0, y1) - m, Math.Abs(x1 - x0) + 2 * m, Math.Abs(y1 - y0) + 2 * m, r, g, b, a, 0, x0, y0, x1, y1, 0, Math.Max(0.5f, width), 0, 3); }
+        /// <summary>A filled circle.</summary>
+        public void Circle(float cx, float cy, float radius, float r, float g, float b, float a) { RoundRect(cx - radius, cy - radius, 2 * radius, 2 * radius, radius, r, g, b, a); }
+        /// <summary>A ring <paramref name="width"/> pixels wide, or an arc of it: from and to are shares of the way round (0 at the top, clockwise; 0 to 1 the whole ring), for meters.</summary>
+        public void Ring(float cx, float cy, float radius, float width, float r, float g, float b, float a, float from = 0, float to = 1) { float m = radius + width * 0.5f + 1; Shape(cx - m, cy - m, 2 * m, 2 * m, r, g, b, a, 0, cx - radius, cy - radius, 2 * radius, 2 * radius, radius, Math.Max(0.5f, width), 0, 4, 0, 0, 0, 0, Math.Max(0, Math.Min(1, from)), Math.Max(0, Math.Min(1, to))); }
         /// <summary>Keeps what follows within a rectangle (inside the one in force), until PopClip.</summary>
         public void PushClip(float x, float y, float w, float h)
         {
@@ -161,13 +213,13 @@ float4 PS(VO i) : SV_Target
         private void Put(float x, float y, float w, float h, float r, float g, float b, float a, int kind, int glyph)
         {
             _q.Add(new StarVertex { X = x, Y = y, Z = w, Size = h, R = r, G = g, B = b, A = a });
-            _q.Add(new StarVertex { X = _clip[0], Y = _clip[1], Z = _clip[2], Size = _clip[3], R = kind, G = glyph, B = 0, A = 0 });
+            _q.Add(new StarVertex { X = _clip[0], Y = _clip[1], Z = _clip[2], Size = _clip[3], R = kind, G = glyph, B = 0, A = 0 }); _q.Add(new StarVertex()); _q.Add(new StarVertex());
         }
 
         /// <summary>Draws the frame's things onto the screen target <paramref name="rtv"/> (no depth), in the order they were given.</summary>
         public void End(IntPtr list, IntPtr rtv)
         {
-            int n = _q.Count / 2; if (n == 0 || _w <= 0 || _h <= 0) return;
+            int n = _q.Count / 4; if (n == 0 || _w <= 0 || _h <= 0) return;
             _slot = (_slot + 1) % Slots;
             if (_bufs[_slot] == null || _caps[_slot] < _q.Count) { if (_bufs[_slot] != null) _bufs[_slot].Dispose(); _caps[_slot] = Math.Max(_q.Count, 2048); _bufs[_slot] = new UploadBuffer(_device, (long)_caps[_slot] * 32); }
             _bufs[_slot].Write(_q.ToArray(), _q.Count);

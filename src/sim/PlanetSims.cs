@@ -39,6 +39,18 @@ namespace Universe.Sim
         /// <summary>Told when a world is opened (made, caught up, before its first tick) and when one is let go (its frame's id): for
         /// whatever rides on the worlds (the game's life). Null: nobody listens.</summary>
         public Action<WorldState, PlanetWorld> Opened { get; set; } public Action<ulong> Closed { get; set; }
+        // the real hits heard (sim/SmallBodySims.cs: a rock of the system's own that truly crossed a world), taken at the next tick's start
+        private sealed class HitHeard { public ulong Body; public double Km, Kms; }
+        private readonly List<HitHeard> _hits = new List<HitHeard>();
+        /// <summary>Hears the system's rocks hitting its worlds (once, when the world is made).</summary>
+        public void Hear(WorldState w)
+        {
+            w.Events.Hear("body.impact", e =>
+            {
+                if (e.Args.Length < 5) return;
+                _hits.Add(new HitHeard { Body = WorldState.ChildId(e.Args[0].Id, FrameKind.Body, e.Args[1].L), Km = e.Args[3].D, Kms = e.Args[4].D });
+            });
+        }
         public PlanetWorld Get(ulong frame) { PlanetWorld p; return _open.TryGetValue(frame, out p) ? p : null; }
         public IEnumerable<PlanetWorld> Open() { return _open.Values; }
 
@@ -113,6 +125,11 @@ namespace Universe.Sim
         /// waiting for its ground adds up its years.</summary>
         public void Tick(WorldState w, long tick, double years)
         {
+            if (_hits.Count > 0)
+            {
+                foreach (var h in _hits) { PlanetWorld hp; if (_open.TryGetValue(h.Body, out hp)) { hp.Impacts.Hit(h.Km, h.Kms, hp.Life ?? NoLife.Instance); w.Events.Emit(tick, "planet.impact", WorldValue.OfId(hp.Frame), WorldValue.Of(hp.Impacts.Last ?? ""), WorldValue.Of(1L)); hp.SaidImpacts = hp.Impacts.Total; } }
+                _hits.Clear();
+            }
             if (years <= 0) return;
             foreach (var kv in _waiting) { var f = w.Get(kv.Key); kv.Value.Lived += years * (f != null ? f.Rate / 4294967296.0 : 1); }
             foreach (var p in _open.Values)
@@ -159,12 +176,13 @@ namespace Universe.Sim
                 var wt = kv.Value; o.Write(kv.Key); wt.Spec.Write(o); o.Write(wt.Lived); foreach (int s in wt.Said) o.Write(s); o.Write(wt.SaidWeather ?? "");
                 o.Write(wt.Chunks.Length); foreach (var c in wt.Chunks) { o.Write(c.Name); o.Write(c.Version); o.Write(c.Data.Length); o.Write(c.Data); }
             }
-            o.Flush(); return new Chunk { Name = "PLNT", Version = 1, Data = ms.ToArray() };
+            o.Write(_hits.Count); foreach (var h in _hits) { o.Write(h.Body); o.Write(h.Km); o.Write(h.Kms); }   // (version 2: hits heard, not yet taken)
+            o.Flush(); return new Chunk { Name = "PLNT", Version = 2, Data = ms.ToArray() };
         }
         /// <summary>Puts the saved worlds back: each waits for whoever opens it to give its ground and its life.</summary>
         public void Load(Chunk c)
         {
-            if (c.Name != "PLNT" || c.Version > 1) throw new System.IO.InvalidDataException("not a planets chunk this game can read");
+            if (c.Name != "PLNT" || c.Version > 2) throw new System.IO.InvalidDataException("not a planets chunk this game can read");
             var r = new System.IO.BinaryReader(new System.IO.MemoryStream(c.Data)); _open.Clear(); _waiting.Clear();
             int n = r.ReadInt32();
             for (int i = 0; i < n; i++)
@@ -174,6 +192,8 @@ namespace Universe.Sim
                 for (int k = 0; k < m; k++) { var ch = new Chunk { Name = r.ReadString() }; ch.Version = r.ReadUInt32(); int len = r.ReadInt32(); ch.Data = r.ReadBytes(len); wt.Chunks[k] = ch; }
                 _waiting[id] = wt;
             }
+            _hits.Clear();
+            if (c.Version >= 2) { int h = r.ReadInt32(); for (int i = 0; i < h; i++) _hits.Add(new HitHeard { Body = r.ReadUInt64(), Km = r.ReadDouble(), Kms = r.ReadDouble() }); }
         }
     }
 }

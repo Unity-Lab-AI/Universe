@@ -444,6 +444,7 @@ namespace Universe.Shell
         }
         private void DrawBlackHoles(Mat4 vp, Vec3 right, Vec3 up, int w, int h, double time)
         {
+            Extra feedNear = null; HoleParts feedParts = null; double feedD = double.MaxValue;   // (the nearest feeding hole drawn: its swarm in its N-body, UniverseView.Hole.cs)
             foreach (var ex in _extras)
             {
                 if (!ex.Hole || ex.Mass <= 0) continue;
@@ -466,7 +467,13 @@ namespace Universe.Shell
                 // (no well drawn in space: the shadow, the disc and the bent light are what a hole shows from outside; the well is the fall's own, inside)
                 if (ex.Feeding > 0) DrawPoints(hp.Disc, hp.DiscN, place * vp, right, up, 1f, 0.0012f / sc, w, h, tt, 0.02f / sc, 1f, 2f, hp.K, 1, hx, hy, hz);
                 if (ex.Feeding == 2) DrawPoints(hp.Jets, hp.JetsN, place * vp, right, up, 1f, 0.0012f / sc, w, h, time, 0.02f / sc, 1f, 2f);
-                if (ex.Feeding > 0 && hp.SwarmN > 0) DrawPoints(hp.Swarm, hp.SwarmN, place * vp, right, up, 1f, 0.0018f / sc, w, h, tt, 0.03f / sc, 1f, 2f, hp.K, 2, hx, hy, hz);
+                if (ex.Feeding > 0 && hp.SwarmN > 0)
+                {
+                    int onCard = hp.SwarmN - HeldOfSwarm(ex, hp);
+                    if (onCard > 0) DrawPoints(hp.Swarm, onCard, place * vp, right, up, 1f, 0.0018f / sc, w, h, tt, 0.03f / sc, 1f, 2f, hp.K, 2, hx, hy, hz);
+                    DrawHoleSwarm(ex, place * vp, right, up, sc, w, h, time);
+                    if (d < feedD) { feedD = d; feedNear = ex; feedParts = hp; }
+                }
                 if (ex.Eating) for (int q = 0; q < Math.Max(1, ex.EatN); q++)
                 {
                     // each star being eaten: its own stream, turned its own way round the axis and at its own moment (the stars came from different directions, at different times)
@@ -476,6 +483,7 @@ namespace Universe.Shell
                     DrawPoints(hp.Stream, hp.StreamN, roty * place * vp, right, up, 1f, 0.0012f / sc, w, h, tt + q * 37, 0.02f / sc, 1f, 2f, hp.K, 3, hx2, hy, hz2);
                 }
             }
+            if (feedNear != null) HoleSwarmFor(feedNear, feedParts); else LetHoleGo();   // (the nearest feeding hole's swarm in its N-body on the world's tick; none drawn, let go)
         }
         // -- asteroids and comets close in: a lumpy cratered rock lit from its star's side, made once (radius about 1) and drawn for
         // each, turned to its star and spinning on that line (so its lit side stays lit); a comet's dark nucleus in its coma, with

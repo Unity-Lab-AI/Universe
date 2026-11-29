@@ -47,8 +47,11 @@ namespace Universe.Sim
             if (_age < 0) { _age = core.Age; Work(); return; }
             double years = core.Age - _age; _age = core.Age;
             if (years <= 0) return;
-            // the star brightens as it ages: about 30% dimmer when young than at 4.6 billion years, brighter after
-            StarNow = 1 / (1 + 0.4 * (1 - core.Age / 4.6e9));
+            // the star brightens as it ages: about 30% dimmer when young than at 4.6 billion years (Gough 1981, 1 / (1 + 0.4 (1 - t / 4.6 Gyr)),
+            // which holds up to the Sun's age now), and past that brighter at the same rate it had then, to at most three times (the
+            // formula alone went to infinity at 16 billion years, then below nothing)
+            double tSun = Math.Max(0, core.Age) / 4.6e9;
+            StarNow = tSun <= 1 ? 1 / (1 + 0.4 * (1 - tSun)) : Math.Min(3, 1 + 0.4 * (tSun - 1));
             // carbon dioxide: in from volcanoes, out by rain on rock (needs liquid water; faster when warm and when plates make new rock)
             double outgas = 1e-6 * core.Volcanism;
             if (hasWater && !Snowball && !Runaway)

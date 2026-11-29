@@ -14,6 +14,28 @@ namespace Universe.Shell
         /// <summary>Escape pressed (and not taken by a widget): the game's body may take it (<paramref name="handled"/> true: the
         /// view goes on); untaken, the view ends as it always has. Universe has no body for it.</summary>
         partial void EscapePressed(ref bool handled);
+        /// <summary>The game's front door opening a saved game (error null when it opened) and a new universe from a seed: filled here
+        /// for the game's build; the door itself is the game's.</summary>
+        partial void OpenSaved(string path, ref string error);
+        partial void NewUniverse(ulong seed);
+#if !UNIVERSE
+        partial void OpenSaved(string path, ref string error)
+        {
+            try
+            {
+                var l = Universe.Game.GameSave.Read(path, _content, w => Engine.Register(w), EngineName, ContentHash(_content), ZoomLog);
+                Load(l.World, v =>
+                {
+                    // the saved sims put back by their own chunks' names, then the god's own state
+                    foreach (var s in v.World.Sims) { var ss = s as ISavedSim; if (ss == null) continue; Chunk c; string nm = ss.Save().Name; if (l.Sims.TryGetValue(nm, out c)) { try { ss.Load(c); } catch (Exception ex) { v.ZoomLog("a saved sim (" + nm + ") could not be put back: " + ex.Message); } } }
+                    v.Game = l.Game;
+                });
+                error = null;
+            }
+            catch (Exception ex) { error = ex.Message; }
+        }
+        partial void NewUniverse(ulong seed) { RequestNewUniverse(seed); }
+#endif
 
         /// <summary>Set to end the view at its next update (the game's Quit).</summary>
         public bool QuitRequested { get; set; }
@@ -30,7 +52,7 @@ namespace Universe.Shell
         public ulong? NewUniverseRequested { get; private set; }
         public Action<UniverseView> AfterReplace { get; private set; }
         public void Load(WorldState w, Action<UniverseView> then = null) { if (w == null) return; LoadRequested = w; NewUniverseRequested = null; AfterReplace = then; }
-        public void NewUniverse(ulong seed, Action<UniverseView> then = null) { NewUniverseRequested = seed; LoadRequested = null; AfterReplace = then; }
+        public void RequestNewUniverse(ulong seed, Action<UniverseView> then = null) { NewUniverseRequested = seed; LoadRequested = null; AfterReplace = then; }
         public bool ReplaceRequested { get { return LoadRequested != null || NewUniverseRequested.HasValue; } }
 
         // the slow drift behind the landing page: once round the first galaxy in about four minutes, a little above its plane

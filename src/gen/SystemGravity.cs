@@ -28,19 +28,14 @@ namespace Universe.Gen
             _n = sys.Bodies.Count + 1;
             _x = new double[_n]; _y = new double[_n]; _z = new double[_n]; _vx = new double[_n]; _vy = new double[_n]; _vz = new double[_n];
             _ax = new double[_n]; _ay = new double[_n]; _az = new double[_n]; _gm = new double[_n];
-            // each one's pull: the star's from its mass; a planet's from its own moons' orbits (4 pi^2 a^3 / P^2), so their orbits are
-            // what its pull holds, else from its own mass; a moon's from its mass
+            // each one's pull from its own mass: the star's, a planet's, a moon's (the moons' periods come from these masses, Kepler's third
+            // law, so their orbits are what the pulls hold)
             _gm[0] = FourPi2 * Math.Max(1e-3, sys.MassSol);
             double au = Units.Au(1), pMin = double.MaxValue;
             for (int i = 0; i < sys.Bodies.Count; i++)
             {
                 var b = sys.Bodies[i]; _gm[i + 1] = FourPi2 * Math.Max(0, b.MassKg) / 1.989e30;
                 if (b.Period > 0) pMin = Math.Min(pMin, b.Period * Math.Pow(1 - Math.Min(0.95, Math.Max(0, b.Ecc)), 1.5));   // (its quickest stretch: the pass by its closest point, P (1 - e)^1.5)
-            }
-            for (int i = 0; i < sys.Bodies.Count; i++)
-            {
-                var m = sys.Bodies[i]; if (m.Parent < 0 || m.Period <= 0) continue;
-                double a = m.OrbitUnits / au; _gm[m.Parent + 1] = Math.Max(_gm[m.Parent + 1], FourPi2 * a * a * a / (m.Period * m.Period) - _gm[i + 1]);
             }
             _dt = pMin < double.MaxValue ? pMin / 60 : 0.01;                            // (sixty steps to the quickest body's closest pass)
             SetFromKepler(sys, t);

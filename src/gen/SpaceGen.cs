@@ -339,7 +339,7 @@ namespace Universe.Gen
                     var mo = new Body
                     {
                         Parent = planetIndex, OrbitUnits = b.RadiusUnits * rng.Range(3f, 40f),
-                        RadiusUnits = b.RadiusUnits * rng.Range(0.03f, 0.12f), Period = rng.Range(0.002f, 0.08f), Phase = rng.NextDouble() * Math.PI * 2
+                        RadiusUnits = b.RadiusUnits * rng.Range(0.03f, 0.12f), Phase = rng.NextDouble() * Math.PI * 2
                     };
                     // a moon is a world too: its kind from the same templates as the planets (moon-weight), by where its planet
                     // circles the star; most airless rock or ice, now and then an ocean, a lava world or one with air (chosen from
@@ -348,6 +348,7 @@ namespace Universe.Gen
                     var mkd = WorldKind(content, "moon", a / sys.HabitableAu, a / sys.FrostLineAu, sys.Luminosity, mr);
                     mo.Kind = mkd.Label; mo.Terrain = mkd.Id; mo.MakeUp = mkd.MakeUp; mo.MakeUpDry = mkd.MakeUpDry; mo.Interest = mkd.Interest * 0.5;
                     mo.R = mkd.Dot[0]; mo.G = mkd.Dot[1]; mo.B = mkd.Dot[2]; mo.MassKg = MassOf(mo.RadiusUnits, mkd.Density);
+                    { rng.Range(0.002f, 0.08f); double am = mo.OrbitUnits / Units.Au(1), mm = Math.Max(1e-30, (b.MassKg + mo.MassKg) / 1.989e30); mo.Period = Math.Sqrt(am * am * am / mm); }   // its period from Kepler's third law (years, AU, solar masses), its planet's and its own mass (the draw kept, so the system's other numbers stay as they were)
                     sys.Bodies.Add(mo);
                 }
             }

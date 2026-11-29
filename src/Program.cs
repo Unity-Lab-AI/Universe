@@ -113,8 +113,9 @@ namespace Universe
 
             ContentLibrary content = ContentLibrary.Load("content");
             bool big = Array.IndexOf(args, "--big") >= 0;                      // a full-size check, for pictures at the size the player sees
-            bool native = Array.IndexOf(args, "--native") >= 0;                // a check at the screen's own full resolution, in a normal window
-            var window = native ? new Window(Universe.Shell.PreviewText.AppName, 0, 0, false, true) : new Window(Universe.Shell.PreviewText.AppName, 1600, 900, smokeMs >= 0 && !big);   // timed checks open small and out of the way
+            bool small = Array.IndexOf(args, "--small") >= 0;                  // the small timed-check window, only when asked for
+            bool native = Array.IndexOf(args, "--native") >= 0 || ((smokeMs >= 0 || shotPath != null || Array.IndexOf(args, "--shots") >= 0) && !small);   // a check at the screen's own full resolution, in a normal window: every timed check and picture opens full size unless --small asks
+            var window = native ? new Window(Universe.Shell.PreviewText.AppName, 0, 0, false, true) : new Window(Universe.Shell.PreviewText.AppName, 1600, 900, small && !big);   // (--small: a timed check small and out of the way)
             { int sci = Array.IndexOf(args, "--scale"); int pct; if (sci >= 0 && sci + 1 < args.Length && int.TryParse(args[sci + 1], out pct)) { window.RenderScale = pct / 100.0; window.Resized = false; } }   // --scale <percent>: render scale
             window.Input.IgnoreReal = smokeMs >= 0;          // timed checks never take the person's keyboard or mouse
             Gpu gpu;

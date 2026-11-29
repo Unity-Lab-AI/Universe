@@ -72,7 +72,8 @@ Every warning is an error (`/warnaserror+`), so a build that finishes is clean.
 | `--tour grand-tour` | Flies the guided tour (any tour in `content/tours/`) |
 | `--record clip.cdf97w` | With `--tour`, films the whole tour as a `.cdf97w.webm` |
 | `--shots S` | Saves a PNG of the view every S seconds |
-| `--native` | Opens at your screen's full resolution |
+| `--native` | Opens at your screen's full resolution (every timed check, `--smoke`, `--shot` and `--shots`, opens so already) |
+| `--small` | A timed check in a small window out of the way, instead of full size |
 | `--ui-test` | Shows a line of live text and an image in the widgets (draggable), and puts the 2D layer in screenshots: a check of the widgets |
 | `--world --ground` | A test flight down to a world's ground (content/tours/ground.unt): a galaxy, a star, its first rocky world with seas and land, a spot of dry land, down to about 300 m over it and held there (arrives in about 80 s); with `--shot` and `--smoke` for pictures, `--seed` for the same world each run |
 

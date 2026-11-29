@@ -190,7 +190,7 @@ namespace Universe.Shell
                 if (!kind.Remnant && _system.RadiusSol < 4 * Math.Max(1, DetMath.Pow(Math.Max(0.08, _system.MassSol), 0.8)))
                 {
                     double life = 1e10 * DetMath.Pow(Math.Max(0.08, _system.MassSol), -2.5), born = Math.Min(1.2e10, 0.9 * life * DetMath.Hash01(_galaxies[_near].Seed * 31UL + StarSeed(k), 0xA6EUL));
-                    Stars.Open(World, _sysFrame, _system.MassSol, 0.02, born);
+                    Stars.Open(World, _sysFrame, _system.MassSol, 0.02, born); Stars.Catalogue(World, _sysFrame, _system.MassSol, 0.02, born);   // (its worlds now known: its death will be heard whoever is looking)
                 }
                 LightFromStar();
                 _bodyVerts = new StarVertex[_system.Bodies.Count + 1];

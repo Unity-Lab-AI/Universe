@@ -97,6 +97,8 @@ namespace Universe.Sim
         }
         private static double HayashiR(double l, double teff) { double t = SunTeff / teff; return Math.Sqrt(l) * t * t; }
         private double _endedAt;
+        /// <summary>Its age when it ended (white dwarf, neutron star or black hole): exactly, not the end of the step it ended in.</summary>
+        public double EndedAt { get { return _endedAt; } }
 
         /// <summary>Burns it on by <paramref name="years"/>, in sub-steps short against what is left of its fuel, so a step of any length
         /// gives the same star. Returns the phase it was in before (unchanged if none changed).</summary>

@@ -65,7 +65,7 @@ namespace Universe.Shell
         /// <summary>Whether the grain's face gets its own level floor far out all round (not when the planet's ground is drawn behind the matter).</summary>
         public bool Floor = true;
         /// <summary>The zoom log (the view's), for the lattice's probe line.</summary>
-        public static Action<string> Log; private int _latticeLogTick = -1;
+        public Action<string> Log = s => { }; private int _latticeLogTick = -1;
         private readonly List<StarVertex> _patchMesh = new List<StarVertex>(); private long _patchKey; private double _patchGX, _patchGY, _patchGZ, _patchRad;
         private void GrainPatch(List<StarVertex> mesh, double s)
         {

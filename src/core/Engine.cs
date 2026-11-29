@@ -1,0 +1,35 @@
+// Universe · core · the engine's own commands (docs/COMMANDS-AND-EVENTS.md in DNA-AND): what the world itself does when a law
+// or the time control changes, the same for every view and every player. Registered once on each new world (Engine.Register);
+// the game registers its own kinds beside these. Each one changes only the world's state, then says so as an event, which the
+// views hear (to mark when it happened on screen, to tick the menu).
+namespace Universe.Core
+{
+    internal static class Engine
+    {
+        /// <summary>Registers the engine's command kinds on a new world: law.set (law, value) and time.rate (step).</summary>
+        public static void Register(WorldState w)
+        {
+            // law.set: content/physics.unt's @law switches; for now gravity. Off: from this tick every body goes straight on;
+            // back on: they fall back under their pulls. The years it went and came back are kept in the laws, for everything after.
+            w.Commands.Register("law.set", (c, events) =>
+            {
+                if (c.Args[0].S != "gravity") return "no such law: " + c.Args[0].S;
+                bool on = c.Args[1].L != 0; if (on == w.Laws.Gravity) return null;
+                w.Laws.Gravity = on;
+                if (!on) { w.Laws.GravityOffYear = w.Years; w.Laws.GravityOnYear = double.NaN; } else w.Laws.GravityOnYear = w.Years;
+                events.Emit(c.Tick, "law.changed", WorldValue.Of("gravity"), WorldValue.Of(on ? 1L : 0L));
+                return null;
+            }, WorldValue.Kinds.Text, WorldValue.Kinds.Long);
+            // time.rate: the time control's step (0 paused), one of the world's TimeSpeeds
+            w.Commands.Register("time.rate", (c, events) =>
+            {
+                int step = (int)c.Args[0].L;
+                if (step < 0 || step >= w.TimeSpeeds.Length) return "no such time step: " + step;
+                if (step == w.Laws.TimeStep) return null;
+                w.Laws.TimeStep = step;
+                events.Emit(c.Tick, "time.changed", WorldValue.Of((long)step));
+                return null;
+            }, WorldValue.Kinds.Long);
+        }
+    }
+}

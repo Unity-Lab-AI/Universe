@@ -59,8 +59,9 @@ namespace Universe.Shell
         public int TimeStep { get { return World.Laws.TimeStep; } set { World.Laws.TimeStep = value; } }
         private int _timeBeforePause = 2;   // (starts at a minute a second: a day of 10 to 40 hours passes in 10 to 40 minutes, the worlds and their stars moving calmly)
         /// <summary>Pauses, or carries on at the speed it had.</summary>
-        public void TogglePause() { if (TimeStep == 0) TimeStep = _timeBeforePause; else { _timeBeforePause = TimeStep; TimeStep = 0; } MenuChanged = true; }
-        public void SetTime(int step) { TimeStep = Math.Max(0, Math.Min(TimeSpeeds.Length - 1, step)); if (TimeStep > 0) _timeBeforePause = TimeStep; MenuChanged = true; }
+        // the time control sends the world a time.rate command (applied at its next tick, the same for every player); the view hears time.changed
+        public void TogglePause() { SetTime(TimeStep == 0 ? _timeBeforePause : 0); }
+        public void SetTime(int step) { World.Commands.Add(new Command { Tick = World.Tick, Player = 0, Seq = ++_localSeq, Kind = "time.rate", Args = new[] { WorldValue.Of((long)Math.Max(0, Math.Min(TimeSpeeds.Length - 1, step))) } }); }
 
         // a body's day in hours, one turn of its spin: a world's from its own template (content/terrain.unt day-hours, its own
         // value in the kind's range, the same one its ground is lit by); moons turn once each orbit (one face to their planet)
@@ -94,13 +95,16 @@ namespace Universe.Shell
         private int _near = -1; private StarVertex[] _nearLocal, _nearDrawn; private UploadBuffer _nearBuf;
         private int[] _gridHead, _gridNext; private const int GridN = 64;     // a grid over the near galaxy's stars, to find the nearest one fast
 
-        public UniverseView(Gpu gpu, BillboardPipeline pipe, MeshPipes meshes, ContentLibrary content, ulong seed)
+        public UniverseView(Gpu gpu, BillboardPipeline pipe, MeshPipes meshes, ContentLibrary content, WorldState world)
         {
-            World = new WorldState(seed) { TimeSpeeds = TimeSpeeds }; World.Laws.TimeStep = 2;                          // (time starts at a minute a second: a day of 10 to 40 hours in 10 to 40 minutes, the worlds and their stars moving calmly)
-            World.Commands.Register("law.set", LawSet, WorldValue.Kinds.Text, WorldValue.Kinds.Long);
+            ulong seed = world.Seed;
+            // the one world, made in Main with the engine's commands (core/Engine.cs); this view shows it and sends it commands
+            World = world; World.TimeSpeeds = TimeSpeeds; if (World.Tick == 0) World.Laws.TimeStep = 2;   // (a new world's time starts at a minute a second: a day of 10 to 40 hours in 10 to 40 minutes)
+            World.Events.Hear("law.changed", LawChanged);
+            World.Events.Hear("time.changed", e => { int st = (int)e.Args[0].L; if (st > 0) _timeBeforePause = st; MenuChanged = true; });
             using (Universe.Platform.Watchdog.Hold())   // (making the universe can take longer than a stall: the watchdog waits)
             {
-            _meshes = meshes; _gpu = gpu; _hud = new ScaleHud(gpu.Device); _matter = new MatterView(gpu, pipe, content); MatterView.Log = ZoomLog; _dots = new BillboardDrawer(gpu.CommandList, pipe); _content = content; Physics.Load(content); NebulaGas.Load(content);   // (the laws of nature, content/physics.unt)
+            _meshes = meshes; _gpu = gpu; _hud = new ScaleHud(gpu.Device); _matter = new MatterView(gpu, pipe, content); _matter.Log = ZoomLog; _dots = new BillboardDrawer(gpu.CommandList, pipe); _content = content; Physics.Load(content); NebulaGas.Load(content);   // (the laws of nature, content/physics.unt)
             var types = new List<string>(); var names = new List<string>();
             foreach (var e in content.OfKind("galaxies.unt", "galaxy")) { types.Add(e.Id); names.Add(e.Name); }
             if (types.Count == 0) { types.Add("spiral"); names.Add("Spiral galaxy"); }

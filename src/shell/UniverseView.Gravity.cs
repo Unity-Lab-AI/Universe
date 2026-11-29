@@ -46,19 +46,15 @@ namespace Universe.Shell
             World.Commands.Add(new Command { Tick = World.Tick, Player = 0, Seq = ++_localSeq, Kind = "law.set", Args = new[] { WorldValue.Of("gravity"), WorldValue.Of(World.Laws.Gravity ? 0L : 1L) } });
         }
         private long _localSeq;
-        // law.set: the world's laws changed (for now gravity; the rest of content/physics.unt @law as they come). Off: from now everything
-        // goes straight on; on again: the open system's bodies fall back under their pulls (live gravity), and what is worked out from its
-        // orbit (rubble, rings, the stars round you, a hole's parts, a star's swelling) is held where it flew to
-        private string LawSet(Command c, WorldEvents events)
+        // the world's gravity changed (the engine's law.set, core/Engine.cs): off, everything goes straight on from then; on again,
+        // the open system's bodies fall back under their pulls and what flew is held where it went. The view marks the watched second
+        // it happened, for drawing what flew, and ticks the menu (its mirror only: nothing physical reads it)
+        private void LawChanged(WorldEvent e)
         {
-            if (c.Args[0].S != "gravity") return "no such law: " + c.Args[0].S;
-            bool on = c.Args[1].L != 0; if (on == World.Laws.Gravity) return null;
-            World.Laws.Gravity = on;
-            if (!on) { _gravityOffYear = _simYears; _gravityOffWatch = _lastDrawTime; _gravityOnYear = double.NaN; }
-            else { _gravityOnYear = _simYears; _gravityOnWatch = _lastDrawTime; }
-            Window.GravityOn = on; MenuChanged = true;                                 // (the menu's tick mark only: nothing physical reads it)
-            events.Emit(c.Tick, "law.changed", WorldValue.Of("gravity"), WorldValue.Of(on ? 1L : 0L));
-            return null;
+            if (e.Args[0].S != "gravity") return;
+            bool on = e.Args[1].L != 0;
+            if (!on) _gravityOffWatch = _lastDrawTime; else _gravityOnWatch = _lastDrawTime;
+            Window.GravityOn = on; MenuChanged = true;
         }
         private string GravityWords() { return !Flown ? "" : GravityOn ? " · gravity back on after " + Years(OffYears) + " off: the worlds falling back, the rest held where it flew" : " · gravity off for " + Years(Math.Max(0, OffYears)) + ": every body straight on, every star blown apart"; }
         // how much the system's star has swollen: its own pressure unopposed grows it at about its sound speed, doubling it in about its

@@ -208,7 +208,7 @@ namespace Universe
                 // and those seconds were a black window
                 try { firstHud = new Universe.Shell.ScaleHud(gpu.Device); gpu.BeginFrame(0.005f, 0.006f, 0.012f); firstHud.DrawLoading(meshes, gpu.Width, gpu.Height, 0, new[] { "Making the universe", "the first galaxies, from the seed" }); gpu.EndFrame(); } catch { }
             }
-            UniverseView world = Array.IndexOf(args, "--world") >= 0 || PreviewBuild || openEncoders ? new UniverseView(gpu, pipeline, meshes, content, Seed) { AutoPath = Array.IndexOf(args, "--autopath") >= 0, AutoNebula = Array.IndexOf(args, "--autonebula") >= 0 } : null;   // the universe: one camera through every scale
+            UniverseView world = Array.IndexOf(args, "--world") >= 0 || PreviewBuild || openEncoders ? new UniverseView(gpu, pipeline, meshes, content, NewWorld(Seed)) { AutoPath = Array.IndexOf(args, "--autopath") >= 0, AutoNebula = Array.IndexOf(args, "--autonebula") >= 0 } : null;   // the universe: one camera through every scale
             if (world != null && Universe.Platform.Launcher.ReplayClip != null) { try { clipPlayer = new Universe.Render.UniverseClipPlayer(new Universe.Render.UniverseClipReader(Universe.Platform.Launcher.ReplayClip)); } catch (Exception ex) { WriteLog("universe clip: " + ex.Message); } }
             if (openEncoders && world != null) frontman = new Universe.Shell.FrontmanCompare(gpu.Device) { On = true };   // (a sample, opened on its own; never part of the game)
             if (landing && landed == Universe.Platform.Launcher.Choice.Tour && world != null)
@@ -252,7 +252,7 @@ namespace Universe
                         Seed = chosen2.HasValue ? chosen2.Value : (ulong)DateTime.UtcNow.Ticks ^ BitConverter.ToUInt64(Guid.NewGuid().ToByteArray(), 0);
                         WriteLog("universe seed " + Seed + (chosen2.HasValue ? " (chosen on the start page)" : " (new, from the start page)"));
                         try { if (firstHud == null) firstHud = new Universe.Shell.ScaleHud(gpu.Device); gpu.BeginFrame(0.005f, 0.006f, 0.012f); firstHud.DrawLoading(meshes, gpu.Width, gpu.Height, 0, new[] { "Making the universe", "the first galaxies, from the seed" }); gpu.EndFrame(); } catch { }
-                        world = new UniverseView(gpu, pipeline, meshes, content, Seed);
+                        world = new UniverseView(gpu, pipeline, meshes, content, NewWorld(Seed));   // (a new seed, a new world from tick 0: a save belongs to one seed)
                         clipPlayer = null; if (Universe.Platform.Launcher.ReplayClip != null) { try { clipPlayer = new Universe.Render.UniverseClipPlayer(new Universe.Render.UniverseClipReader(Universe.Platform.Launcher.ReplayClip)); } catch (Exception ex) { WriteLog("universe clip: " + ex.Message); } }
                         if (landed2 == Universe.Platform.Launcher.Choice.Tour)
                         {
@@ -532,6 +532,9 @@ namespace Universe
         private static bool _logStarted;
         /// <summary>The folder the logs go in: build, in the program's own folder.</summary>
         internal static string LogDir { get { return System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "build"); } }
+        /// <summary>A new world from a seed with the engine's commands registered (S1: the one world the views show).</summary>
+        private static Universe.Core.WorldState NewWorld(ulong seed) { var w = new Universe.Core.WorldState(seed); Universe.Core.Engine.Register(w); return w; }
+
         internal static void WriteLog(string line)
         {
             try

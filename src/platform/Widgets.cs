@@ -2,8 +2,10 @@
 // Each is placed by an anchor on its parent (a corner, an edge's middle, or the middle) and an offset in pixels, sized in pixels, shown
 // or hidden, faded by its own alpha (times its parent's), and drawn on the 2D layer (src/render/Ui2D.cs) after the world, parents before
 // children, so later ones lie on top. Hit-testing finds the topmost visible widget under a point. The first piece: the tree, layout,
-// drawing, hit-testing, and a widget of text (its text given, or read each frame from where it lives). Drag and drop, focus, mouse
-// capture, and actions and rebinding follow. All our own.
+// drawing, hit-testing, and a widget of text (its text given, or read each frame from where it lives); then the mouse: a press over a
+// widget focuses it and holds the mouse until it is let go (capture), a press moved four pixels drags (a Draggable widget moves with it),
+// let go over a widget that takes it is a drop, else a click; the wheel over a widget is the widget's. What a widget takes, the world
+// never sees. Actions and rebinding follow. All our own.
 using System;
 using System.Collections.Generic;
 using Universe.Render;
@@ -70,6 +72,33 @@ namespace Universe.Platform
         }
         /// <summary>Whether it takes the mouse itself (a plain holder of others does not).</summary>
         protected virtual bool HitsSelf { get { return false; } }
+
+        // ── the mouse ──
+        /// <summary>Dragged by the mouse, it moves with it (its offset changes by how far the mouse goes).</summary>
+        public bool Draggable { get; set; }
+        /// <summary>Clicked (pressed and let go without dragging); and the wheel turned over it (notches, up positive).</summary>
+        public Action<Widget> Clicked { get; set; }
+        public Action<Widget, double> Wheeled { get; set; }
+        /// <summary>Whether it takes a widget dropped on it (a hotbar takes a power), and what it does with it.</summary>
+        public Func<Widget, bool> Accepts { get; set; }
+        public Action<Widget> Dropped { get; set; }
+        /// <summary>It has the focus (the last widget pressed): what keys are routed to, once actions come.</summary>
+        public bool Focused { get; internal set; }
+        internal virtual void DragBy(float dx, float dy) { OffsetX += dx; OffsetY += dy; }
+        internal Widget HitTestExcept(float x, float y, Widget not)
+        {
+            if (!Visible || ReferenceEquals(this, not)) return null;
+            for (int i = Children.Count - 1; i >= 0; i--) { var h = Children[i].HitTestExcept(x, y, not); if (h != null) return h; }
+            return x >= X && y >= Y && x < X + Width && y < Y + Height && (HitsSelf || Accepts != null) ? this : null;
+        }
+    }
+
+    /// <summary>A panel: a backing of colour that holds other widgets (a hotbar, a window), sized by its own Width and Height.</summary>
+    internal sealed class PanelWidget : Widget
+    {
+        public float R = 0.02f, G = 0.03f, B = 0.06f, A = 0.6f;
+        protected override void Draw(Ui2D ui, float alpha) { ui.Quad(X, Y, Width, Height, R, G, B, A * alpha); }
+        protected override bool HitsSelf { get { return true; } }
     }
 
     /// <summary>A line of text: given, or read each frame from <see cref="Source"/> (the game's live values), in its colour and size.</summary>
@@ -105,5 +134,56 @@ namespace Universe.Platform
             Root.DrawTree(ui, 1);
         }
         public Widget HitTest(float x, float y) { return Root.HitTest(x, y); }
+
+        // the mouse's state between frames: who holds it, where the press began, whether it has become a drag
+        private Widget _held, _focus; private bool _wasDown, _dragging; private int _pressX, _pressY, _lastX, _lastY;
+        /// <summary>The widget with the focus (null: the world has it).</summary>
+        public Widget Focus { get { return _focus; } }
+        /// <summary>True while a widget holds the mouse (pressed on it and not yet let go).</summary>
+        public bool Holding { get { return _held != null; } }
+
+        /// <summary>Gives the mouse to the widgets first, each frame before the world: whatever a widget takes is cleared from the input,
+        /// so the world never acts on it (a press, a drag, a click, the wheel over a widget). True when the widgets took anything.</summary>
+        public bool Route(Input input)
+        {
+            if (input == null) return false;
+            int mx = input.MouseX, my = input.MouseY; bool down = input.LeftDown, took = false;
+            var over = HitTest(mx, my);
+            if (down && !_wasDown && over != null)
+            {
+                // a press on a widget: it takes the focus and holds the mouse until it is let go
+                if (_focus != null) _focus.Focused = false; _focus = over; over.Focused = true;
+                _held = over; _dragging = false; _pressX = _lastX = mx; _pressY = _lastY = my; took = true;
+            }
+            else if (down && !_wasDown && _focus != null) { _focus.Focused = false; _focus = null; }   // (a press on the world: the world has the focus)
+            if (_held != null)
+            {
+                took = true;
+                if (down)
+                {
+                    if (!_dragging && (Math.Abs(mx - _pressX) > 4 || Math.Abs(my - _pressY) > 4)) _dragging = true;
+                    if (_dragging && _held.Draggable) _held.DragBy(mx - _lastX, my - _lastY);
+                    _lastX = mx; _lastY = my;
+                }
+                else
+                {
+                    // let go: a drop where it lands (on a widget that takes it), else a click on what was pressed
+                    var h = _held; _held = null;
+                    if (_dragging)
+                    {
+                        var target = Root.HitTestExcept(mx, my, h);
+                        while (target != null && (target.Accepts == null || !target.Accepts(h))) target = target.Parent;
+                        if (target != null && target.Dropped != null) target.Dropped(h);
+                    }
+                    else if (h.Clicked != null && ReferenceEquals(over, h)) h.Clicked(h);
+                    _dragging = false;
+                }
+            }
+            if (!took && over != null && input.LeftClicked) { if (over.Clicked != null) over.Clicked(over); took = true; }   // (a click with no press seen: still the widget's, never the world's)
+            if (!took && over != null && input.Wheel != 0 && over.Wheeled != null) { over.Wheeled(over, input.Wheel); took = true; input.Wheel = 0; }
+            _wasDown = down;
+            if (took) { input.LeftClicked = false; input.RightClicked = false; input.MouseDX = 0; input.MouseDY = 0; input.Wheel = 0; if (_held != null) input.LeftDown = false; }
+            return took;
+        }
     }
 }

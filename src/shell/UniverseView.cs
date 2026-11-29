@@ -171,7 +171,7 @@ namespace Universe.Shell
             // the widgets drawn on the 2D layer each frame, after the world is brought to the screen
             _ui2d = new Universe.Render.Ui2D(gpu.Device);
             gpu.Overlay = (list, rtv, sw, sh) => { _ui2d.Begin(sw, sh); Ui.LayoutAndDraw(_ui2d, sw, sh); _ui2d.End(list, rtv); };
-            if (Array.IndexOf(Environment.GetCommandLineArgs(), "--ui-test") >= 0) { gpu.OverlayInShots = true; } if (gpu.OverlayInShots) Ui.Add(new Universe.Platform.TextWidget { Anchor = Universe.Platform.Anchor.TopLeft, OffsetX = 24, OffsetY = 24, SizePx = 32, Source = () => "Where: " + Title, BackA = 0.55f, Pad = 8 });   // (a check of the 2D layer)
+            if (Array.IndexOf(Environment.GetCommandLineArgs(), "--ui-test") >= 0) { gpu.OverlayInShots = true; } if (gpu.OverlayInShots) Ui.Add(new Universe.Platform.TextWidget { Anchor = Universe.Platform.Anchor.TopLeft, OffsetX = 24, OffsetY = 24, SizePx = 32, Source = () => "Where: " + Title, BackA = 0.55f, Pad = 8, Draggable = true, Clicked = w => Universe.Program.WriteLog("ui-test: the text widget was clicked") });   // (a check of the 2D layer)
             GameAttach();   // (last, with everything set: the game rides the world here; its body is the game's own, in Universe nothing)
         }
 

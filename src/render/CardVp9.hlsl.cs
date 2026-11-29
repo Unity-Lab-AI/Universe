@@ -208,7 +208,7 @@ void Idct(inout int T[32], int n)
 }
 
 // ── one superblock: its blocks, every transform block of them, as the player rebuilds them ──
-groupshared int sPred[1024], sQ[1024], sDq[1024]; groupshared float sRes[1024], sTmp[1024];
+groupshared int sPred[1024], sQ[1024], sDq[1024]; groupshared float sRes[1024], sTmp[1024], sCos[1024];   // (sCos: the transform's basis, cos((2j + 1) u pi / 2N) at [u N + j], made once a block)
 groupshared uint sList[64], sCount, sAt, sEob, sAny, sEobTotal, sDc;
 groupshared uint sStack[64], sYtx;
 uint ScanAt(uint tsz, uint k) { uint b = tsz == 0 ? 0 : tsz == 1 ? 16 : tsz == 2 ? 80 : 336; return TAB[b + k]; }
@@ -296,17 +296,19 @@ void Superblock(uint sr, uint sc, uint t)
                 {
                     // the forward transform: 8 x the orthonormal DCT, rows then columns; quantised; the last coefficient in the scan found
                     float pi = 3.14159265358979, sc8 = sqrt(8.0) * sqrt(2.0 / N);
+                    [loop] for (uint k = t; k < NN; k += 256) { uint u = k / N, j = k % N; sCos[k] = cos((2 * j + 1) * u * pi / (2 * N)); }   // (each basis value worked out once, not once a term)
+                    GroupMemoryBarrierWithGroupSync();
                     [loop] for (uint k = t; k < NN; k += 256)
                     {
                         uint i = k / N, u = k % N; float a = 0, cu = (u == 0 ? sqrt(0.5) : 1.0) * sc8;
-                        [loop] for (uint j = 0; j < N; j++) a += cos((2 * j + 1) * u * pi / (2 * N)) * sRes[i * N + j];
+                        [loop] for (uint j = 0; j < N; j++) a += sCos[u * N + j] * sRes[i * N + j];
                         sTmp[k] = a * cu;
                     }
                     GroupMemoryBarrierWithGroupSync();
                     [loop] for (uint k = t; k < NN; k += 256)
                     {
                         uint u = k / N, w = k % N; float a = 0, cu = (u == 0 ? sqrt(0.5) : 1.0) * sc8;
-                        [loop] for (uint i = 0; i < N; i++) a += cos((2 * i + 1) * u * pi / (2 * N)) * sTmp[i * N + w];
+                        [loop] for (uint i = 0; i < N; i++) a += sCos[u * N + i] * sTmp[i * N + w];
                         a *= cu; bool dcp = k == 0; float m = abs(a) / (float)(dcp ? DCQ : ACQ);
                         int qv = (int)(m + (dcp ? 0.5 : 0.36)); qv = min(qv, 16000); sQ[k] = a < 0 ? -qv : qv;
                         if (qv != 0) InterlockedMax(sEob, InvScan(tsz, k) + 1);
@@ -343,14 +345,17 @@ void Superblock(uint sr, uint sc, uint t)
     }
     if (t == 0) LEN[sr * SBCOLS + sc] = sAt;
 }
-// change frames: every superblock at once; whole frames: superblock diagonals in turn (each predicts from the ones above and left)
+// change frames: every superblock at once; whole frames: superblock diagonals in turn (each predicts from the ones above and left),
+// every tile's at once: a block never looks left past its tile's first column (availL, TileStart), so each tile column waits only
+// on itself, and a wave is diagonal kWave of every tile (gid.y the tile, gid.x the row from kA; past its tile's edge, nothing)
 [numthreads(256, 1, 1)]
 void SBALL(uint3 gid : SV_GroupID, uint t : SV_GroupIndex) { uint sr = gid.x / SBCOLS, sc = gid.x - sr * SBCOLS; Superblock(sr, sc, t); }
 [numthreads(256, 1, 1)]
 void SBDIAG(uint3 gid : SV_GroupID, uint t : SV_GroupIndex)
 {
-    uint r = kA + gid.x, c = kWave - r;
-    Superblock(r, c, t);
+    uint r = kA + gid.x, ts = (gid.y * SBCOLS) >> TILELOG2, te = ((gid.y + 1) * SBCOLS) >> TILELOG2;
+    if (r >= SBROWS || kWave < r || ts + (kWave - r) >= te) return;                     // (the whole group alike: off the tile's diagonal)
+    Superblock(r, ts + (kWave - r), t);
 }
 
 // ── the loop filter (section 8.8), superblocks in waves (each after the ones it overlaps), within one the format's own order ──

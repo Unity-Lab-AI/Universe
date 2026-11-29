@@ -95,6 +95,14 @@ namespace Universe.Platform
         }
     }
 
+    /// <summary>An image (one the 2D layer keeps: Ui2D.AddImage), drawn at its widget's size, times its tint: an icon, a power's picture.</summary>
+    internal sealed class ImageWidget : Widget
+    {
+        public int Image = -1; public float R = 1, G = 1, B = 1;
+        protected override void Draw(Ui2D ui, float alpha) { ui.Image(X, Y, Width, Height, Image, R, G, B, alpha); }
+        protected override bool HitsSelf { get { return true; } }
+    }
+
     /// <summary>A panel: a backing of colour that holds other widgets (a hotbar, a window), sized by its own Width and Height.</summary>
     internal sealed class PanelWidget : Widget
     {

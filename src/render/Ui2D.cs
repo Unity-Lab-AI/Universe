@@ -1,6 +1,6 @@
 // Universe · render · the 2D layer: everything flat on the screen (the widgets, their text), drawn after the picture is brought to the
-// screen, so nothing of it glows or is toned like the world. Each thing a quad in screen pixels (origin top left): a flat colour, or one
-// letter of our own font (src/gen/IconFont: 5 x 7 cells), its edges worked out per pixel from the cells so it is smooth at any size;
+// screen, so nothing of it glows or is toned like the world. Each thing a quad in screen pixels (origin top left): a flat colour, one of
+// our own images (pixels the game makes, filtered between them), or one letter of our own font (src/gen/IconFont: 5 x 7 cells), its edges worked out per pixel from the cells so it is smooth at any size;
 // each quad kept to its clip rectangle; blended by its alpha. The quads are records in a buffer, each made into two triangles on the
 // card; six buffers in turn (two frames in flight, drawn at most twice each), so a frame never writes the one the card is still reading. All our own: no font, no library.
 using System;
@@ -34,8 +34,9 @@ namespace Universe.Render
         private const string Hlsl = @"
 cbuffer K : register(b0) { float2 screen; float2 unused; };
 StructuredBuffer<float4> quads : register(t0);    // four to a quad: its rect (x y w h, pixels), its colour, its clip rect, (kind, glyph)
+StructuredBuffer<float2> images : register(t2);   // the images' pixels, two to a pixel: its colour as one whole number (r 65536 + g 256 + b), its alpha (0 to 255)
 StructuredBuffer<float4> glyphs : register(t1);   // one to a letter: its 35 cells as bits, kept as whole numbers (x the low sixteen, y the next sixteen, z the last three)
-struct VO { float4 pos : SV_Position; float2 uv : UV; float4 col : COL; float4 clip : CLIP; float2 px : PX; nointerpolation uint kind : KIND; nointerpolation uint g : GLYPH; };
+struct VO { float4 pos : SV_Position; float2 uv : UV; float4 col : COL; float4 clip : CLIP; float2 px : PX; nointerpolation uint kind : KIND; nointerpolation uint g : GLYPH; nointerpolation uint img : IMG; nointerpolation uint iwh : IWH; };
 VO VS(uint vid : SV_VertexID)
 {
     uint q = vid / 6, c = vid % 6;
@@ -43,7 +44,7 @@ VO VS(uint vid : SV_VertexID)
     float4 r = quads[q * 4], col = quads[q * 4 + 1], cl = quads[q * 4 + 2], m = quads[q * 4 + 3];
     float2 p = r.xy + corner[c] * r.zw;
     VO o; o.pos = float4(p.x / screen.x * 2 - 1, 1 - p.y / screen.y * 2, 0, 1); o.uv = corner[c]; o.col = col; o.clip = cl; o.px = p;
-    o.kind = (uint)m.x; o.g = (uint)m.y; return o;
+    o.kind = (uint)m.x; o.g = (uint)m.y; o.img = (uint)m.z; o.iwh = (uint)m.w; return o;
 }
 float4 PS(VO i) : SV_Target
 {
@@ -64,13 +65,26 @@ float4 PS(VO i) : SV_Target
         float w = max(1e-4, length(float2(ddx(cp.x), ddy(cp.y))));
         a = saturate(0.5 - d / w);
     }
+    if (i.kind == 2)
+    {
+        // an image: its four nearest pixels blended by where this one falls among them, times its tint
+        uint w = i.iwh / 4096, h = i.iwh % 4096; float2 p = i.uv * float2(w, h) - 0.5, f = frac(p); int2 q = (int2)floor(p);
+        float4 c4[4]; [unroll] for (uint k = 0; k < 4; k++)
+        {
+            int2 at = clamp(q + int2(k & 1, k >> 1), int2(0, 0), int2(w - 1, h - 1)); float2 v = images[i.img + at.y * w + at.x]; uint rgb = (uint)v.x;
+            c4[k] = float4((rgb >> 16) & 255, (rgb >> 8) & 255, rgb & 255, v.y) / 255;
+        }
+        float4 c = lerp(lerp(c4[0], c4[1], f.x), lerp(c4[2], c4[3], f.x), f.y);
+        return float4(c.rgb * i.col.rgb, c.a * i.col.a);
+    }
     return float4(i.col.rgb, i.col.a * a);
 }
 ";
 
         private readonly IntPtr _device; private IntPtr _rs, _pso;
         private const int Slots = 6; private readonly UploadBuffer[] _bufs = new UploadBuffer[Slots]; private readonly int[] _caps = new int[Slots]; private int _slot;
-        private UploadBuffer _glyphBuf;
+        private UploadBuffer _glyphBuf, _imgBuf; private int _imgCap;
+        private readonly List<float> _imgData = new List<float>(); private readonly List<int[]> _imgs = new List<int[]>(); private bool _imgDirty = true;   // (each image: its first pixel and its size)
         private readonly List<StarVertex> _q = new List<StarVertex>(1024);
         private readonly Stack<float[]> _clips = new Stack<float[]>();
         private float[] _clip; private int _w, _h;
@@ -90,6 +104,21 @@ float4 PS(VO i) : SV_Target
             if (string.IsNullOrEmpty(s)) return 0; float cw = sizePx * 6 / 8, cx = x;
             foreach (char ch in s) { if (ch != ' ' && ch < 128) Put(cx, y, cw, sizePx, r, g, b, a, 1, ch); cx += cw; }
             return cx - x;
+        }
+        /// <summary>Keeps an image (our own pixels: <paramref name="argb"/> row by row from the top, alpha in the top byte) for drawing;
+        /// its id back. At most 4,095 pixels each way.</summary>
+        public int AddImage(int w, int h, uint[] argb)
+        {
+            w = Math.Max(1, Math.Min(4095, w)); h = Math.Max(1, Math.Min(4095, h)); int at = _imgData.Count / 2;
+            for (int i = 0; i < w * h; i++) { uint c = argb != null && i < argb.Length ? argb[i] : 0; _imgData.Add(c & 0xFFFFFF); _imgData.Add(c >> 24); }
+            _imgs.Add(new[] { at, w, h }); _imgDirty = true; return _imgs.Count - 1;
+        }
+        /// <summary>An image drawn into a rectangle (stretched to it), times a tint (white, 1: as it is).</summary>
+        public void Image(float x, float y, float w, float h, int id, float r = 1, float g = 1, float b = 1, float a = 1)
+        {
+            if (id < 0 || id >= _imgs.Count) return; var im = _imgs[id];
+            _q.Add(new StarVertex { X = x, Y = y, Z = w, Size = h, R = r, G = g, B = b, A = a });
+            _q.Add(new StarVertex { X = _clip[0], Y = _clip[1], Z = _clip[2], Size = _clip[3], R = 2, G = 0, B = im[0], A = im[1] * 4096 + im[2] });
         }
         /// <summary>How wide a line of letters is at a size.</summary>
         public float Measure(string s, float sizePx) { return string.IsNullOrEmpty(s) ? 0 : s.Length * sizePx * 6 / 8; }
@@ -117,11 +146,22 @@ float4 PS(VO i) : SV_Target
             Com.Method<SetTargetNoDepthFn>(list, 46)(list, 1, ref rtv, 0, IntPtr.Zero);
             Com.Method<SetRootSigFn>(list, 30)(list, _rs); Com.Method<SetPsoFn>(list, 25)(list, _pso);
             Com.Method<SetConstantsFn>(list, 36)(list, 0, 4, new float[] { _w, _h, 0, 0 }, 0);
-            Com.Method<SetRootSrvFn>(list, 40)(list, 1, _bufs[_slot].GpuAddress); Com.Method<SetRootSrvFn>(list, 40)(list, 2, _glyphBuf.GpuAddress);
+            if (_imgDirty) UploadImages();
+            Com.Method<SetRootSrvFn>(list, 40)(list, 1, _bufs[_slot].GpuAddress); Com.Method<SetRootSrvFn>(list, 40)(list, 2, _glyphBuf.GpuAddress); Com.Method<SetRootSrvFn>(list, 40)(list, 3, _imgBuf.GpuAddress);
             Com.Method<SetTopologyFn>(list, 20)(list, 4);                                     // triangle list
             var vp = new Viewport { W = _w, H = _h, MaxZ = 1 }; var sc = new Rect { R = _w, B = _h };
             Com.Method<SetViewportsFn>(list, 21)(list, 1, ref vp); Com.Method<SetScissorsFn>(list, 22)(list, 1, ref sc);
             Com.Method<DrawInstancedFn>(list, 12)(list, (uint)(n * 6), 1, 0, 0);
+        }
+
+        // the images' pixels to the card, eight floats a record (four pixels); remade whole when one is added
+        private void UploadImages()
+        {
+            _imgDirty = false; int n = Math.Max(1, (_imgData.Count + 7) / 8);
+            var v = new StarVertex[n]; for (int i = 0; i < _imgData.Count; i++) { int r = i / 8, c = i % 8; float x = _imgData[i];
+                switch (c) { case 0: v[r].X = x; break; case 1: v[r].Y = x; break; case 2: v[r].Z = x; break; case 3: v[r].Size = x; break; case 4: v[r].R = x; break; case 5: v[r].G = x; break; case 6: v[r].B = x; break; default: v[r].A = x; break; } }
+            if (_imgBuf == null || _imgCap < n) { if (_imgBuf != null) _imgBuf.Dispose(); _imgCap = Math.Max(n, 1024); _imgBuf = new UploadBuffer(_device, (long)_imgCap * 32); }
+            _imgBuf.Write(v, n);   // (written while no frame reads it: images are added at start, before they are drawn)
         }
 
         // our own letters' cells, as bits, one record to a character (128 of them)
@@ -138,15 +178,17 @@ float4 PS(VO i) : SV_Target
 
         private void RootSignature()
         {
-            // three parameters for both stages: four constants (b0), the quads (t0) and the letters (t1) as root resources; no table, no sampler
-            IntPtr parms = Marshal.AllocHGlobal(96), desc = Marshal.AllocHGlobal(40);
+            // four parameters for both stages: four constants (b0), the quads (t0), the letters (t1) and the images (t2) as root resources;
+            // no table, no sampler (an image is filtered by hand)
+            IntPtr parms = Marshal.AllocHGlobal(128), desc = Marshal.AllocHGlobal(40);
             try
             {
-                for (int i = 0; i < 96; i++) Marshal.WriteByte(parms, i, 0); for (int i = 0; i < 40; i++) Marshal.WriteByte(desc, i, 0);
+                for (int i = 0; i < 128; i++) Marshal.WriteByte(parms, i, 0); for (int i = 0; i < 40; i++) Marshal.WriteByte(desc, i, 0);
                 Marshal.WriteInt32(parms, 0, 1); Marshal.WriteInt32(parms, 8, 0); Marshal.WriteInt32(parms, 12, 0); Marshal.WriteInt32(parms, 16, 4); Marshal.WriteInt32(parms, 24, 0);   // constants: b0, four, every stage
                 Marshal.WriteInt32(parms, 32, 3); Marshal.WriteInt32(parms, 40, 0); Marshal.WriteInt32(parms, 44, 0); Marshal.WriteInt32(parms, 56, 0);                                  // a resource: t0
                 Marshal.WriteInt32(parms, 64, 3); Marshal.WriteInt32(parms, 72, 1); Marshal.WriteInt32(parms, 76, 0); Marshal.WriteInt32(parms, 88, 0);                                  // a resource: t1
-                Marshal.WriteInt32(desc, 0, 3); Marshal.WriteIntPtr(desc, 8, parms); Marshal.WriteInt32(desc, 16, 0); Marshal.WriteIntPtr(desc, 24, IntPtr.Zero);
+                Marshal.WriteInt32(parms, 96, 3); Marshal.WriteInt32(parms, 104, 2); Marshal.WriteInt32(parms, 108, 0); Marshal.WriteInt32(parms, 120, 0);                               // a resource: t2 (the images)
+                Marshal.WriteInt32(desc, 0, 4); Marshal.WriteIntPtr(desc, 8, parms); Marshal.WriteInt32(desc, 16, 0); Marshal.WriteIntPtr(desc, 24, IntPtr.Zero);
                 IntPtr blob, err;
                 if (D3D12SerializeRootSignature(desc, 1, out blob, out err) < 0) throw new InvalidOperationException("2D root signature: " + Text(err));
                 Guid iid = D3D12.IID_ID3D12RootSignature;
@@ -191,7 +233,7 @@ float4 PS(VO i) : SV_Target
         public void Dispose()
         {
             for (int i = 0; i < Slots; i++) if (_bufs[i] != null) { _bufs[i].Dispose(); _bufs[i] = null; }
-            if (_glyphBuf != null) { _glyphBuf.Dispose(); _glyphBuf = null; }
+            if (_glyphBuf != null) { _glyphBuf.Dispose(); _glyphBuf = null; } if (_imgBuf != null) { _imgBuf.Dispose(); _imgBuf = null; }
             Com.Release(ref _pso); Com.Release(ref _rs);
         }
     }

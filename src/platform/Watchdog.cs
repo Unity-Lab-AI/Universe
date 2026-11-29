@@ -20,7 +20,7 @@ namespace Universe.Platform
 
         public Watchdog(Clock clock, double stallSeconds, double hardLimitSeconds)
         {
-            _clock = clock; _stallSeconds = stallSeconds; _hardLimitSeconds = hardLimitSeconds;
+            _clock = clock; _stallSeconds = stallSeconds; _hardLimitSeconds = hardLimitSeconds; _main = Thread.CurrentThread;
             Beat();
             var t = new Thread(Run) { IsBackground = true, Name = Universe.Shell.PreviewText.AppName + " watchdog" };
             t.Start();
@@ -41,10 +41,26 @@ namespace Universe.Platform
         // a stall seen: the main thread is asked to exit (at its next beat); only if it has not answered after this long is it truly
         // stuck, and the watchdog exits for it (nothing else is then using the clip or the card)
         private const double GraceSeconds = 10.0;
-        private volatile string _exitWhy; private double _askedAt;
+        private volatile string _exitWhy; private double _askedAt; private readonly Thread _main;
+
+        // where the main thread is, for the log: stopped for a moment, its stack read, let go (the only way .NET Framework gives another
+        // thread's stack; it is done once, at a stall, so the log says what held the frame)
+        private string MainStack()
+        {
+#pragma warning disable 618
+            try
+            {
+                if (_main == null || !_main.IsAlive) return "(the main thread is gone)";
+                _main.Suspend(); System.Diagnostics.StackTrace st;
+                try { st = new System.Diagnostics.StackTrace(_main, false); } finally { _main.Resume(); }
+                return st.ToString();
+            }
+            catch (System.Exception ex) { return "(its stack could not be read: " + ex.GetType().Name + ")"; }
+#pragma warning restore 618
+        }
         private void Ask(string why, double now)
         {
-            if (_exitWhy == null) { _askedAt = now; _exitWhy = why; Universe.Program.WriteLog("watchdog: " + why + "; asking the main loop to close"); }
+            if (_exitWhy == null) { _askedAt = now; _exitWhy = why; Universe.Program.WriteLog("watchdog: " + why + "; asking the main loop to close; the main thread was at:" + Environment.NewLine + MainStack()); }
             else if (now - _askedAt > GraceSeconds) Bail(_exitWhy + " (the main loop did not answer in " + GraceSeconds.ToString("0") + " s)");
         }
 

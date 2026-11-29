@@ -103,6 +103,8 @@ namespace Universe.Render
                 Com.Release(ref dred);
             }
             catch (Exception ex) { o.Append("(reading the record failed: ").Append(ex.Message).Append(")"); }
+            // our own list of the frame the card was working on: every draw, its pass and how many it drew (whatever Windows kept)
+            try { List<string> names; lock (_frame) names = _submitted; o.Append("the frame it was working on: ").Append(names.Count).Append(" draws").Append(Environment.NewLine); foreach (var nm in names) o.Append("   ").Append(nm).Append(Environment.NewLine); } catch { }
             return o.ToString();
         }
     }

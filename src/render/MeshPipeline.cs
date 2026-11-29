@@ -390,10 +390,15 @@ float4 PS(VO i) : SV_Target
 ";
 
         /// <summary><paramref name="blend"/>: 0 solid, 1 adds light (glowing air), 2 see-through (clouds, water).</summary>
-        public MeshPipeline(IntPtr device, IntPtr rootSignature, int blend)
+        public MeshPipeline(IntPtr device, IntPtr rootSignature, int blend) : this(device, rootSignature, blend, true) { }
+        /// <summary><paramref name="doubles"/>: the detail's place worked out in double precision (sharp below tens of nanometres on a
+        /// grain's face, the ground at a planet's scale). Costly on most cards (a sixty-fourth of the speed): a grain's face filling a 4K
+        /// screen in doubles took a frame past the two seconds Windows allows, and the card was reset, so a grain's face draws without
+        /// them but at the finest zoom.</summary>
+        public MeshPipeline(IntPtr device, IntPtr rootSignature, int blend, bool doubles)
         {
-            RootSignature = rootSignature;
-            IntPtr vs = Compile("VS", "vs_5_0"), ps = Compile("PS", "ps_5_0");
+            RootSignature = rootSignature; _doubles = doubles;
+            IntPtr vs = Compile("VS", "vs_5_0", _doubles), ps = Compile("PS", "ps_5_0", _doubles);
             IntPtr p = Marshal.AllocHGlobal(656);
             try
             {
@@ -430,11 +435,11 @@ float4 PS(VO i) : SV_Target
                 Marshal.WriteInt32(p, 616, 1);
                 Guid iid = D3D12.IID_ID3D12PipelineState;
                 int hr = Com.Method<CreateGraphicsPipelineStateFn>(device, 10)(device, p, ref iid, out Pipeline);
-                if (hr < 0 && !NoDoubles)
+                if (hr < 0 && !NoDoubles && _doubles)
                 {
                     // a card without double precision in its shaders: the same detail in single precision (sharp down to tens
                     // of nanometres on a sand grain, rather than to the atoms), never a game that will not start
-                    NoDoubles = true; Com.Release(ref ps); ps = Compile("PS", "ps_5_0");
+                    NoDoubles = true; Com.Release(ref ps); ps = Compile("PS", "ps_5_0", _doubles);
                     Marshal.WriteIntPtr(p, 24, BlobPtr(ps)); Marshal.WriteInt64(p, 32, (long)BlobSize(ps).ToUInt64());
                     hr = Com.Method<CreateGraphicsPipelineStateFn>(device, 10)(device, p, ref iid, out Pipeline);
                 }
@@ -443,10 +448,10 @@ float4 PS(VO i) : SV_Target
             finally { Marshal.FreeHGlobal(p); Com.Release(ref vs); Com.Release(ref ps); }
         }
 
-        private static bool NoDoubles;
-        private static IntPtr Compile(string entry, string target)
+        private static bool NoDoubles; private readonly bool _doubles;
+        private static IntPtr Compile(string entry, string target, bool doubles)
         {
-            byte[] src = Encoding.ASCII.GetBytes(NoDoubles ? Hlsl.Replace("double", "float") : Hlsl);
+            byte[] src = Encoding.ASCII.GetBytes(NoDoubles || !doubles ? Hlsl.Replace("double", "float") : Hlsl);
             IntPtr code, err;
             int hr = D3DCompile(src, (UIntPtr)src.Length, "mesh", IntPtr.Zero, IntPtr.Zero, entry, target, 1u << 15, 0, out code, out err);
             if (hr < 0)
@@ -467,16 +472,20 @@ float4 PS(VO i) : SV_Target
     /// <summary>The three kinds of triangle drawing, ready to record: solid ground, glowing air, see-through clouds and water.</summary>
     internal sealed class MeshPipes : IDisposable
     {
-        public readonly MeshPipeline SolidPipe, GlowPipe, ClearPipe;
+        public readonly MeshPipeline SolidPipe, GlowPipe, ClearPipe, CoarsePipe;
         public readonly MeshDrawer Solid, Glow, Clear;
+        /// <summary>Solid faces with their detail's place in single precision: a grain's face but at the finest zoom (single precision
+        /// holds a grain to about a ten-millionth of its size, and costs the card a sixty-fourth of what doubles do).</summary>
+        public readonly MeshDrawer Coarse;
         public MeshPipes(Gpu gpu, IntPtr rootSignature)
         {
             SolidPipe = new MeshPipeline(gpu.Device, rootSignature, 0);
             GlowPipe = new MeshPipeline(gpu.Device, rootSignature, 1);
             ClearPipe = new MeshPipeline(gpu.Device, rootSignature, 2);
+            CoarsePipe = new MeshPipeline(gpu.Device, rootSignature, 0, false); Coarse = new MeshDrawer(gpu.CommandList, CoarsePipe);
             Solid = new MeshDrawer(gpu.CommandList, SolidPipe); Glow = new MeshDrawer(gpu.CommandList, GlowPipe); Clear = new MeshDrawer(gpu.CommandList, ClearPipe);
         }
-        public void Dispose() { SolidPipe.Dispose(); GlowPipe.Dispose(); ClearPipe.Dispose(); }
+        public void Dispose() { SolidPipe.Dispose(); GlowPipe.Dispose(); ClearPipe.Dispose(); CoarsePipe.Dispose(); }
     }
 
     /// <summary>Records solid triangle draws into the frame's command list.</summary>

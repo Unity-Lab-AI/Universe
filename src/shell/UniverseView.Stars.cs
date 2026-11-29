@@ -192,7 +192,7 @@ namespace Universe.Shell
                     double life = 1e10 * DetMath.Pow(Math.Max(0.08, _system.MassSol), -2.5), born = Math.Min(1.2e10, 0.9 * life * DetMath.Hash01(_galaxies[_near].Seed * 31UL + StarSeed(k), 0xA6EUL));
                     Stars.Open(World, _sysFrame, _system.MassSol, 0.02, born); Stars.Catalogue(World, _sysFrame, _system.MassSol, 0.02, born);   // (its worlds now known: its death will be heard whoever is looking)
                 }
-                Systems.Open(World, _sysFrame, _system);                                  // (its orbits on the world's tick: sim/SystemSims.cs)
+                { var sl = _nearLocal != null && k >= 0 && k < _nearLocal.Length ? _nearLocal[k] : default(StarVertex); Systems.Open(World, _sysFrame, _system, _rimSpeed, Math.Sqrt(sl.X * sl.X + sl.Z * sl.Z)); }                                  // (its orbits on the world's tick: sim/SystemSims.cs)
                 LightFromStar();
                 _bodyVerts = new StarVertex[_system.Bodies.Count + 1];
                 _sysBodies = new UploadBuffer(_gpu.Device, (long)_bodyVerts.Length * Stride);

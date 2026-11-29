@@ -14,13 +14,17 @@ namespace Universe.Sim
     {
         private const double CAuYr = 63241.077;                // light's speed in AU a year
         private readonly SortedDictionary<ulong, SpaceGen.StarSystem> _open = new SortedDictionary<ulong, SpaceGen.StarSystem>();   // by frame id
+        // each system's place in its galaxy's well: the galaxy's flat turning speed (km/s) and its distance from the middle against the
+        // disc's edge (the opener gives them, from the galaxy's laws and the star's place)
+        private readonly Dictionary<ulong, double[]> _inGalaxy = new Dictionary<ulong, double[]>();
         private readonly SortedDictionary<ulong, Chunk> _waiting = new SortedDictionary<ulong, Chunk>();   // saved, not opened again yet
 
         /// <summary>Puts an open system's gravity on the world's tick under its System frame (made at the world's time now if it has
         /// none yet; as it was saved, if it was).</summary>
-        public void Open(WorldState w, Frame sysFrame, SpaceGen.StarSystem sys)
+        public void Open(WorldState w, Frame sysFrame, SpaceGen.StarSystem sys, double galaxyKmS = 0, double fromMiddle = 1)
         {
             if (sysFrame == null || sys == null) return;
+            _inGalaxy[sysFrame.Id] = new[] { galaxyKmS, Math.Max(0.01, fromMiddle) };
             if (sys.Live == null) sys.Live = new SystemGravity(sys, w.Years);
             Chunk c; if (_waiting.TryGetValue(sysFrame.Id, out c)) { _waiting.Remove(sysFrame.Id); try { sys.Live.Load(c); } catch (System.IO.InvalidDataException) { } }
             sys.Live.OnTick = true; _open[sysFrame.Id] = sys;
@@ -31,6 +35,7 @@ namespace Universe.Sim
         {
             if (sysFrame == null) return; SpaceGen.StarSystem s;
             if (_open.TryGetValue(sysFrame.Id, out s)) { if (s.Live != null) s.Live.OnTick = false; _open.Remove(sysFrame.Id); }
+            _inGalaxy.Remove(sysFrame.Id);
             _waiting.Remove(sysFrame.Id);
         }
 
@@ -48,8 +53,12 @@ namespace Universe.Sim
         }
 
         // every open Body frame in the system where its body is, moving as it moves, its clock from the wells it is in and its speed
-        private static void Place(WorldState w, Frame sysFrame, SpaceGen.StarSystem sys)
+        private void Place(WorldState w, Frame sysFrame, SpaceGen.StarSystem sys)
         {
+            // the system's own clock: the galaxy's well where it is (a flat turning speed v holds a well of v^2 (1 + ln(edge / r)) below
+            // the far universe) and its speed round the middle, v (the Sun: 230 km/s, about 2e-6 slow)
+            double[] gk; if (_inGalaxy.TryGetValue(sysFrame.Id, out gk) && gk[0] > 0) { double b = gk[0] / 299792.458; sysFrame.Rate = WorldState.RateFor(b * b * (1 + DetMath.Log(1 / Math.Min(1, gk[1]))), b); }
+            double sysRate = sysFrame.Rate / 4294967296.0;
             var g = sys.Live; if (g == null || sysFrame.ChildCount == 0) return;
             int n = sys.Bodies.Count; double au = Units.Au(1), c2 = CAuYr * CAuYr;
             foreach (var f in sysFrame.Children)
@@ -68,7 +77,7 @@ namespace Universe.Sim
                     if (gm > 0) depth += gm / Math.Max(1e-9, Math.Sqrt(dx * dx + dy * dy + dz * dz));
                 }
                 double v = Math.Sqrt(vx * vx + vy * vy + vz * vz) / au / CAuYr;
-                f.Rate = WorldState.RateFor(depth / c2, v);
+                f.Rate = (long)Math.Round(WorldState.RateFor(depth / c2, v) * sysRate, MidpointRounding.ToEven);   // (clocks nest: its own rate in its system's, times the system's)
             }
         }
 
@@ -84,6 +93,7 @@ namespace Universe.Sim
         /// <summary>Puts the saved systems back: each waits for whoever opens it to give its system.</summary>
         public void Load(Chunk c)
         {
+            _inGalaxy.Clear();
             if (c.Name != "SSYS" || c.Version > 1) throw new System.IO.InvalidDataException("not a systems chunk this game can read");
             var r = new System.IO.BinaryReader(new System.IO.MemoryStream(c.Data));
             foreach (var s in _open.Values) if (s.Live != null) s.Live.OnTick = false;

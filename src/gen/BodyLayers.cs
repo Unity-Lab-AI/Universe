@@ -125,7 +125,7 @@ namespace Universe.Gen
         // a mix's minerals and their shares (content/minerals.unt @mix minerals:)
         private List<KeyValuePair<string, double>> MixMinerals(string id)
         {
-            List<KeyValuePair<string, double>> l; if (_mixes.TryGetValue(id ?? "", out l)) return l;
+            List<KeyValuePair<string, double>> l; lock (_mixes) if (_mixes.TryGetValue(id ?? "", out l)) return l;   // (under a lock: asked for from worker threads)
             l = new List<KeyValuePair<string, double>>();
             foreach (var e in _c.OfKind("minerals.unt", "mix"))
             {
@@ -137,7 +137,7 @@ namespace Universe.Gen
                 }
                 break;
             }
-            _mixes[id ?? ""] = l; return l;
+            lock (_mixes) _mixes[id ?? ""] = l; return l;
         }
         /// <summary>A solid world's whole make-up by element, as shares of its mass, largest first: its layers (by its ground's
         /// kind) each weighed by its volume and density, each made of its mix (ground: the world's own surface mix).</summary>
@@ -147,7 +147,7 @@ namespace Universe.Gen
         public List<KeyValuePair<string, double>> Bulk(string terrainKind, string groundMix, ulong seed)
         {
             string key = (terrainKind ?? "") + "|" + (groundMix ?? "") + "|" + seed; List<KeyValuePair<string, double>> r;
-            if (_bulk.TryGetValue(key, out r)) return r; if (_bulk.Count > 512) _bulk.Clear();   // (one entry a body seen: kept to the last few hundred)
+            lock (_bulk) { if (_bulk.TryGetValue(key, out r)) return r; if (_bulk.Count > 512) _bulk.Clear(); }   // (one entry a body seen: kept to the last few hundred)
             var tot = new Dictionary<string, double>(); double all = 0;
             foreach (var l in ForWorld(terrainKind))
             {
@@ -164,7 +164,7 @@ namespace Universe.Gen
             }
             r = new List<KeyValuePair<string, double>>();
             if (all > 0) foreach (var kv in tot) r.Add(new KeyValuePair<string, double>(kv.Key, kv.Value / all));
-            r.Sort((p, q) => q.Value.CompareTo(p.Value)); _bulk[key] = r; return r;
+            r.Sort((p, q) => q.Value.CompareTo(p.Value)); lock (_bulk) _bulk[key] = r; return r;
         }
         private readonly Dictionary<string, double> _vary = new Dictionary<string, double>();
         private double MixVary(string id)

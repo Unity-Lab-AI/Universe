@@ -12,14 +12,19 @@ namespace Universe.Shell
     internal sealed partial class UniverseView
     {
         // ── gravity switched off (the Time menu; content/physics.unt @law gravity-off): the year it went, the star's swelling ──
-        private double _gravityOffYear = double.NaN, _gravityOffWatch, _gravityOnYear = double.NaN, _gravityOnWatch;
+        // the years gravity went off and came back are the world's (its laws, changed only by the law.set command); the watched
+        // seconds they happened at are the view's own, for drawing what flew
+        private double _gravityOffYear { get { return World.Laws.GravityOffYear; } set { World.Laws.GravityOffYear = value; } }
+        private double _gravityOnYear { get { return World.Laws.GravityOnYear; } set { World.Laws.GravityOnYear = value; } }
+        private double _gravityOffWatch, _gravityOnWatch;
+        private bool GravityOn { get { return World.Laws.Gravity; } }
         // gravity has been off since _gravityOffYear (and, if it is back on, until _gravityOnYear): what it flung off stays flown
         private bool Flown { get { return !double.IsNaN(_gravityOffYear); } }
         // how long it was off: to now while it is off, to when it came back once it is on again (years; and watched seconds)
-        private double OffYears { get { return !Flown ? 0 : Math.Max(0, (Window.GravityOn && !double.IsNaN(_gravityOnYear) ? _gravityOnYear : _simYears) - _gravityOffYear); } }
-        private double OffWatchFlight { get { return !Flown ? 0 : Math.Max(1e-3, (Window.GravityOn && !double.IsNaN(_gravityOnYear) ? _gravityOnWatch : _lastDrawTime) - _gravityOffWatch); } }   // (_gravityOffWatch: the watched time it went off, for what is moved on the card by watched time: a hole's disc, swarm and stream)
+        private double OffYears { get { return !Flown ? 0 : Math.Max(0, (GravityOn && !double.IsNaN(_gravityOnYear) ? _gravityOnYear : _simYears) - _gravityOffYear); } }
+        private double OffWatchFlight { get { return !Flown ? 0 : Math.Max(1e-3, (GravityOn && !double.IsNaN(_gravityOnYear) ? _gravityOnWatch : _lastDrawTime) - _gravityOffWatch); } }   // (_gravityOffWatch: the watched time it went off, for what is moved on the card by watched time: a hole's disc, swarm and stream)
         // how long since it came back (years; 0 while it is off)
-        private double OnYears { get { return Flown && Window.GravityOn && !double.IsNaN(_gravityOnYear) ? Math.Max(0, _simYears - _gravityOnYear) : 0; } }
+        private double OnYears { get { return Flown && GravityOn && !double.IsNaN(_gravityOnYear) ? Math.Max(0, _simYears - _gravityOnYear) : 0; } }
         // gravity back on, a star flown off its path in a pull that grows with its distance from where it was (a galaxy's disc, a
         // cluster's middle) swings back about it, as a spring: its offset x0 cos(k t) + (v / k) sin(k t), from the offset it had flown
         // (v times the time off) and still moving at v; given as the years of flight at v that offset is worth (k: its swing's rate a year)
@@ -35,16 +40,23 @@ namespace Universe.Shell
             double s = Math.Min(1e6, 1 + Math.Max(0, OffYears) * 31557600.0 / (_swellOverFreefall * tffSec)), t = OnYears * 31557600.0; if (t <= 0) return s;
             double fall = Math.PI / (2 * Math.Sqrt(2)) * Math.Pow(s, 1.5) * tffSec, q = t / fall; return q >= 1 ? 1 : 1 + (s - 1) * (1 - q * q);
         }
+        /// <summary>The Time menu's gravity switch: handed to the world as a law.set command, applied at its next tick.</summary>
         public void ToggleGravity()
         {
-            // off: from now everything goes straight on; on again: the open system's bodies fall back under their pulls (live gravity),
-            // and what is worked out from its orbit (rubble, rings, the stars round you, a hole's parts, a star's swelling) is held where it flew to
-            Window.GravityOn = !Window.GravityOn;
-            if (!Window.GravityOn) { _gravityOffYear = _simYears; _gravityOffWatch = _lastDrawTime; _gravityOnYear = double.NaN; }
-            else { _gravityOnYear = _simYears; _gravityOnWatch = _lastDrawTime; }
-            SpaceGen.GravityOffYear = _gravityOffYear; SpaceGen.GravityOnYear = _gravityOnYear; MenuChanged = true;
+            World.Commands.Add(new Command { Tick = World.Tick, Player = 0, Seq = ++_localSeq, Kind = "law.set", Args = new[] { WorldValue.Of("gravity"), WorldValue.Of(World.Laws.Gravity ? 0L : 1L) } });
         }
-        private string GravityWords() { return !Flown ? "" : Window.GravityOn ? " · gravity back on after " + Years(OffYears) + " off: the worlds falling back, the rest held where it flew" : " · gravity off for " + Years(Math.Max(0, OffYears)) + ": every body straight on, every star blown apart"; }
+        private long _localSeq;
+        // the world's gravity changed (the engine's law.set, core/Engine.cs): off, everything goes straight on from then; on again,
+        // the open system's bodies fall back under their pulls and what flew is held where it went. The view marks the watched second
+        // it happened, for drawing what flew, and ticks the menu (its mirror only: nothing physical reads it)
+        private void LawChanged(WorldEvent e)
+        {
+            if (e.Args[0].S != "gravity") return;
+            bool on = e.Args[1].L != 0;
+            if (!on) _gravityOffWatch = _lastDrawTime; else _gravityOnWatch = _lastDrawTime;
+            Window.GravityOn = on; MenuChanged = true;
+        }
+        private string GravityWords() { return !Flown ? "" : GravityOn ? " · gravity back on after " + Years(OffYears) + " off: the worlds falling back, the rest held where it flew" : " · gravity off for " + Years(Math.Max(0, OffYears)) + ": every body straight on, every star blown apart"; }
         // how much the system's star has swollen: its own pressure unopposed grows it at about its sound speed, doubling it in about its
         // sound-crossing time (swell-over-freefall times its free-fall time root(R^3 / GM): about an hour for a star of one solar mass)
         private double StarSwell
@@ -101,7 +113,7 @@ namespace Universe.Shell
         private void GravityLines(List<string> L)
         {
             if (!Flown) return; double yrs = Math.Max(0, OffYears);
-            if (Window.GravityOn) { L.Add("gravity back on after " + Years(yrs) + " off: this system's worlds fall back under their pulls"); L.Add("rubble and rings falling back on their new orbits; the stars round you swinging back about their paths (the disc's epicycles, about 160 million years round), a cluster's about its middle; swollen stars and giants falling back in on themselves in their free-fall time; a hole's gas and stars falling back on new orbits round it"); return; }
+            if (GravityOn) { L.Add("gravity back on after " + Years(yrs) + " off: this system's worlds fall back under their pulls"); L.Add("rubble and rings falling back on their new orbits; the stars round you swinging back about their paths (the disc's epicycles, about 160 million years round), a cluster's about its middle; swollen stars and giants falling back in on themselves in their free-fall time; a hole's gas and stars falling back on new orbits round it"); return; }
             L.Add("gravity off " + Years(yrs) + ": everything goes straight on at the speed it had");
             if (_system != null && !L.Exists(x => x.Contains("times its size"))) L.Add("its star blown " + (StarSwell >= 100 ? StarSwell.ToString("N0") : StarSwell.ToString("0.#")) + " times its size by its own pressure");
             if (_near >= 0 && _near < _galaxies.Count)

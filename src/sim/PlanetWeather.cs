@@ -26,19 +26,19 @@ namespace Universe.Sim
 
         /// <summary>Works out every region's weather at the planet's age. <paramref name="seasonPhase"/>: 0 to 1 through the year,
         /// or a negative number when time runs too fast for seasons to show.</summary>
-        public void Update(PlanetLife life, PlanetAir air, double age, bool hasWater, double seasonPhase)
+        public void Update(PlanetRegions life, PlanetAir air, double age, bool hasWater, double seasonPhase)
         {
             double tw = 2 * Math.PI;
-            IceAgeK = 2.5 * Math.Sin(tw * age / 100000) + 1.2 * Math.Sin(tw * age / 41000) + 0.8 * Math.Sin(tw * age / 23000);
+            IceAgeK = 2.5 * Universe.Core.DetMath.Sin(tw * age / 100000) + 1.2 * Universe.Core.DetMath.Sin(tw * age / 41000) + 0.8 * Universe.Core.DetMath.Sin(tw * age / 23000);
             double tg = air.TempK - 273.15 + IceAgeK;
-            double wetAir = hasWater && !air.Snowball && !air.Runaway ? Math.Max(0.1, Math.Exp((tg - 15) / 15)) : 0;   // warmer air holds more water
+            double wetAir = hasWater && !air.Snowball && !air.Runaway ? Math.Max(0.1, Universe.Core.DetMath.Exp((tg - 15) / 15)) : 0;   // warmer air holds more water
             int n = TempC.Length, iced = 0, hurricaneRegions = 0;
             for (int i = 0; i < n; i++)
             {
-                double y = life.RegionY(i), lat = Math.Asin(Math.Min(1, Math.Abs(y)));
-                double season = seasonPhase >= 0 ? TiltDeg / 90 * 25 * y * Math.Cos(tw * seasonPhase) : 0;   // summer in one half while it is winter in the other
+                double y = life.RegionY(i), lat = Universe.Core.DetMath.Asin(Math.Min(1, Math.Abs(y)));
+                double season = seasonPhase >= 0 ? TiltDeg / 90 * 25 * y * Universe.Core.DetMath.Cos(tw * seasonPhase) : 0;   // summer in one half while it is winter in the other
                 TempC[i] = tg + 40 * (life.RegionWarmth(i) - 0.62) + season;
-                Rain[i] = Math.Max(0.05, Math.Min(1.6, (0.6 + 0.9 * Math.Cos(lat * 6)) * wetAir));
+                Rain[i] = Math.Max(0.05, Math.Min(1.6, (0.6 + 0.9 * Universe.Core.DetMath.Cos(lat * 6)) * wetAir));
                 Ice[i] = air.Snowball ? 1 : Math.Max(0, Math.Min(1, (-TempC[i] - 2) / 10));
                 if (Ice[i] > 0.5) iced++;
                 if (life.RegionSea(i) > 0.6 && TempC[i] > 26.5 && lat > 0.087 && lat < 0.35) hurricaneRegions++;
@@ -61,7 +61,7 @@ namespace Universe.Sim
             {
                 Upwelling[i] = 0;
                 if (!hasWater || life.RegionSea(i) <= 0.6) continue;
-                double lat = Math.Asin(Math.Min(1, Math.Abs(life.RegionY(i)))) * 57.3;
+                double lat = Universe.Core.DetMath.Asin(Math.Min(1, Math.Abs(life.RegionY(i)))) * 57.3;
                 bool coast = false; foreach (int j in life.Neighbours(i)) if (life.RegionSea(j) < 0.6) coast = true;
                 if (coast && lat > 15 && lat < 35) Upwelling[i] += 0.3;
                 if (lat < 5) Upwelling[i] += 0.15;
@@ -84,6 +84,19 @@ namespace Universe.Sim
                    ", tides " + TideM.ToString("0.0") + " m" +
                    (HurricanesPerYear > 0 ? ", about " + HurricanesPerYear.ToString("0") + " hurricanes a year" : "") +
                    (IceAgeK < -2 ? " (orbit cooling)" : IceAgeK > 2 ? " (orbit warming)" : "");
+        }
+        // ── saved (WTHR): everything that changes as it runs; what the seed makes again is not kept ──
+        public Universe.Core.Chunk Save()
+        {
+            var ms = new System.IO.MemoryStream(); var o = new System.IO.BinaryWriter(ms);
+            o.Write(IceShare); o.Write(HurricanesPerYear); o.Write(TiltDeg); o.Write(Events ?? ""); o.Write(_wasGlacial);
+            o.Flush(); return new Universe.Core.Chunk { Name = "WTHR", Version = 1, Data = ms.ToArray() };
+        }
+        public void Load(Universe.Core.Chunk c)
+        {
+            if (c.Name != "WTHR" || c.Version > 1) throw new System.IO.InvalidDataException("not a weather chunk this game can read");
+            var r = new System.IO.BinaryReader(new System.IO.MemoryStream(c.Data));
+            IceShare = r.ReadDouble(); HurricanesPerYear = r.ReadDouble(); TiltDeg = r.ReadDouble(); Events = r.ReadString(); _wasGlacial = r.ReadBoolean();
         }
     }
 }

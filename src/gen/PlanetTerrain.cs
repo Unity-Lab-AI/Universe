@@ -426,9 +426,9 @@ namespace Universe.Gen
         /// <summary>Bumped whenever the planet's shape changes; pieces made before are remade, a few each frame.</summary>
         public int Generation;
         /// <summary>How far the seas have fallen (km; ice ages lock water in ice), so the ground stands that much higher against them.</summary>
-        public double SeaDropKm;
+        public double SeaDropKm = 0;   // (set by the planet view of life, the game's; 0 where none does)
         /// <summary>How tall each place's mountains now stand against how they began (from erosion and uplift); null: unchanged.</summary>
-        public Func<double, double, double, double> MountainScale;
+        public Func<double, double, double, double> MountainScale = null;   // (the same: null, the mountains as they were made)
         /// <summary>Where the ground at a spot came from, as its plate carried it, and where the neighbouring plate's would have
         /// come from (both unit vectors), how much of the spot is its own plate's ground (1 well inside, a half on the edge), how near a plate edge the
         /// spot is (0 on the edge, 1 or more well inside) and what kind of edge (0 spreading, 1 crashing, 2 sliding).</summary>
@@ -667,12 +667,10 @@ namespace Universe.Gen
             // its dark belts and light zones, in this kind's colours (terrain.unt)
             r = (float)(_tk.BandLow[0] + (_tk.BandHigh[0] - _tk.BandLow[0]) * band); g = (float)(_tk.BandLow[1] + (_tk.BandHigh[1] - _tk.BandLow[1]) * band); b = (float)(_tk.BandLow[2] + (_tk.BandHigh[2] - _tk.BandLow[2]) * band);
             // storms: round swirling ovals, one great one and many small ones
-            var rng = new Rng(_seed ^ 0x570CUL);
+            var st = Storms();
             for (int k = 0; k < 14; k++)
             {
-                double la = (rng.NextDouble() - 0.5) * 1.6, lo = rng.NextDouble() * Math.PI * 2;
-                double size = k == 0 ? 0.16 : 0.03 + rng.NextDouble() * 0.05;
-                double sx = Math.Cos(la) * Math.Cos(lo), sy = Math.Sin(la), sz = Math.Cos(la) * Math.Sin(lo);
+                double sx = st[k * 4], sy = st[k * 4 + 1], sz = st[k * 4 + 2], size = st[k * 4 + 3];
                 double dx = x - sx, dy = (y - sy) * 1.7, dz = z - sz, d = Math.Sqrt(dx * dx + dy * dy + dz * dz);
                 if (d > size) continue;
                 double t = 1 - d / size, swirl = Math.Sin(d / size * 14 + Math.Atan2(dy, dx + dz) * 2) * 0.5 + 0.5;
@@ -683,6 +681,22 @@ namespace Universe.Gen
                 float m = (float)(Math.Min(1, t * 2.5) * (0.75 + 0.25 * swirl));
                 r += (sr - r) * m; g += (sg - g) * m; b += (sb - b) * m;
             }
+        }
+
+        // the storms' places and sizes, drawn once from the world's seed (the same draws as before, in the same order), never again for
+        // every colour sample: where each one's middle is on the unit sphere, and its size
+        private double[] _storms;
+        private double[] Storms()
+        {
+            var st = _storms; if (st != null) return st;
+            st = new double[14 * 4]; var rng = new Rng(_seed ^ 0x570CUL);
+            for (int k = 0; k < 14; k++)
+            {
+                double la = (rng.NextDouble() - 0.5) * 1.6, lo = rng.NextDouble() * Math.PI * 2;
+                double size = k == 0 ? 0.16 : 0.03 + rng.NextDouble() * 0.05;
+                st[k * 4] = Math.Cos(la) * Math.Cos(lo); st[k * 4 + 1] = Math.Sin(la); st[k * 4 + 2] = Math.Cos(la) * Math.Sin(lo); st[k * 4 + 3] = size;
+            }
+            _storms = st; return st;   // (made the same on whichever thread first asks: every thread that races gets the same numbers)
         }
 
         // ── volcanoes, rivers and resource fields ───────────────────────

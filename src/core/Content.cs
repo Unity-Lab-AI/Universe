@@ -73,12 +73,13 @@ namespace Universe.Core
             foreach (string raw in File.ReadAllLines(path))
             {
                 string line = raw.TrimEnd();
-                if (line.StartsWith("# ──")) { section = line.Trim('#', ' ', '─'); cur = null; continue; }
-                if (line.StartsWith("#")) continue;                                    // a comment inside an entry is only a comment: it never ends the entry (it did, and the two black holes of bodies.unt, with a comment under their headers, lost every line: no black hole was ever made)
+                if (line.StartsWith("# ──", StringComparison.Ordinal)) { section = line.Trim('#', ' ', '─'); cur = null; continue; }
+                if (line.StartsWith("#", StringComparison.Ordinal)) continue;                                    // a comment inside an entry is only a comment: it never ends the entry (it did, and the two black holes of bodies.unt, with a comment under their headers, lost every line: no black hole was ever made)
                 if (line.Length == 0) { cur = null; continue; }
-                if (line.StartsWith("@"))
+                if (line.StartsWith("@", StringComparison.Ordinal))
                 {
                     string[] head = line.Substring(1).Split(new[] { ' ' }, 2, StringSplitOptions.RemoveEmptyEntries);
+                    if (head.Length == 0) { Universe.Program.WriteLog("content: " + path + ": an @ with no kind after it, skipped"); cur = null; continue; }   // (a bare @ never stops the game starting)
                     cur = new ContentEntry { Kind = head[0], Id = head.Length > 1 ? head[1] : "", File = path.Replace('\\', '/'), Section = section };
                     Entries.Add(cur);
                     continue;

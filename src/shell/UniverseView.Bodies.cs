@@ -214,7 +214,7 @@ namespace Universe.Shell
         private string StarMakeUp(ContentEntry kind, double x, double y, double z, out double metals)
         {
             var ci = System.Globalization.CultureInfo.InvariantCulture; var fs = System.Globalization.NumberStyles.Float;
-            double u = Math.Abs(Math.Sin(x * 2.3 + y * 9.1 + z * 4.7) * 7331.113) % 1;
+            double u = DetMath.Hash01(DetMath.Bits(x * 2.3 + y * 9.1 + z * 4.7), 0x1B06UL);
             double lifeLo, lifeHi; bool longLived = kind.TryRange("life-years", out lifeLo, out lifeHi) && lifeHi >= 5e9;   // the long-lived kinds (K and M dwarfs): many are old, born when the galaxy was poorer in everything past helium
             metals = longLived ? Math.Exp((u - 0.7) * 3.0) : Math.Exp((u - 0.5) * 2.2);
             var names = new List<string>(); var shares = new List<double>(); double total = 0;

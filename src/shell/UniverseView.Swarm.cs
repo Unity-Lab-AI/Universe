@@ -28,7 +28,7 @@ namespace Universe.Shell
             double fl = OffWatchFlight, vx = (x1 - x0) / 0.01, vy = (y1 - y0) / 0.01, vz = (z1 - z0) / 0.01; x = x0 + vx * fl; y = y0 + vy * fl; z = z0 + vz * fl;
             // gravity back on: falling back under the hole's pull on its new path (as the card draws it: mu nine K squared)
             // (about the hole's middle, its pull in these units: nine K squared times its horizon's radius cubed; its turn changes nothing)
-            if (Window.GravityOn && off > fl && hp.K > 0)
+            if (GravityOn && off > fl && hp.K > 0)
             {
                 double rs = Units.Km(Physics.HorizonKm(ex.Mass)), hx = RelX(ex) - _ox, hy = RelY(ex) - _oy, hz = RelZ(ex) - _oz, nx, ny, nz, nvx, nvy, nvz;
                 Kepler.Propagate(9.0 * hp.K * hp.K * rs * rs * rs, x - hx, y - hy, z - hz, vx, vy, vz, off - fl, out nx, out ny, out nz, out nvx, out nvy, out nvz);
@@ -92,6 +92,36 @@ namespace Universe.Shell
             L.Add("its year: " + (years >= 1 ? years.ToString("0.#") + " years" : (years * 365.25).ToString("0.#") + " days"));
             L.Add("speed at its closest: " + (vPeri / 1000).ToString("N0") + " km/s, " + (vPeri / Physics.C * 100).ToString("0.#") + "% of light's");
             L.Add("distance: " + Units.Describe(dist));
+            var sys = SwarmSystem(ex, hp, _tSwarmK);
+            if (sys != null)
+            {
+                // a real system from its seed (S3): its star burning on the world's tick and its worlds, as any star's
+                int worlds = 0, moons = 0; foreach (var b in sys.Bodies) { if (b.Parent >= 0) moons++; else worlds++; }
+                L.Add("its star: " + sys.MassSol.ToString("0.00") + " solar masses" + (worlds > 0 ? "; " + worlds + (worlds == 1 ? " world" : " worlds") + (moons > 0 ? " and " + moons + " moons" : "") + " round it" : "; no worlds round it"));
+                var burn = Stars.Get(_swarmSysFrame != null ? _swarmSysFrame.Id : 0UL); if (burn != null) L.Add("burning: " + burn.Phase.ToString().ToLowerInvariant() + ", " + (burn.Age / 1e9).ToString("0.00") + " billion years old");
+            }
+        }
+        // the clicked swarm star as a real system from its seed (made once for the one picked): a System frame under the hole's, its star
+        // burning on the world's tick and catalogued (its death heard), its worlds made as any star's are
+        private SpaceGen.StarSystem _swarmSys; private Frame _swarmSysFrame; private Extra _swarmSysHole; private int _swarmSysK = -1;
+        private SpaceGen.StarSystem SwarmSystem(Extra ex, HoleParts hp, int k)
+        {
+            if (ReferenceEquals(ex, _swarmSysHole) && k == _swarmSysK) return _swarmSys;
+            if (_swarmSysFrame != null) { Stars.Close(_swarmSysFrame); World.Close(_swarmSysFrame); _swarmSysFrame = null; }
+            _swarmSysHole = ex; _swarmSysK = k; _swarmSys = null;
+            if (_near < 0 || hp.SwarmRecs == null || k < 0 || k >= hp.SwarmRecs.Length || _kinds.Count == 0) return null;
+            uint seed = BitConverter.ToUInt32(BitConverter.GetBytes(hp.SwarmRecs[k].Size), 0);
+            ulong sd = DetMath.Hash((ulong)seed, NameKey(ex.Name), 0x53EEDUL);
+            var kind = _kinds[PickKind(new Rng(sd))];
+            _swarmSys = SpaceGen.System(_content, kind, sd);
+            var holeFrame = World.Open(World.Open(World.Root, FrameKind.Galaxy, _near), FrameKind.Region, (1L << 41) + (long)(DetMath.Hash(NameKey(ex.Name), 0x401EUL) >> 24));
+            _swarmSysFrame = World.Open(holeFrame, FrameKind.System, k);
+            if (!kind.Remnant)
+            {
+                double life = 1e10 * DetMath.Pow(Math.Max(0.08, _swarmSys.MassSol), -2.5), born = Math.Min(1.2e10, 0.9 * life * DetMath.Hash01(sd, 0xA6EUL));
+                Stars.Open(World, _swarmSysFrame, _swarmSys.MassSol, 0.02, born); Stars.Catalogue(World, _swarmSysFrame, _swarmSys.MassSol, 0.02, born);
+            }
+            return _swarmSys;
         }
         // ── a feeding hole's disc and jets, each a thing you can click: the line under the mouse met with the disc's plane (in the
         // hole's own frame, as DrawBlackHoles places it) within the disc's reach, or passing within the click's reach of a jet along

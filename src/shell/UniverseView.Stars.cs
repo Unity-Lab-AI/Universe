@@ -35,6 +35,23 @@ namespace Universe.Shell
             return n / (double)NearStars * RealStars / (cellSize * cellSize * cellSize);
         }
 
+        // the nearest real stars put in motion by gravity on the world's tick (sim/RegionSims.cs): the 2,000 nearest you, each a slot the
+        // drawing reads its wander from (by its place in the local list: no lookup per star per frame)
+        private int[] _regionOf = new int[0];
+        private void OpenRegion(double lx, double ly, double lz)
+        {
+            int n = _localCount; if (_regionOf.Length < n) _regionOf = new int[Math.Max(n, 1024)];
+            for (int k = 0; k < n; k++) _regionOf[k] = -1;
+            if (n == 0 || _near < 0) { Region.Close(); return; }
+            var order = new int[n]; var d2 = new double[n];
+            for (int k = 0; k < n; k++) { var s = _localList[k]; double dx = s.X + _localOX - lx, dy = s.Y + _localOY - ly, dz = s.Z + _localOZ - lz; d2[k] = dx * dx + dy * dy + dz * dz; order[k] = k; }
+            Array.Sort(d2, order);                                                            // (nearest first; ties in the list's own order)
+            int m = Math.Min(Universe.Sim.RegionSims.MostStars, n); var ids = new long[m]; var xs = new double[m]; var ys = new double[m]; var zs = new double[m];
+            for (int i = 0; i < m; i++) { int k = order[i]; var s = _localList[k]; ids[i] = _localId[k]; xs[i] = s.X + _localOX; ys[i] = s.Y + _localOY; zs[i] = s.Z + _localOZ; _regionOf[k] = i; }
+            var g = _galaxies[_near]; double kpcPerUnit = g.Scale * Units.LightYearsPerUnit / 3261.56;
+            Region.Open(World, World.Open(World.Root, FrameKind.Galaxy, _near), ids, xs, ys, zs, kpcPerUnit);
+        }
+
         // refresh the local stars when the camera moves into another cube
         private void LocalStars()
         {
@@ -80,6 +97,7 @@ namespace Universe.Shell
             }
             _localCells.Clear(); foreach (var kv in keep) _localCells[kv.Key] = kv.Value;
             _localCount = _localList.Count;
+            OpenRegion(lx, ly, lz);
             // the stars that have died in supernovae (this galaxy's, back a hundred thousand years): each blast is at the star nearest
             // it here (within a few light-years), and that star is gone: not drawn, no system opens at it; what stands there is the
             // neutron star or black hole it left, among the bodies round you, its worlds gone with it
@@ -184,6 +202,16 @@ namespace Universe.Shell
                 _sysStar = k; ZoomLog("SYSTEM OPENED: star " + k + " at " + Units.Describe(d));
                 var kind = _kinds[Math.Max(0, Math.Min(_kinds.Count - 1, StarKindOf(k)))];
                 _system = SpaceGen.System(_content, kind, _galaxies[_near].Seed * 31UL + StarSeed(k));
+                // its star burning on the world's tick under the system's own frame: a main-sequence star (a remnant or a giant keeps the
+                // light it was made with), its age when the world began a share of its main-sequence life, from its own seed
+                _sysFrame = World.Open(World.Open(World.Root, FrameKind.Galaxy, _near), FrameKind.System, k);
+                if (!kind.Remnant && _system.RadiusSol < 4 * Math.Max(1, DetMath.Pow(Math.Max(0.08, _system.MassSol), 0.8)))
+                {
+                    double life = 1e10 * DetMath.Pow(Math.Max(0.08, _system.MassSol), -2.5), born = Math.Min(1.2e10, 0.9 * life * DetMath.Hash01(_galaxies[_near].Seed * 31UL + StarSeed(k), 0xA6EUL));
+                    Stars.Open(World, _sysFrame, _system.MassSol, 0.02, born); Stars.Catalogue(World, _sysFrame, _system.MassSol, 0.02, born);   // (its worlds now known: its death will be heard whoever is looking)
+                }
+                { var sl = _nearLocal != null && k >= 0 && k < _nearLocal.Length ? _nearLocal[k] : default(StarVertex); Systems.Open(World, _sysFrame, _system, _rimSpeed, Math.Sqrt(sl.X * sl.X + sl.Z * sl.Z)); }                                  // (its orbits on the world's tick: sim/SystemSims.cs)
+                LightFromStar();
                 _bodyVerts = new StarVertex[_system.Bodies.Count + 1];
                 _sysBodies = new UploadBuffer(_gpu.Device, (long)_bodyVerts.Length * Stride);
                 _staticShifted = new StarVertex[_system.Static.Length];
@@ -205,11 +233,21 @@ namespace Universe.Shell
             }
         }
 
+        // the open system's star as it burns now: its light, its size and its colour from its real state (StarBurn), never the kind's numbers
+        private void LightFromStar()
+        {
+            if (_system == null || _sysFrame == null) return;
+            var s = Stars.Get(_sysFrame.Id); if (s == null) return;
+            _system.Luminosity = Math.Max(1e-9, s.L); _system.TempK = s.Teff; _system.RadiusSol = s.R; _system.StarRadius = Units.Km(s.R * 695700);
+            if (s.Teff > 0) { float r, g, b; StarGlow(s.Teff, out r, out g, out b); _system.SR = r; _system.SG = g; _system.SB = b; }
+        }
+
         private double DistToSysStar() { return Math.Sqrt(_ox * _ox + _oy * _oy + _oz * _oz); }    // anchored on the star: the offset is the distance
 
         private void CloseSystem()
         {
             DropPlanet(); _hadPos = false; _followBody = -1;                       // a new system's bodies are new: ride along afresh
+            if (_sysFrame != null) { Stars.Close(_sysFrame); Systems.Close(_sysFrame); World.Close(_sysFrame); _sysFrame = null; }   // (its star a stand-in again: opened again, worked out afresh to that time)
             _system = null; _sysStar = -1;
             if (_sysStatic != null) { _sysStatic.Dispose(); _sysStatic = null; }
             if (_sysBodies != null) { _sysBodies.Dispose(); _sysBodies = null; }
@@ -222,7 +260,7 @@ namespace Universe.Shell
         private void BodyPos(int i, out double x, out double y, out double z)
         {
             var tmp = new StarVertex[_system.Bodies.Count + 1]; double fx, fy, fz;
-            SpaceGen.BodyVerts(_system, _simYears, 1 / 20.0, 0.05, tmp, i, 1.0, out fx, out fy, out fz);
+            SpaceGen.BodyVerts(_system, _simYears, 1 / 20.0, 0.05, tmp, i, 1.0, World.Laws, out fx, out fy, out fz);
             x = fx; y = fy; z = fz;
         }
 
@@ -441,7 +479,7 @@ namespace Universe.Shell
         {
             if (_system == null) return double.MaxValue;
             double fx, fy, fz;
-            _bodyCount = SpaceGen.BodyVerts(_system, _simYears, 1 / 20.0, 0.05, _bodyVerts, -1, 1.0, out fx, out fy, out fz);
+            _bodyCount = SpaceGen.BodyVerts(_system, _simYears, 1 / 20.0, 0.05, _bodyVerts, -1, 1.0, World.Laws, out fx, out fy, out fz);
             double best = double.MaxValue;
             for (int i = 0; i < _bodyCount; i++)
             {

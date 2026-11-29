@@ -1,0 +1,24 @@
+# Universe content · the visit: the quick check flight the --visit test makes in the one world (a galaxy, then a star system in it)
+# Run it: Universe.exe --world --visit (or --tour visit).
+
+@stop start
+do: pick
+target: start-galaxy
+caption: A galaxy
+
+@stop open
+do: shot
+to-radii: 3
+seconds: 3
+caption: Closing in on a galaxy
+
+@stop star
+do: pick
+target: star
+caption: A star
+
+@stop to-star
+do: shot
+to-radii: 40
+seconds: 4
+caption: Its system

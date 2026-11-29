@@ -16,7 +16,7 @@ namespace Universe.Shell
 {
     internal sealed partial class UniverseView : IDisposable
     {
-        private sealed class Galaxy { public volatile StarVertex[] Pending; public int[] PendingKinds; public long Region; public string Type, Name; public ulong Seed; public double X, Y, Z; public float Tilt, Turn, Scale; public UploadBuffer Far; public int FarCount; public StarVertex[] FarPts; public int[] FarKinds; public UploadBuffer Struct; public int StructCount; public List<double[]> Features; }   // Struct and Features: its clusters and nebulae, made once it is near enough to see them
+        private sealed class Galaxy { public volatile StarVertex[] Pending; public int[] PendingKinds; public long Region; public string Type, Name; public ulong Seed; public double X, Y, Z; public float Tilt, Turn, Scale; public UploadBuffer Far; public int FarCount; public StarVertex[] FarPts; public int[] FarKinds; public UploadBuffer Struct; public int StructCount; public List<double[]> Features; public volatile StarVertex[] StructPending; public List<double[]> FeaturesPending; public int StructMaking; }   // Struct and Features: its clusters and nebulae, made once it is near enough to see them
         private readonly List<Galaxy> _galaxies = new List<Galaxy>();
         private readonly Gpu _gpu; private readonly BillboardDrawer _dots; private readonly ContentLibrary _content;
         private readonly List<StarKind> _kinds;
@@ -53,10 +53,39 @@ namespace Universe.Shell
         // second at first ──
         public static readonly double[] TimeSpeeds = { 0, 1 / 31557600.0, 60 / 31557600.0, 3600 / 31557600.0, 86400 / 31557600.0, 7 * 86400 / 31557600.0, 30.44 * 86400 / 31557600.0, 1 / 20.0, 1, 10, 1e3, 1e6, 1e9 };
         public static readonly string[] TimeNames = { "paused", "real time", "a minute a second", "an hour a second", "a day a second", "a week a second", "a month a second", "a year in 20 seconds", "a year a second", "ten years a second", "a thousand years a second", "a million years a second", "a billion years a second" };
-        public int TimeStep = 2; private int _timeBeforePause = 2;   // (starts at a minute a second: a day of 10 to 40 hours passes in 10 to 40 minutes, the worlds and their stars moving calmly)
+        /// <summary>The one world this view shows (its seed, its laws, its tick, its commands and events): S1's world state.</summary>
+        public readonly WorldState World;
+        /// <summary>The stars burning on the world's tick (S5): the open system's star among them.</summary>
+        public readonly Universe.Sim.StarSims Stars = new Universe.Sim.StarSims();
+        /// <summary>The gas on the world's tick (S4): remnants and nebulae from the stars' deaths, clouds that make stars.</summary>
+        public Universe.Sim.GasSims Gas { get; private set; }
+        /// <summary>The worlds on the world's tick (S7): each open world's inside, plates, impacts, air, weather and surface.</summary>
+        public readonly Universe.Sim.PlanetSims Planets = new Universe.Sim.PlanetSims();
+        /// <summary>The open systems' gravity on the world's tick (S2): orbits, and each world's frame placed and timed by relativity.</summary>
+        public readonly Universe.Sim.SystemSims Systems = new Universe.Sim.SystemSims();
+        /// <summary>The nearest real stars moving by gravity on the world's tick (S2): each other's pulls and the rest of the galaxy's.</summary>
+        public readonly Universe.Sim.RegionSims Region = new Universe.Sim.RegionSims();
+        /// <summary>Galaxies falling together on the world's tick (S2): the pair near you and their test stars.</summary>
+        public readonly Universe.Sim.WebSims Falls = new Universe.Sim.WebSims();
+        /// <summary>The stars round the nearest feeding black hole in its N-body on the world's tick (S3).</summary>
+        public readonly Universe.Sim.HoleSims Holes = new Universe.Sim.HoleSims();
+        /// <summary>The screen's widgets (src/platform/Widgets.cs): made with the view, before what rides the world adds its own to them.</summary>
+        public readonly Universe.Platform.WidgetRoot Ui = new Universe.Platform.WidgetRoot();
+        private Universe.Render.Ui2D _ui2d;
+        private Frame _sysFrame;
+        /// <summary>Where whatever rides the world (the game's state and life) hears it, made once with the world (the world is never
+        /// made again in a view). Universe has no body for it.</summary>
+        partial void GameAttach();
+        /// <summary>A left click (one the widgets did not take) on the ground of the world you are at: the unit direction from the planet's
+        /// centre to the point clicked (the space of GroundAt and CamFromPlanet), for the game's hand. Universe has no body for it.</summary>
+        partial void GroundClicked(double x, double y, double z);
+        /// <summary>The time control's step: the world's (its laws), so a save or a replay keeps it.</summary>
+        public int TimeStep { get { return World.Laws.TimeStep; } set { World.Laws.TimeStep = value; } }
+        private int _timeBeforePause = 2;   // (starts at a minute a second: a day of 10 to 40 hours passes in 10 to 40 minutes, the worlds and their stars moving calmly)
         /// <summary>Pauses, or carries on at the speed it had.</summary>
-        public void TogglePause() { if (TimeStep == 0) TimeStep = _timeBeforePause; else { _timeBeforePause = TimeStep; TimeStep = 0; } MenuChanged = true; }
-        public void SetTime(int step) { TimeStep = Math.Max(0, Math.Min(TimeSpeeds.Length - 1, step)); if (TimeStep > 0) _timeBeforePause = TimeStep; MenuChanged = true; }
+        // the time control sends the world a time.rate command (applied at its next tick, the same for every player); the view hears time.changed
+        public void TogglePause() { SetTime(TimeStep == 0 ? _timeBeforePause : 0); }
+        public void SetTime(int step) { World.Commands.Add(new Command { Tick = World.Tick, Player = 0, Seq = ++_localSeq, Kind = "time.rate", Args = new[] { WorldValue.Of((long)Math.Max(0, Math.Min(TimeSpeeds.Length - 1, step))) } }); }
 
         // a body's day in hours, one turn of its spin: a world's from its own template (content/terrain.unt day-hours, its own
         // value in the kind's range, the same one its ground is lit by); moons turn once each orbit (one face to their planet)
@@ -90,9 +119,17 @@ namespace Universe.Shell
         private int _near = -1; private StarVertex[] _nearLocal, _nearDrawn; private UploadBuffer _nearBuf;
         private int[] _gridHead, _gridNext; private const int GridN = 64;     // a grid over the near galaxy's stars, to find the nearest one fast
 
-        public UniverseView(Gpu gpu, BillboardPipeline pipe, MeshPipes meshes, ContentLibrary content, ulong seed)
+        public UniverseView(Gpu gpu, BillboardPipeline pipe, MeshPipes meshes, ContentLibrary content, WorldState world)
         {
-            _meshes = meshes; _gpu = gpu; _hud = new ScaleHud(gpu.Device); _matter = new MatterView(gpu, pipe, content); MatterView.Log = ZoomLog; _dots = new BillboardDrawer(gpu.CommandList, pipe); _content = content; Physics.Load(content); NebulaGas.Load(content);   // (the laws of nature, content/physics.unt)
+            ulong seed = world.Seed;
+            // the one world, made in Main with the engine's commands (core/Engine.cs); this view shows it and sends it commands
+            World = world; World.TimeSpeeds = TimeSpeeds; if (World.Tick == 0) World.Laws.TimeStep = 2;   // (a new world's time starts at a minute a second: a day of 10 to 40 hours in 10 to 40 minutes)
+            World.AddSim(Stars); Gas = new Universe.Sim.GasSims(World, Stars); World.AddSim(Gas); World.AddSim(Falls); World.AddSim(Holes); World.AddSim(Region); World.AddSim(Systems); World.AddSim(Planets); Planets.Hear(World);
+            World.Events.Hear("law.changed", LawChanged);
+            World.Events.Hear("time.changed", e => { int st = (int)e.Args[0].L; if (st > 0) _timeBeforePause = st; MenuChanged = true; });
+            using (Universe.Platform.Watchdog.Hold())   // (making the universe can take longer than a stall: the watchdog waits)
+            {
+            _meshes = meshes; _gpu = gpu; _hud = new ScaleHud(gpu.Device); _matter = new MatterView(gpu, pipe, content); _matter.Log = ZoomLog; _dots = new BillboardDrawer(gpu.CommandList, pipe); _content = content; Physics.Load(content); NebulaGas.Load(content);   // (the laws of nature, content/physics.unt)
             var types = new List<string>(); var names = new List<string>();
             foreach (var e in content.OfKind("galaxies.unt", "galaxy")) { types.Add(e.Id); names.Add(e.Name); }
             if (types.Count == 0) { types.Add("spiral"); names.Add("Spiral galaxy"); }
@@ -133,6 +170,13 @@ namespace Universe.Shell
             // start out among the galaxies, looking at the first one
             _ox = 30; _oy = 14; _oz = 22;
             LookAt(0, 0, 0);
+            }
+            // the widgets drawn on the 2D layer each frame, after the world is brought to the screen
+            _ui2d = new Universe.Render.Ui2D(gpu.Device);
+            _ui2d.Backdrop = gpu.Backdrop;                                               // (frosted glass reads the picture behind)
+            gpu.Overlay = (list, rtv, sw, sh) => { _ui2d.Begin(sw, sh); Ui.LayoutAndDraw(_ui2d, sw, sh); _ui2d.End(list, rtv); };
+            bool uiTest = Array.IndexOf(Environment.GetCommandLineArgs(), "--ui-test") >= 0; if (uiTest) gpu.OverlayInShots = true; if (uiTest) { var px = new uint[64 * 64]; for (int iy = 0; iy < 64; iy++) for (int ix = 0; ix < 64; ix++) { double rr = Math.Sqrt((ix - 31.5) * (ix - 31.5) + (iy - 31.5) * (iy - 31.5)); uint al = rr < 20 ? 255u : rr < 30 ? 120u : 0u; px[iy * 64 + ix] = (al << 24) | ((uint)(ix * 4) << 16) | ((uint)(iy * 4) << 8) | 200u; } Ui.Add(new Universe.Platform.ImageWidget { Anchor = Universe.Platform.Anchor.Right, OffsetX = -24, Width = 96, Height = 96, Image = _ui2d.AddImage(64, 64, px), Draggable = true }); } if (uiTest) Ui.Add(new Universe.Platform.TextWidget { Anchor = Universe.Platform.Anchor.TopLeft, OffsetX = 24, OffsetY = 24, SizePx = 32, Source = () => "Where: " + Title, BackA = 0.55f, Pad = 8, Draggable = true, Clicked = w => Universe.Program.WriteLog("ui-test: the text widget was clicked") });   // (a check of the 2D layer)
+            GameAttach();   // (last, with everything set: the game rides the world here; its body is the game's own, in Universe nothing)
         }
 
         // ── the tour's reach: the places it went to against every galaxy, star, world and moon there is ──
@@ -182,6 +226,7 @@ namespace Universe.Shell
 
         public void Dispose()
         {
+            if (_ui2d != null) { if (_gpu.Overlay != null) _gpu.Overlay = null; _gpu.WaitIdle(); _ui2d.Dispose(); _ui2d = null; }   // (the card done with the 2D layer first: its pipeline goes at once)
             foreach (var g in _galaxies) if (g.Far != null) g.Far.Dispose(); if (_glowBuf != null) _glowBuf.Dispose();
             if (_nearBuf != null) _nearBuf.Dispose(); foreach (var g in _galaxies) if (g.Struct != null) g.Struct.Dispose(); foreach (var kv in _nebBufs) kv.Value.Dispose(); _nebBufs.Clear(); if (_flareBuf != null) _flareBuf.Dispose(); foreach (var kv in _nebStarBufs) if (kv.Value != null) kv.Value.Dispose(); _nebStarBufs.Clear(); _nebNs.Clear(); _nebUsed.Clear();
             CloseSystem();

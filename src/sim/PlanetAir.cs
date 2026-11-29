@@ -34,9 +34,9 @@ namespace Universe.Sim
         {
             // the greenhouse: Earth's whole greenhouse adds 33 K; carbon dioxide adds about 4 K per doubling, methane a little;
             // thicker air holds more heat, and water vapour boosts it once the seas are warm
-            double warm = 33 * Math.Pow(Math.Max(0.001, Pressure), 0.35) + 4.0 * Math.Log(Math.Max(1e-4, CO2), 2) + 0.6 * Math.Log(Math.Max(1e-3, CH4), 2);
+            double warm = 33 * Universe.Core.DetMath.Pow(Math.Max(0.001, Pressure), 0.35) + 4.0 * Universe.Core.DetMath.Log2(Math.Max(1e-4, CO2)) + 0.6 * Universe.Core.DetMath.Log2(Math.Max(1e-3, CH4));
             if (Runaway) warm += 400;
-            TempK = BaseK * Math.Pow(StarNow, 0.25) + warm - DarkK;
+            TempK = BaseK * Universe.Core.DetMath.Pow(StarNow, 0.25) + warm - DarkK;
         }
 
         /// <summary>Runs the air to the planet's new age. <paramref name="producers"/>: plant-like life on the planet (crowds),
@@ -47,8 +47,11 @@ namespace Universe.Sim
             if (_age < 0) { _age = core.Age; Work(); return; }
             double years = core.Age - _age; _age = core.Age;
             if (years <= 0) return;
-            // the star brightens as it ages: about 30% dimmer when young than at 4.6 billion years, brighter after
-            StarNow = 1 / (1 + 0.4 * (1 - core.Age / 4.6e9));
+            // the star brightens as it ages: about 30% dimmer when young than at 4.6 billion years (Gough 1981, 1 / (1 + 0.4 (1 - t / 4.6 Gyr)),
+            // which holds up to the Sun's age now), and past that brighter at the same rate it had then, to at most three times (the
+            // formula alone went to infinity at 16 billion years, then below nothing)
+            double tSun = Math.Max(0, core.Age) / 4.6e9;
+            StarNow = tSun <= 1 ? 1 / (1 + 0.4 * (1 - tSun)) : Math.Min(3, 1 + 0.4 * (tSun - 1));
             // carbon dioxide: in from volcanoes, out by rain on rock (needs liquid water; faster when warm and when plates make new rock)
             double outgas = 1e-6 * core.Volcanism;
             if (hasWater && !Snowball && !Runaway)
@@ -56,7 +59,7 @@ namespace Universe.Sim
                 // the level where rain on rock takes out exactly what volcanoes put in; the air settles toward it over
                 // about 400,000 years, smoothly for any length of step
                 double eq = Balance(outgas, core.Plates);
-                CO2 = eq + (CO2 - eq) * Math.Exp(-years / 4e5);
+                CO2 = eq + (CO2 - eq) * Universe.Core.DetMath.Exp(-years / 4e5);
             }
             else CO2 = Step(CO2, outgas * years, 1e-4, 3e5);               // no liquid water to take it out: it only builds up
             // oxygen: made by plant-like life, used up by rock and volcano gases; it only builds once the sinks are filled
@@ -67,10 +70,10 @@ namespace Universe.Sim
             O2 = Math.Max(0, Math.Min(0.35, O2 + make - Math.Min(sink, O2 + make)));
             // methane: made by early microbes, destroyed quickly where there is oxygen
             double target = 1 + microbes * 0.02 / (1 + O2 * 400);
-            CH4 = target + (CH4 - target) * Math.Exp(-years / 1e4);
+            CH4 = target + (CH4 - target) * Universe.Core.DetMath.Exp(-years / 1e4);
             // air lost to space: very slow behind a magnetic shield, fast without one, faster on small worlds
             double loss = (core.Field > 0.05 ? 1e-12 : 1.5e-9) / Math.Max(0.1, core.Size * core.Size);
-            Pressure *= Math.Exp(-loss * years);
+            Pressure *= Universe.Core.DetMath.Exp(-loss * years);
             // the seas: boiling into a runaway greenhouse when too hot, freezing over when too cold
             Work();
             if (hasWater && !Runaway && TempK > 340) Runaway = true;
@@ -89,14 +92,14 @@ namespace Universe.Sim
         // the carbon dioxide level where weathering equals outgassing (weathering grows with the gas and with warmth)
         private double Balance(double outgas, bool plates)
         {
-            double lo = Math.Log(1e-4), hi = Math.Log(3e5), keep = CO2;
+            double lo = Universe.Core.DetMath.Log(1e-4), hi = Universe.Core.DetMath.Log(3e5), keep = CO2;
             for (int k = 0; k < 40; k++)
             {
-                double mid = (lo + hi) / 2; CO2 = Math.Exp(mid); Work();
-                double weather = 1e-6 * Math.Pow(CO2, 0.3) * Math.Exp(Math.Min(30, (TempK - 288) / 13.7)) * (plates ? 1 : 0.3);
+                double mid = (lo + hi) / 2; CO2 = Universe.Core.DetMath.Exp(mid); Work();
+                double weather = 1e-6 * Universe.Core.DetMath.Pow(CO2, 0.3) * Universe.Core.DetMath.Exp(Math.Min(30, (TempK - 288) / 13.7)) * (plates ? 1 : 0.3);
                 if (weather > outgas) hi = mid; else lo = mid;
             }
-            double eq = Math.Exp((lo + hi) / 2); CO2 = keep; Work();
+            double eq = Universe.Core.DetMath.Exp((lo + hi) / 2); CO2 = keep; Work();
             return eq;
         }
 
@@ -114,14 +117,16 @@ namespace Universe.Sim
         {
             var ms = new System.IO.MemoryStream(); var o = new System.IO.BinaryWriter(ms);
             o.Write(Pressure); o.Write(CO2); o.Write(O2); o.Write(CH4); o.Write(BaseK); o.Write(Runaway); o.Write(_age); o.Write(_iron);
-            o.Flush(); return new Chunk { Name = "AIR ", Version = 1, Data = ms.ToArray() };
+            o.Write(DarkK); o.Write(Snowball); o.Write(_wasOxygen); o.Write(_wasRunaway); o.Write(_wasSnowball); o.Write(_wasThin); o.Write(Events ?? "");   // (version 2: what version 1 left out)
+            o.Flush(); return new Chunk { Name = "AIR ", Version = 2, Data = ms.ToArray() };
         }
 
         public void Load(Chunk c)
         {
-            if (c.Name != "AIR " || c.Version > 1) throw new System.IO.InvalidDataException("not an air chunk this game can read");
+            if (c.Name != "AIR " || c.Version > 2) throw new System.IO.InvalidDataException("not an air chunk this game can read");
             var r = new System.IO.BinaryReader(new System.IO.MemoryStream(c.Data));
             Pressure = r.ReadDouble(); CO2 = r.ReadDouble(); O2 = r.ReadDouble(); CH4 = r.ReadDouble(); BaseK = r.ReadDouble(); Runaway = r.ReadBoolean(); _age = r.ReadDouble(); _iron = r.ReadDouble();
+            if (c.Version >= 2) { DarkK = r.ReadDouble(); Snowball = r.ReadBoolean(); _wasOxygen = r.ReadBoolean(); _wasRunaway = r.ReadBoolean(); _wasSnowball = r.ReadBoolean(); _wasThin = r.ReadBoolean(); Events = r.ReadString(); }
             Work();
         }
     }

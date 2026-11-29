@@ -8,12 +8,42 @@ using System.Threading;
 
 namespace Universe.Render
 {
+    /// <summary>A film's coded frames kept in a file beside it as they come (never all in memory: a long film had grown the program by
+    /// gigabytes), read back one at a time by their place in it; the file deleted when done.</summary>
+    internal sealed class SpooledFrames : IList<byte[]>, IDisposable
+    {
+        private readonly string _path = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "universe-frames-" + Guid.NewGuid().ToString("N") + ".spool");
+        private System.IO.FileStream _f; private readonly List<long> _at = new List<long>(); private readonly List<int> _len = new List<int>();
+        public void Add(byte[] b)
+        {
+            if (_f == null) _f = new System.IO.FileStream(_path, System.IO.FileMode.Create, System.IO.FileAccess.ReadWrite, System.IO.FileShare.None, 1 << 20, System.IO.FileOptions.DeleteOnClose);
+            _f.Seek(0, System.IO.SeekOrigin.End); _at.Add(_f.Position); _len.Add(b.Length); _f.Write(b, 0, b.Length);
+        }
+        public byte[] this[int i]
+        {
+            get { var b = new byte[_len[i]]; _f.Flush(); _f.Seek(_at[i], System.IO.SeekOrigin.Begin); int got = 0; while (got < b.Length) { int n = _f.Read(b, got, b.Length - got); if (n <= 0) break; got += n; } return b; }
+            set { throw new NotSupportedException(); }
+        }
+        public int Count { get { return _at.Count; } }
+        public void Dispose() { if (_f != null) { _f.Dispose(); _f = null; } }
+        public bool IsReadOnly { get { return true; } }
+        public int IndexOf(byte[] item) { throw new NotSupportedException(); }
+        public void Insert(int index, byte[] item) { throw new NotSupportedException(); }
+        public void RemoveAt(int index) { throw new NotSupportedException(); }
+        public void Clear() { throw new NotSupportedException(); }
+        public bool Contains(byte[] item) { throw new NotSupportedException(); }
+        public void CopyTo(byte[][] array, int at) { for (int i = 0; i < Count; i++) array[at + i] = this[i]; }
+        public bool Remove(byte[] item) { throw new NotSupportedException(); }
+        public IEnumerator<byte[]> GetEnumerator() { for (int i = 0; i < Count; i++) yield return this[i]; }
+        System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() { return GetEnumerator(); }
+    }
+
     internal sealed class CardTrack
     {
         public const int KeyEvery = 60;
         private readonly CardVp9 _card; private readonly Vp9Writer _writer; private readonly Thread _worker;
         private readonly System.Collections.Concurrent.BlockingCollection<Tuple<CardFrame, uint>> _queue = new System.Collections.Concurrent.BlockingCollection<Tuple<CardFrame, uint>>(48);
-        private readonly List<byte[]> _frames = new List<byte[]>(); private readonly List<bool> _keys = new List<bool>(); private readonly List<uint> _times = new List<uint>();
+        private readonly SpooledFrames _frames = new SpooledFrames(); private readonly List<bool> _keys = new List<bool>(); private readonly List<uint> _times = new List<uint>();
         private readonly int _q0; private readonly double _capPerFrame; private readonly object _rc = new object();
         private double _spent, _budget; private int _qNow, _sinceKey; private bool _keyNext = true; private double[] _camPrev;
         // the frames in the order they were filmed (each a frame on the card, or a repeat); the card's come back a frame later
@@ -32,7 +62,7 @@ namespace Universe.Render
             {
                 foreach (var f in _queue.GetConsumingEnumerable())
                 {
-                    _writer.AddCard(f.Item1, 33);
+                    _writer.AddCard(f.Item1, 33); _card.Return(f.Item1);   // (written: its arrays go back to be read into again)
                     var bytes = _writer.LastFrame; _frames.Add(bytes); _keys.Add(_writer.LastKey); _times.Add(f.Item2);
                     if (_capPerFrame > 0)
                         lock (_rc)
@@ -83,12 +113,13 @@ namespace Universe.Render
                     else break;
                 }
         }
-        /// <summary>Every frame written, in order: their bytes, whether each is whole, their times.</summary>
-        public void Finish(List<byte[]> frames, List<bool> keys, List<uint> times)
+        /// <summary>Every frame written, in order: their bytes (read back from the spool one at a time, as the file is written), whether
+        /// each is whole, their times. Dispose the frames once the file is written (their spool is deleted).</summary>
+        public SpooledFrames Finish(List<bool> keys, List<uint> times)
         {
             _queue.CompleteAdding(); _worker.Join();
-            frames.AddRange(_frames); keys.AddRange(_keys); times.AddRange(_times);
-            _card.Dispose();
+            keys.AddRange(_keys); times.AddRange(_times);
+            _card.Dispose(); return _frames;
         }
     }
 }

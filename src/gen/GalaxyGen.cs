@@ -118,7 +118,7 @@ namespace Universe.Gen
         {
             var rng = new Rng(seed);
             var stars = new StarVertex[count];
-            int arms = 2 + rng.Int(3);
+            int arms = 2 + (int)(6 * Math.Pow(rng.NextDouble(), 2));                  // (two to eight arms: most two or three, a few up to eight)
             float twist = rng.Range(2.6f, 4.2f), armSpread = rng.Range(0.22f, 0.38f);
             float barLen = rng.Range(0.25f, 0.45f), tilt = rng.Range(0.35f, 0.7f);
             for (int i = 0; i < count; i++)
@@ -136,22 +136,22 @@ namespace Universe.Gen
                     }
                     case "irregular":
                     {
-                        float a = rng.Range(0, (float)Math.PI * 2), r = (float)Math.Sqrt(rng.NextDouble()) * 0.8f;
+                        float a = rng.Range(0, (float)Math.PI * 2), r = DiscR(rng, 0.2f);
                         x = (float)Math.Cos(a) * r; z = (float)Math.Sin(a) * r;
                         float clump = Noise.Fractal(x * 3 + 7, 0, z * 3, (uint)seed, 4);
                         if (clump < 0.45f && rng.NextDouble() < 0.7) { i--; continue; }
-                        y = rng.Gaussian() * 0.04f; hotBias = 2.5; break;
+                        y = rng.Gaussian() * Thick(r) * 1.4f; hotBias = 2.5; break;
                     }
                     case "ring":
                     {
                         if (part < 0.2) { Bulge(rng, 0.08f, out x, out y, out z); hotBias = 0.3; }
-                        else { float a = rng.Range(0, (float)Math.PI * 2), r = 0.75f + rng.Gaussian() * 0.06f; x = (float)Math.Cos(a) * r; z = (float)Math.Sin(a) * r; y = rng.Gaussian() * 0.02f; hotBias = 3; }
+                        else { float a = rng.Range(0, (float)Math.PI * 2), r = 0.75f + rng.Gaussian() * 0.06f * (1 + (float)Math.Abs(rng.Gaussian())); x = (float)Math.Cos(a) * r; z = (float)Math.Sin(a) * r; y = rng.Gaussian() * Thick(r); hotBias = 3; }
                         break;
                     }
                     case "lenticular":
                     {
                         if (part < 0.35) { Bulge(rng, 0.14f, out x, out y, out z); hotBias = 0.3; }
-                        else { float a = rng.Range(0, (float)Math.PI * 2), r = (float)Math.Abs(rng.Gaussian()) * 0.45f; x = (float)Math.Cos(a) * r; z = (float)Math.Sin(a) * r; y = rng.Gaussian() * 0.02f; hotBias = 0.5; }
+                        else { float a = rng.Range(0, (float)Math.PI * 2), r = DiscR(rng, 0.2f); x = (float)Math.Cos(a) * r; z = (float)Math.Sin(a) * r; y = rng.Gaussian() * Thick(r); hotBias = 0.5; }
                         break;
                     }
                     case "barred-spiral":
@@ -171,16 +171,16 @@ namespace Universe.Gen
                         }
                         else if (part < 0.52)
                         {
-                            float a = rng.Range(0, (float)Math.PI * 2), r = rng.Range(0.1f, 1f);
-                            x = (float)Math.Cos(a) * r; z = (float)Math.Sin(a) * r; y = rng.Gaussian() * 0.03f; hotBias = 0.8;
+                            float a = rng.Range(0, (float)Math.PI * 2), r = DiscR(rng, 0.22f);
+                            x = (float)Math.Cos(a) * r; z = (float)Math.Sin(a) * r; y = rng.Gaussian() * Thick(r); hotBias = 0.8;
                         }
                         else
                         {
                             int arm = rng.Int(2);
-                            float r = barLen + (float)Math.Pow(rng.NextDouble(), 0.8) * (1f - barLen);
+                            float r = barLen + DiscR(rng, 0.22f) * (1f - barLen);
                             float ang = arm * (float)Math.PI + (float)Math.Log(r / barLen) * twist * 0.9f;
                             ang += rng.Gaussian() * armSpread * 0.55f * (0.6f + r);
-                            x = (float)Math.Cos(ang) * r; z = (float)Math.Sin(ang) * r; y = rng.Gaussian() * 0.025f;
+                            x = (float)Math.Cos(ang) * r; z = (float)Math.Sin(ang) * r; y = rng.Gaussian() * Thick(r);
                             hotBias = 3.5; size = 1.1f;
                         }
                         break;
@@ -189,15 +189,15 @@ namespace Universe.Gen
                     {
                         int nArms = Math.Max(1, (int)Math.Round(Trait(type, "arms", arms, seed)));                // (its template's arms, else 2 to 4 by chance)
                         if (part < 0.18) { Bulge(rng, 0.10f, out x, out y, out z); hotBias = 0.3; }
-                        else if (part < 0.35) { float a = rng.Range(0, (float)Math.PI * 2), r = rng.Range(0.05f, 1f); x = (float)Math.Cos(a) * r; z = (float)Math.Sin(a) * r; y = rng.Gaussian() * 0.03f; hotBias = 0.8; }
+                        else if (part < 0.35) { float a = rng.Range(0, (float)Math.PI * 2), r = DiscR(rng, 0.22f); x = (float)Math.Cos(a) * r; z = (float)Math.Sin(a) * r; y = rng.Gaussian() * Thick(r); hotBias = 0.8; }
                         else
                         {
-                            float r = (float)Math.Pow(rng.NextDouble(), 0.7) * 0.95f + 0.05f;
+                            float r = 0.04f + DiscR(rng, 0.22f);
                             int arm = rng.Int(nArms);
                             float spread = armSpread * (float)Trait(type, "arm-spread", 1, seed);              // (how loose its arms are, from its template)
                             float ang = arm * (float)(Math.PI * 2 / nArms) + (float)Math.Log(r / 0.05f + 1) * twist;
                             ang += rng.Gaussian() * spread * (1.2f - r * 0.5f);
-                            x = (float)Math.Cos(ang) * r; z = (float)Math.Sin(ang) * r; y = rng.Gaussian() * 0.025f;
+                            x = (float)Math.Cos(ang) * r; z = (float)Math.Sin(ang) * r; y = rng.Gaussian() * Thick(r);
                             hotBias = 3.5; size = 1.1f;
                         }
                         break;
@@ -210,6 +210,18 @@ namespace Universe.Gen
             }
             return stars;
         }
+
+        // a disc's stars by its real fall-off: the surface density of a galaxy's disc falls as e^(-R / Rd) (Freeman 1970), so a star's
+        // distance out is drawn from R e^(-R / Rd) (the sum of two exponential draws): densest near the middle and thinning out with no
+        // edge, a few out past the disc's usual reach (to 1.6 of it, where the last of them fade)
+        private static float DiscR(Rng rng, float rd)
+        {
+            for (int t = 0; t < 16; t++) { double r = -rd * Math.Log(Math.Max(1e-12, rng.NextDouble() * rng.NextDouble())); if (r < 1.6) return (float)r; }
+            return 1.6f * (float)rng.NextDouble();
+        }
+        // the disc's thickness where it is: thick round the middle, where the gravity's source is and its stars are hottest, thinning
+        // toward the rim (a scale height falling from about 0.05 of the disc at the middle to under 0.01 at its edge)
+        private static float Thick(float r) { return 0.045f * (float)Math.Exp(-r / 0.35) + 0.008f; }
 
         private static void Bulge(Rng rng, float radius, out float x, out float y, out float z)
         {

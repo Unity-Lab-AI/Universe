@@ -19,28 +19,27 @@ namespace Universe.Gen
         public double T { get; private set; }
         /// <summary>True when time ran too fast to follow step by step and the bodies were set back on their Kepler orbits.</summary>
         public bool StandIn { get; private set; }
+        /// <summary>True when the world's tick carries it (sim/SystemSims.cs): then drawing only reads it, never steps it.</summary>
+        public bool OnTick { get; set; }
         /// <summary>How many steps the last frame took.</summary>
         public int LastSteps { get; private set; }
-        private const int MostSteps = 200000;                                           // (a frame's worth of steps at the most: past that, Kepler stands in)
+        // a frame's gravity held to a fixed count of steps (the same on every machine, so a replay gets the same orbits); past it
+        // Kepler stands in, as one too far ahead always has. The count keeps a frame's work to a few milliseconds on a modest machine
+        private const long MostSteps = 8000;
 
         public SystemGravity(SpaceGen.StarSystem sys, double t)
         {
             _n = sys.Bodies.Count + 1;
             _x = new double[_n]; _y = new double[_n]; _z = new double[_n]; _vx = new double[_n]; _vy = new double[_n]; _vz = new double[_n];
             _ax = new double[_n]; _ay = new double[_n]; _az = new double[_n]; _gm = new double[_n];
-            // each one's pull: the star's from its mass; a planet's from its own moons' orbits (4 pi^2 a^3 / P^2), so their orbits are
-            // what its pull holds, else from its own mass; a moon's from its mass
+            // each one's pull from its own mass: the star's, a planet's, a moon's (the moons' periods come from these masses, Kepler's third
+            // law, so their orbits are what the pulls hold)
             _gm[0] = FourPi2 * Math.Max(1e-3, sys.MassSol);
             double au = Units.Au(1), pMin = double.MaxValue;
             for (int i = 0; i < sys.Bodies.Count; i++)
             {
                 var b = sys.Bodies[i]; _gm[i + 1] = FourPi2 * Math.Max(0, b.MassKg) / 1.989e30;
                 if (b.Period > 0) pMin = Math.Min(pMin, b.Period * Math.Pow(1 - Math.Min(0.95, Math.Max(0, b.Ecc)), 1.5));   // (its quickest stretch: the pass by its closest point, P (1 - e)^1.5)
-            }
-            for (int i = 0; i < sys.Bodies.Count; i++)
-            {
-                var m = sys.Bodies[i]; if (m.Parent < 0 || m.Period <= 0) continue;
-                double a = m.OrbitUnits / au; _gm[m.Parent + 1] = Math.Max(_gm[m.Parent + 1], FourPi2 * a * a * a / (m.Period * m.Period) - _gm[i + 1]);
             }
             _dt = pMin < double.MaxValue ? pMin / 60 : 0.01;                            // (sixty steps to the quickest body's closest pass)
             SetFromKepler(sys, t);
@@ -84,7 +83,8 @@ namespace Universe.Gen
             if (t < T - 1e-12) { SetFromKepler(sys, t); StandIn = true; return; }
             double span = t - T; if (span <= 0) return;
             long need = (long)Math.Ceiling(span / _dt);
-            if (need > MostSteps) { if (double.IsNaN(offYear) || t <= offYear) { SetFromKepler(sys, t); StandIn = true; return; } need = MostSteps; }
+            long most = MostSteps;
+            if (need > most) { if (double.IsNaN(offYear) || t <= offYear) { SetFromKepler(sys, t); StandIn = true; return; } need = most; }   // (gravity off: straight lines, so bigger steps lose nothing)
             StandIn = false; double dt = span / Math.Max(1, need);
             for (long s = 0; s < need; s++)
             {
@@ -104,11 +104,36 @@ namespace Universe.Gen
         {
             double au = Units.Au(1); x = (_x[i] - _x[0]) * au; y = (_y[i] - _y[0]) * au; z = (_z[i] - _z[0]) * au;
         }
+        /// <summary>Body i's velocity against the star now, in universe units a year.</summary>
+        public void Velocity(int i, out double vx, out double vy, out double vz)
+        {
+            double au = Units.Au(1); vx = (_vx[i] - _vx[0]) * au; vy = (_vy[i] - _vy[0]) * au; vz = (_vz[i] - _vz[0]) * au;
+        }
+        /// <summary>The star's G M, in AU^3 a year^2.</summary>
+        public double StarGM { get { return _gm[0]; } }
         /// <summary>Body i's speed against the star now, km/s.</summary>
         public double SpeedKmS(int i)
         {
             double vx = _vx[i] - _vx[0], vy = _vy[i] - _vy[0], vz = _vz[i] - _vz[0];
             return Math.Sqrt(vx * vx + vy * vy + vz * vz) * 1.495978707e8 / 31557600.0;
+        }
+
+        // ── saved (GRAV): where every body truly is and how it moves after gravity has shaped it, which its Kepler orbit no longer says ──
+        public Universe.Core.Chunk Save()
+        {
+            var ms = new System.IO.MemoryStream(); var o = new System.IO.BinaryWriter(ms);
+            o.Write(_n); o.Write(T); o.Write(_dt); o.Write(StandIn);
+            for (int i = 0; i < _n; i++) { o.Write(_x[i]); o.Write(_y[i]); o.Write(_z[i]); o.Write(_vx[i]); o.Write(_vy[i]); o.Write(_vz[i]); o.Write(_gm[i]); }
+            o.Flush(); return new Universe.Core.Chunk { Name = "GRAV", Version = 1, Data = ms.ToArray() };
+        }
+        public void Load(Universe.Core.Chunk c)
+        {
+            if (c.Name != "GRAV" || c.Version > 1) throw new System.IO.InvalidDataException("not a gravity chunk this game can read");
+            var r = new System.IO.BinaryReader(new System.IO.MemoryStream(c.Data));
+            int n = r.ReadInt32(); if (n != _n) throw new System.IO.InvalidDataException("a gravity chunk for " + n + " bodies, not " + _n);
+            T = r.ReadDouble(); _dt = r.ReadDouble(); StandIn = r.ReadBoolean();
+            for (int i = 0; i < _n; i++) { _x[i] = r.ReadDouble(); _y[i] = r.ReadDouble(); _z[i] = r.ReadDouble(); _vx[i] = r.ReadDouble(); _vy[i] = r.ReadDouble(); _vz[i] = r.ReadDouble(); _gm[i] = r.ReadDouble(); }
+            Accelerations(true);
         }
     }
 }

@@ -20,6 +20,9 @@ namespace Universe.Render
 
         private IntPtr _factory, _device, _queue, _swapChain, _rtvHeap, _allocator, _list, _fence, _fenceEvent;
         private IntPtr _dsvHeap, _depth, _dsv;   // depth: near things hide what is behind them
+        private HdrTarget _hdr;                  // the picture in real light, brought to the screen at the frame's end (src/render/HdrTarget.cs)
+        /// <summary>The picture's exposure and tone curve.</summary>
+        public HdrTarget Hdr { get { return _hdr; } }
         private D3D12.ClearDepthStencilViewFn _clearDepth;
         private readonly IntPtr[] _backBuffers = new IntPtr[FrameCount];
         private uint _rtvStep; private IntPtr _rtvStart;
@@ -92,6 +95,7 @@ namespace Universe.Render
             Com.Check(Com.Method<D3D12.CreateDescriptorHeapFn>(_device, 14)(_device, ref dd, ref iid, out _dsvHeap), "CreateDescriptorHeap(depth)");
             Com.Method<D3D12.GetCpuHandleStartFn>(_dsvHeap, 9)(_dsvHeap, out _dsv);
             CreateDepth();
+            _hdr = new HdrTarget(_device, Width, Height);
 
             iid = D3D12.IID_ID3D12CommandAllocator;
             Com.Check(Com.Method<D3D12.CreateCommandAllocatorFn>(_device, 9)(_device, D3D12.COMMAND_LIST_TYPE_DIRECT, ref iid, out _allocator), "CreateCommandAllocator");
@@ -215,17 +219,18 @@ namespace Universe.Render
             Com.Check(Com.Method<D3D12.ResizeBuffersFn>(_swapChain, 13)(_swapChain, FrameCount, (uint)width, (uint)height, D3D12.DXGI_FORMAT_R8G8B8A8_UNORM, 0), "ResizeBuffers");
             Width = width; Height = height;
             CreateTargets();
-            Com.Release(ref _depth); CreateDepth();
+            Com.Release(ref _depth); CreateDepth(); _hdr.Resize(width, height);
             _frameIndex = _getIndex(_swapChain);
         }
 
         /// <summary>Starts a frame and clears the screen to a color.</summary>
         public void BeginFrame(float r, float g, float b)
         {
+            _overlaid = false;                                                            // (the 2D layer not yet drawn this frame)
             // the card finishes the last frame while the next one's game work runs (the world, the tour, the simulation): only
             // here, before the frame's commands are recorded again, is it waited for, so the processor and the card work at once
             // instead of taking turns
-            if (_pending != 0) { WaitFor(_pending); _pending = 0; ReadTiming(); }
+            if (_pending != 0) { MustFinish(_pending, "the last frame"); _pending = 0; ReadTiming(); }   // (only once it truly passed are the clip's terms read and the list reset)
             _recorded = false;
             if (Recorder != null) { try { Recorder.Collect(); } catch (Exception ex) { Universe.Program.WriteLog("clip on the card: " + ex.Message); Recorder = null; } }   // (the last frame is done: its terms are read, the game never having waited for them)
             Com.Check(_allocReset(_allocator), "Allocator.Reset");
@@ -233,7 +238,7 @@ namespace Universe.Render
             var toTarget = new D3D12.TransitionBarrier { Resource = _backBuffers[_frameIndex], Subresource = 0xFFFFFFFF,
                 StateBefore = D3D12.RESOURCE_STATE_PRESENT, StateAfter = D3D12.RESOURCE_STATE_RENDER_TARGET };
             _barrier(_list, 1, ref toTarget);
-            IntPtr rtv = Rtv(_frameIndex);
+            IntPtr rtv = _hdr.Rtv;                                                        // (the frame is drawn in real light; the screen gets it at the end)
             IntPtr dsv = _dsv;
             _setRT(_list, 1, ref rtv, 0, ref dsv);
             _clear(_list, rtv, new[] { r, g, b, 1f }, 0, IntPtr.Zero);
@@ -246,8 +251,14 @@ namespace Universe.Render
         /// <summary>Clears the picture (and depth) again partway through a frame, to a new colour.</summary>
         public void ClearNow(float r, float g, float b)
         {
-            _clear(_list, Rtv(_frameIndex), new[] { r, g, b, 1f }, 0, IntPtr.Zero);
+            _clear(_list, _hdr.Rtv, new[] { r, g, b, 1f }, 0, IntPtr.Zero);
             _clearDepth(_list, _dsv, 1, 0f, 0, 0, IntPtr.Zero);
+        }
+        // the picture so far brought to the screen (the exposure, the curve); drawing goes on into the real-light target after it
+        private void ToScreen()
+        {
+            _hdr.ToScreen(_list, Rtv(_frameIndex), _barrier);
+            IntPtr rtv = _hdr.Rtv, dsv = _dsv; _setRT(_list, 1, ref rtv, 0, ref dsv);
         }
 
         /// <summary>Clears only the depth, so what is drawn next shows on top of everything drawn so far.</summary>
@@ -271,6 +282,8 @@ namespace Universe.Render
         public void WaitIdle() { WaitForGpu(); }
         public void CaptureHere()
         {
+            ToScreen();                                                                   // (the clip and the picture take what the player sees)
+            DrawOverlay();                                                                // (the 2D layer first: the clip and the picture are the screen exactly as shown, every panel in them)
             RecordForClip();
             if (_capturedEarly || (CaptureNext == null && !GrabNext)) return;
             _earlyCapture = CaptureNext; CaptureNext = null; _earlyGrab = GrabNext; GrabNext = false;
@@ -293,8 +306,51 @@ namespace Universe.Render
                 StateBefore = D3D12.RESOURCE_STATE_COPY_SOURCE, StateAfter = D3D12.RESOURCE_STATE_RENDER_TARGET };
             _barrier(_list, 1, ref back);
         }
+        // the picture behind the 2D layer, copied where the card's shaders can read it (a frosted panel blurs it): rows of pitch bytes, four to a pixel
+        private IntPtr _backdrop; private long _backdropBytes; private bool _backdropReadable;
+        [UnmanagedFunctionPointer(CallingConvention.StdCall)] private delegate ulong BackdropAddressFn(IntPtr self); // resource 11
+        /// <summary>Copies the picture now on the screen into a buffer the card's shaders read (RGBA, a byte each, rows of
+        /// <paramref name="pitch"/> bytes), within the frame's own list; its address on the card. For the 2D layer's frosted glass.</summary>
+        public ulong Backdrop(out uint pitch)
+        {
+            pitch = (uint)((Width * 4 + 255) & ~255); long bytes = (long)pitch * Height;
+            if (_backdrop == IntPtr.Zero || _backdropBytes != bytes)
+            {
+                if (_backdrop != IntPtr.Zero) { WaitForGpu(); Com.Release(ref _backdrop); }
+                var heap = new HeapProps { Type = 1, CreateMask = 1, VisibleMask = 1 };
+                var desc = new ResDesc { Dimension = 1, Width = (ulong)bytes, Height = 1, Depth = 1, Mips = 1, SampleCount = 1, Layout = 1 };
+                Guid iid = D3D12.IID_ID3D12Resource;
+                Com.Check(Com.Method<CreateCommittedResourceFn>(_device, 27)(_device, ref heap, 0, ref desc, D3D12.RESOURCE_STATE_COPY_DEST, IntPtr.Zero, ref iid, out _backdrop), "CreateCommittedResource(backdrop)");
+                _backdropBytes = bytes; _backdropReadable = false;
+            }
+            if (_backdropReadable) { var toDest = new D3D12.TransitionBarrier { Resource = _backdrop, Subresource = 0xFFFFFFFF, StateBefore = 0xC0, StateAfter = D3D12.RESOURCE_STATE_COPY_DEST }; _barrier(_list, 1, ref toDest); }
+            var toCopy = new D3D12.TransitionBarrier { Resource = _backBuffers[_frameIndex], Subresource = 0xFFFFFFFF, StateBefore = D3D12.RESOURCE_STATE_RENDER_TARGET, StateAfter = D3D12.RESOURCE_STATE_COPY_SOURCE };
+            _barrier(_list, 1, ref toCopy);
+            var src = new D3D12.TextureCopyLocation { Resource = _backBuffers[_frameIndex], Type = 0, SubresourceIndex = 0 };
+            var dst = new D3D12.TextureCopyLocation { Resource = _backdrop, Type = 1, Offset = 0, Format = D3D12.DXGI_FORMAT_R8G8B8A8_UNORM, Width = (uint)Width, Height = (uint)Height, Depth = 1, RowPitch = pitch };
+            Com.Method<D3D12.CopyTextureRegionFn>(_list, 16)(_list, ref dst, 0, 0, 0, ref src, IntPtr.Zero);
+            var back = new D3D12.TransitionBarrier { Resource = _backBuffers[_frameIndex], Subresource = 0xFFFFFFFF, StateBefore = D3D12.RESOURCE_STATE_COPY_SOURCE, StateAfter = D3D12.RESOURCE_STATE_RENDER_TARGET };
+            _barrier(_list, 1, ref back);
+            var toRead = new D3D12.TransitionBarrier { Resource = _backdrop, Subresource = 0xFFFFFFFF, StateBefore = D3D12.RESOURCE_STATE_COPY_DEST, StateAfter = 0xC0 };   // (read by every shader stage)
+            _barrier(_list, 1, ref toRead); _backdropReadable = true;
+            return Com.Method<BackdropAddressFn>(_backdrop, 11)(_backdrop);
+        }
+        /// <summary>Drawn on the screen after the picture is brought to it, each frame (the 2D layer: the widgets): the command list, the
+        /// screen's target, its width and height. Not in a clip filmed from the card (that takes the picture before it).</summary>
+        public Action<IntPtr, IntPtr, int, int> Overlay;
+        private bool _overlaid;
+        // the 2D layer onto the screen, once a frame (taken into the clip and the picture when they are taken, else at the frame's end)
+        private void DrawOverlay()
+        {
+            if (_overlaid || Overlay == null) return; _overlaid = true;
+            try { Overlay(_list, Rtv(_frameIndex), Width, Height); } catch (Exception ex) { Universe.Program.WriteLog("the 2D layer: " + ex.Message); }
+        }
+        /// <summary>The overlay in screenshots too (--shot, --shots, --ui-test: so the widgets can be checked in a picture); never in a clip.</summary>
+        public bool OverlayInShots;
         public void EndFrame()
         {
+            ToScreen();                                                                   // (the whole frame, the REC notice too, to the screen)
+            _overlaid = false; DrawOverlay();                                             // (again: bringing the picture to the screen once more covered the 2D layer the clip took)
             UploadBuffer.Collect();
             string capture = CaptureNext; CaptureNext = null; bool grab = GrabNext; GrabNext = false;
             IntPtr readback = IntPtr.Zero; uint pitch = 0;
@@ -315,7 +371,7 @@ namespace Universe.Render
             // the frame is handed to the card and not waited for here (the next frame's game work runs meanwhile), unless its
             // picture is wanted back now (a screenshot or a clip's frame)
             _pending = ++_fenceValue; Com.Check(_signal(_queue, _fence, _pending), "Queue.Signal");
-            if (readback != IntPtr.Zero) { WaitFor(_pending); _pending = 0; ReadTiming(); }
+            if (readback != IntPtr.Zero) { MustFinish(_pending, "the frame being copied back"); _pending = 0; ReadTiming(); }   // (the picture is read only once the copy is done)
             _frameIndex = _getIndex(_swapChain);
             if (readback != IntPtr.Zero) { if (capture != null) SaveBmp(readback, pitch, capture); if (grab) Grabbed = Rgb(readback, pitch); }   // (the buffer is kept for the next grab)
         }
@@ -410,18 +466,41 @@ namespace Universe.Render
         {
             ulong value = ++_fenceValue;
             Com.Check(_signal(_queue, _fence, value), "Queue.Signal");
-            WaitFor(value); _pending = 0;
+            MustFinish(value, "the card's work"); _pending = 0;
         }
         /// <summary>The device, for the crash log's account of what the card was doing when it was lost.</summary>
         public static IntPtr DeviceForLog;
         private ulong _pending;                                   // the frame handed to the card and not yet waited for (0: none)
-        private void WaitFor(ulong value)
+        [UnmanagedFunctionPointer(CallingConvention.StdCall)] private delegate int RemovedReasonFn(IntPtr self);   // ID3D12Device, 37
+        private const uint GpuGiveUpMs = 60000;                  // a card still working after this long, and not lost, is given up on
+        // waits until the card has truly passed the fence value: a 2 s wait at a time, each one checking whether the card was lost
+        // (a lost card reports its fence as all ones, so the value alone would look finished). A lost card is reported with why
+        // and what it was doing, never worked on again. True once it passed; false if a living card still had not after a minute.
+        private bool WaitFor(ulong value)
         {
-            if (_completed(_fence) < value)
+            ulong done = _completed(_fence);
+            if (done >= value && done != ulong.MaxValue) return true;
+            if (done != ulong.MaxValue) Com.Check(_onCompletion(_fence, value, _fenceEvent), "Fence.SetEventOnCompletion");
+            for (uint waited = 0; ; waited += GpuWaitMs)
             {
-                Com.Check(_onCompletion(_fence, value, _fenceEvent), "Fence.SetEventOnCompletion");
-                WaitForSingleObject(_fenceEvent, GpuWaitMs); // timeout: never hang forever
+                if (done != ulong.MaxValue) WaitForSingleObject(_fenceEvent, GpuWaitMs);   // (a slice at a time: never one wait forever)
+                done = _completed(_fence);
+                int why = Com.Method<RemovedReasonFn>(_device, 37)(_device);
+                if (why < 0 || done == ulong.MaxValue)
+                {
+                    string how = GpuLog.Describe(_device);
+                    Universe.Program.WriteLog("graphics card lost while finishing a frame · " + how);
+                    throw new InvalidOperationException("The graphics card was lost while finishing a frame (device removed 0x" + why.ToString("X8") + "): " + how);
+                }
+                if (done >= value) return true;
+                Universe.Program.WriteLog("graphics card still working on a frame after " + ((waited + GpuWaitMs) / 1000) + " s (fence " + done + " of " + value + ") · " + GpuLog.Pass);
+                if (waited + GpuWaitMs >= GpuGiveUpMs) return false;
             }
+        }
+        // the same, where going on without the card having finished would reset or read work it is still doing: that stops here
+        private void MustFinish(ulong value, string what)
+        {
+            if (!WaitFor(value)) throw new TimeoutException("The graphics card did not finish " + what + " in " + (GpuGiveUpMs / 1000) + " s; its work was not reset or read over while it still ran.");
         }
         // how long the card worked on the frame just finished (its two timestamps)
         private void ReadTiming()
@@ -438,12 +517,16 @@ namespace Universe.Render
 
         public void Dispose()
         {
-            if (_queue != IntPtr.Zero && _fence != IntPtr.Zero) WaitForGpu();
+            if (_queue != IntPtr.Zero && _fence != IntPtr.Zero)
+            {
+                // closing: what the card still holds is let go only once it is done; a lost or stuck card's objects go with the program
+                try { WaitForGpu(); } catch (Exception ex) { Universe.Program.WriteLog("closing the graphics card: " + ex.Message); return; }
+            }
             Com.Release(ref _queryRead); Com.Release(ref _queryHeap);
             if (_adapter3 != IntPtr.Zero) Com.Release(ref _adapter3);
             if (_adapter != IntPtr.Zero) Com.Release(ref _adapter);
             for (int i = 0; i < FrameCount; i++) Com.Release(ref _backBuffers[i]);
-            Com.Release(ref _depth); Com.Release(ref _dsvHeap);
+            Com.Release(ref _backdrop); Com.Release(ref _depth); Com.Release(ref _dsvHeap); if (_hdr != null) _hdr.Dispose();
             Com.Release(ref _fence); Com.Release(ref _list); Com.Release(ref _allocator); Com.Release(ref _rtvHeap);
             Com.Release(ref _swapChain); Com.Release(ref _queue); Com.Release(ref _device); Com.Release(ref _factory);
             if (_fenceEvent != IntPtr.Zero) { CloseHandle(_fenceEvent); _fenceEvent = IntPtr.Zero; }

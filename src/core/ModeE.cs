@@ -35,7 +35,7 @@ namespace Universe.Core
         /// <summary>One point's result: how bright the detail is there (0..1 and up), and which of the three basins it fell in.</summary>
         public struct Point { public double Shade; public int Basin; }
 
-        private static double Hash(double x, double y) { double h = Math.Sin(x * 127.1 + y * 311.7) * 43758.5453; return h - Math.Floor(h); }
+        private static double Hash(double x, double y) { return DetMath.Hash01(DetMath.Bits(x), DetMath.Bits(y), 0x30DEEUL); }   // (whole-number mixing: the same on every machine)
 
         // cellular (Worley) distance on a wrapped decimal lattice: cells subdivide as the frequency rises
         private static double CellDist(double x, double y, double freq, double basinSeed)

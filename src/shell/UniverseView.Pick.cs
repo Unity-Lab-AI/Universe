@@ -180,7 +180,7 @@ namespace Universe.Shell
                 {
                     for (int q = 0; q < 40; q++) { double tm = (t0 + t1) * 0.5; if (above(tm) > 0) t0 = tm; else t1 = tm; }
                     double hx = x + dir.X * t1, hy = y + dir.Y * t1, hz = z + dir.Z * t1, l = Math.Sqrt(hx * hx + hy * hy + hz * hz);
-                    _tKind = 3; _tx = hx / l; _ty = hy / l; _tz = hz / l; _tName = "a spot on " + GroundKind(); return;
+                    _tKind = 3; _tx = hx / l; _ty = hy / l; _tz = hz / l; _tName = "a spot on " + GroundKind(); GroundClicked(_tx, _ty, _tz); return;
                 }
             }
             if (_system != null)
@@ -337,7 +337,7 @@ namespace Universe.Shell
             {
                 _ax = r.ReadDouble(); _ay = r.ReadDouble(); _az = r.ReadDouble(); _ox = r.ReadDouble(); _oy = r.ReadDouble(); _oz = r.ReadDouble();
                 _fx = r.ReadSingle(); _fy = r.ReadSingle(); _fz = r.ReadSingle(); _camUp = new Vec3(r.ReadSingle(), r.ReadSingle(), r.ReadSingle());
-                _farScale = r.ReadDouble(); _spaceScale = r.ReadDouble(); _spaceTop = r.ReadDouble(); _matterScale = r.ReadDouble(); _simYears = r.ReadDouble();
+                _farScale = r.ReadDouble(); _spaceScale = r.ReadDouble(); _spaceTop = r.ReadDouble(); _matterScale = r.ReadDouble(); _simYears = r.ReadDouble(); World.LoadYears(_simYears);
                 _matter.ReadFocus(r);
             }
         }
@@ -363,9 +363,12 @@ namespace Universe.Shell
 
         public bool Update(Input input, double dt, int w, int h)
         {
+            LightFromStar();                                                                // (the star as it burns: stepped by the world's tick in Main)
             Mark();
             LoadProgress(dt);
-            if (Loading) input.Hold();                                                  // (the controls wait while the universe is made)
+            if (QuitRequested) return false;                                            // (the game's Quit)
+            if (Loading) input.Hold();
+            if (_attract) AttractStep(input, dt);                                      // (behind a landing page: a slow drift, the controls held)                                                  // (the controls wait while the universe is made)
             if (_pausedTour != null)
             {
                 // a paused tour: T carries it on (the T key and the menu, as they start it), R starts it again, Backspace lets it go
@@ -476,7 +479,7 @@ namespace Universe.Shell
             if (input.RightClicked) { _matter.Unpick(); if (_spaceScale <= 0) { _tKind = -1; _tName = ""; } }   // lets go of everything picked (in a nebula's gas the nebula stays where you are)                    // right click: let go of what you picked
             if (input.WasPressed(0x48)) { _hud.Visible = !_hud.Visible; MenuChanged = true; }   // H: the scale on screen, on or off
             if (input.WasPressed(0x42) && (_matterScale > 0 || _spaceScale > 0)) _matter.PickNearest("bonded-atom");   // B: glide across the bond to the next atom
-            if (input.WasPressed(Win32.VK_ESCAPE)) return false;
+            if (input.WasPressed(Win32.VK_ESCAPE)) { bool handled = false; EscapePressed(ref handled); if (!handled) return false; }   // (the game's pause menu first, if it has one)
             if (input.LeftDown && (input.MouseDX != 0 || input.MouseDY != 0))
             {
                 // one rule for dragging at every scale: the camera goes the way the mouse goes (drag down, the view pans down;
@@ -577,7 +580,7 @@ namespace Universe.Shell
                 if (input.WasPressed(0x20)) TogglePause();
                 if (input.WasPressed(0xBC)) SetTime(TimeStep - 1);
                 if (input.WasPressed(0xBE)) SetTime(TimeStep + 1);
-                _simYears += dt * TimeSpeeds[TimeStep]; SpaceGen.StarSwell = StarSwell; _matter.SetClock(_simYears * 31557600.0, TimeSpeeds[TimeStep] * 31557600.0, TimeNames[TimeStep]);
+                _simYears = World.YearsToDraw;   // (the world is stepped once a frame by the program's loop, never by a view) World.Laws.StarSwell = StarSwell; _matter.SetClock(_simYears * 31557600.0, TimeSpeeds[TimeStep] * 31557600.0, TimeNames[TimeStep]);
                 if (TimeStep > 0) _matterClock += dt;
                 return true;
             }
@@ -606,7 +609,7 @@ namespace Universe.Shell
                 if (input.WasPressed(0x20)) TogglePause();
                 if (input.WasPressed(0xBC)) SetTime(TimeStep - 1);
                 if (input.WasPressed(0xBE)) SetTime(TimeStep + 1);
-                _simYears += dt * TimeSpeeds[TimeStep]; SpaceGen.StarSwell = StarSwell; _matter.SetClock(_simYears * 31557600.0, TimeSpeeds[TimeStep] * 31557600.0, TimeNames[TimeStep]);
+                _simYears = World.YearsToDraw;   // (the world is stepped once a frame by the program's loop, never by a view) World.Laws.StarSwell = StarSwell; _matter.SetClock(_simYears * 31557600.0, TimeSpeeds[TimeStep] * 31557600.0, TimeNames[TimeStep]);
                 if (TimeStep > 0) _matterClock += dt;
                 if (_matterScale > _matterTop)
                 {
@@ -800,7 +803,7 @@ namespace Universe.Shell
             if (input.WasPressed(0x20)) TogglePause();                                 // Space: pause, or carry on
             if (input.WasPressed(0xBC)) SetTime(TimeStep - 1);                        // , slower
             if (input.WasPressed(0xBE)) SetTime(TimeStep + 1);                        // . faster
-            _simYears += dt * TimeSpeeds[TimeStep]; SpaceGen.StarSwell = StarSwell; _matter.SetClock(_simYears * 31557600.0, TimeSpeeds[TimeStep] * 31557600.0, TimeNames[TimeStep]);                                    // time runs at the speed chosen
+            _simYears = World.YearsToDraw;   // (the world is stepped once a frame by the program's loop, never by a view) World.Laws.StarSwell = StarSwell; _matter.SetClock(_simYears * 31557600.0, TimeSpeeds[TimeStep] * 31557600.0, TimeNames[TimeStep]);                                    // time runs at the speed chosen
             if (TimeStep > 0) _matterClock += dt;
             ChooseNear(); Jumped("ChooseNear"); ClusterStars();
             LocalStars(); Jumped("LocalStars");

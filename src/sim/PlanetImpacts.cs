@@ -27,9 +27,9 @@ namespace Universe.Sim
         public PlanetImpacts(ulong seed) { _rng = new Rng(seed ^ 0x1A9AC7UL); }
 
         /// <summary>How many times more rock is flying about than today: high while the system is young.</summary>
-        public static double Bombardment(double age) { return 1 + 300 * Math.Exp(-age / 1.5e8); }
+        public static double Bombardment(double age) { return 1 + 300 * Universe.Core.DetMath.Exp(-age / 1.5e8); }
 
-        public void Advance(PlanetCore core, PlanetLife life)
+        public void Advance(PlanetCore core, IWorldLife life)
         {
             if (_age < 0) { _age = core.Age; return; }
             double years = core.Age - _age; _age = core.Age;
@@ -54,16 +54,27 @@ namespace Universe.Sim
             Last = "a " + Sizes[biggest] + " hit the planet: " + Effect(biggest);
         }
 
+        /// <summary>A real rock hitting (one of the system's own small bodies, sim/SmallBodySims.cs): its size class from its width (a
+        /// kilometre a country-killer, ten an extinction-size rock, five hundred a world-breaker), its crater, its dark and its harm to life
+        /// as any hit of that size; where on the world, from the rock's own seed.</summary>
+        public void Hit(double km, double kms, IWorldLife life)
+        {
+            int sz = km >= 500 ? 8 : km >= 10 ? 7 : km >= 1 ? 6 : km >= 0.15 ? 5 : km >= 0.05 ? 4 : 3;
+            if (sz >= 4) Total++;
+            Harm(sz, life); Biggest = Math.Max(Biggest, sz);
+            Last = ("aeiou".IndexOf(Sizes[sz][0]) >= 0 ? "an " : "a ") + Sizes[sz] + " (" + km.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture) + " km, " + kms.ToString("0", System.Globalization.CultureInfo.InvariantCulture) + " km/s) hit the planet: " + Effect(sz);
+        }
+
         // how many hits, given how many are expected (a Poisson count; large counts are close to the expected number)
         private int Hits(double expect)
         {
             if (expect > 50) return (int)Math.Min(int.MaxValue / 4, Math.Round(expect + Math.Sqrt(expect) * _rng.Gaussian()));
-            double l = Math.Exp(-expect), p = 1; int k = 0;
+            double l = Universe.Core.DetMath.Exp(-expect), p = 1; int k = 0;
             do { k++; p *= _rng.NextDouble(); } while (p > l);
             return k - 1;
         }
 
-        private void Harm(int size, PlanetLife life)
+        private void Harm(int size, IWorldLife life)
         {
             var d = new Vec3(_rng.Gaussian(), _rng.Gaussian(), _rng.Gaussian()).Normalized;
             if (CraterKm[size] > 0) { Craters.Add(new double[] { d.X, d.Y, d.Z, CraterKm[size] }); if (Craters.Count > 60) { int least = 0; for (int q = 1; q < Craters.Count; q++) if (Craters[q][3] < Craters[least][3]) least = q; Craters.RemoveAt(least); } }   /* the smallest wear away first */
@@ -81,6 +92,7 @@ namespace Universe.Sim
         {
             switch (size)
             {
+                case 3: return "burst high in the air";
                 case 4: return "flattened a forest's worth of land";
                 case 5: return "wiped out life across a region";
                 case 6: return "firestorms across a continent and a winter for the world";
@@ -90,5 +102,21 @@ namespace Universe.Sim
         }
 
         public string Describe() { return Total == 0 ? "no big impacts yet" : Total.ToString("N0") + " impacts of stadium size or more, the biggest a " + Sizes[Biggest]; }
+        // ── saved (IMPC): everything that changes as it runs; what the seed makes again is not kept ──
+        public Chunk Save()
+        {
+            var ms = new System.IO.MemoryStream(); var o = new System.IO.BinaryWriter(ms);
+            o.Write(_age); o.Write(Biggest); o.Write(Total); o.Write(Last ?? ""); o.Write(DarkYearsLeft); foreach (var u in _rng.State) o.Write(u);
+            o.Write(Craters.Count); foreach (var k in Craters) { o.Write(k.Length); foreach (var v in k) o.Write(v); }
+            o.Flush(); return new Chunk { Name = "IMPC", Version = 1, Data = ms.ToArray() };
+        }
+        public void Load(Chunk c)
+        {
+            if (c.Name != "IMPC" || c.Version > 1) throw new System.IO.InvalidDataException("not an impacts chunk this game can read");
+            var r = new System.IO.BinaryReader(new System.IO.MemoryStream(c.Data));
+            _age = r.ReadDouble(); Biggest = r.ReadInt32(); Total = r.ReadInt32(); Last = r.ReadString(); DarkYearsLeft = r.ReadDouble();
+            _rng.SetState(new[] { r.ReadUInt64(), r.ReadUInt64(), r.ReadUInt64(), r.ReadUInt64() });
+            Craters.Clear(); int n = r.ReadInt32(); for (int i = 0; i < n; i++) { var k = new double[r.ReadInt32()]; for (int j = 0; j < k.Length; j++) k[j] = r.ReadDouble(); Craters.Add(k); }
+        }
     }
 }

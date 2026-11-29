@@ -152,7 +152,7 @@ namespace Universe.Shell
                     });
                     BuildGrid();
                     // its star clusters and nebulae, in place among its stars
-                    EnsureStruct(g); _features = g.Features; _structBuf = g.Struct; _structCount = g.StructCount;
+                    EnsureStruct(g); _features = g.Features ?? new List<double[]>(); _structBuf = g.Struct; _structCount = g.StructCount;
                 }
             }
             // the rest of the near galaxy's stars, when they are ready: added after the ones already shown (nothing changes on screen)
@@ -175,7 +175,7 @@ namespace Universe.Shell
         private void ClusterStars()
         {
             int inF = -1; double ly = Units.Km(9.4607e12);
-            if (_near >= 0)
+            if (_near >= 0 && _features != null)                                         // (a galaxy's clusters are made in the background: none yet, none to be in)
             {
                 var g = _galaxies[_near];
                 for (int q = 0; q < _features.Count; q++)
@@ -211,12 +211,31 @@ namespace Universe.Shell
                     }
         }
         // a galaxy's clusters and nebulae, made once and kept with it
+        // a galaxy's clusters and nebulae made in the background (each from its seed: the same whenever they are made), and taken to the card
+        // a frame later: made on the frame itself they had held it for 150 to 370 ms each, two seconds for the first, as the universe was made
+        private readonly object _structLock = new object();
         private void EnsureStruct(Galaxy g)
         {
-            if (g.Features != null) return;
-            int cc, nc; g.Features = new List<double[]>();
-            var st = SpaceGen.Structures(g.Type, g.Seed, _kinds, out cc, out nc, g.Features);
-            g.StructCount = st.Length; g.Struct = new UploadBuffer(_gpu.Device, (long)Math.Max(1, st.Length) * Stride); if (st.Length > 0) g.Struct.Write(st, st.Length);
+            if (g.Features != null || g.StructMaking != 0) return;
+            g.StructMaking = 1; var gt = g.Type; var gs = g.Seed; var kinds = _kinds;
+            Jobs.Run(() =>
+            {
+                var f = new List<double[]>(); int cc, nc; var st = SpaceGen.Structures(gt, gs, kinds, out cc, out nc, f);
+                lock (_structLock) { g.FeaturesPending = f; g.StructPending = st; }
+            });
+        }
+        // the made ones to the card, each frame (a few hundred records each: quick)
+        private void TakeStructs()
+        {
+            foreach (var g in _galaxies)
+            {
+                if (g.StructPending == null) continue; StarVertex[] st; List<double[]> f;
+                lock (_structLock) { st = g.StructPending; f = g.FeaturesPending; g.StructPending = null; g.FeaturesPending = null; }
+                if (st == null || g.Features != null) continue;
+                g.StructCount = st.Length; g.Struct = new UploadBuffer(_gpu.Device, (long)Math.Max(1, st.Length) * Stride); if (st.Length > 0) g.Struct.Write(st, st.Length);
+                g.Features = f;
+                if (_near >= 0 && _near < _galaxies.Count && ReferenceEquals(_galaxies[_near], g)) { _features = g.Features ?? new List<double[]>(); _structBuf = g.Struct; _structCount = g.StructCount; }
+            }
         }
         private int _tGal = -1;                                                           // the galaxy of a picked cluster or nebula
         // -- the nebulae close up: a nebula had been only its far marker (eight soft points scattered over it, for the galaxy's sky seen from
@@ -240,6 +259,7 @@ namespace Universe.Shell
                 if (R <= 0 || d > R * 400) continue;                                   // (out to where it is a few pixels and its kept light all but nothing)
                 near.Add(new KeyValuePair<double, int>(d / R, q)); at[q] = new[] { dx, dy, dz, R, d };
             }
+            int gasQ = GasTarget(near); if (gasQ < 0 && _gasFrame != null) LetGasGo();   // (the nearest glowing one within six of its radii is real gas: UniverseView.Gas.cs)
             if (near.Count == 0) return;
             // render by scale: the 256 biggest on screen (nearest for their size) and no more; the rest are a few pixels each, their light
             // carried by the galaxy's own points, and asking for them all had remade hundreds of clouds every frame past the 512 kept
@@ -261,6 +281,7 @@ namespace Universe.Shell
                 }
                 _nebUsed[key] = _nebFrame; n = _nebNs[key]; if (n == 0) continue;
                 var m = Mat4.Identity; m.M11 = (float)R; m.M22 = (float)R; m.M33 = (float)R; m.M41 = (float)dx; m.M42 = (float)dy; m.M43 = (float)dz;
+                if (q != gasQ || !DrawGasLook(g, q, fk, fq.Length > 5 ? fq[5] : 0.5, key, m * vp, right, up, w, h, time))
                 DrawPoints(buf, n, m * vp, right, up, 1f, 0.0012f, w, h, time, 0, fk == 6 ? 0.07f : 0.15f, 2f, 0, 0, 0, 0, 0, 0, fk == 4 ? 3200 : fk == 5 ? 3700 : fk == 6 ? 1800 : 3000);   // (every point of it grown on the card from its seed: Pipeline.cs code 6)
                 {
                     // the stars in it: a planetary nebula's white dwarf at its middle, the hot young stars lighting an emission or a
@@ -458,7 +479,7 @@ namespace Universe.Shell
                 _web[0] = 0;
                 }   // each a galaxy at its true size (a pinpoint from afar), faint, so the web shows where they crowd
             }
-            Render.GpuLog.Pass = "galaxies";
+            Render.GpuLog.Pass = "galaxies"; TakeStructs();
             for (int i = 0; i < _galaxies.Count && !skyHidden; i++)
             {
                 // every galaxy is one field of its own stars: the near one shows more of them as it grows on screen, each point
@@ -516,12 +537,12 @@ namespace Universe.Shell
                 foreach (var kv in order)
                 {
                     if (drawn >= 12 || skyHidden) break; var g = _galaxies[kv.Value];
-                    if (g.Features == null) { if (made) continue; EnsureStruct(g); made = true; }
+                    if (g.Features == null) { if (!made) { EnsureStruct(g); made = true; } continue; }   // (being made in the background: drawn once it is ready)
                     if (g.StructCount > 0) { DrawPoints(g.Struct, g.StructCount, Placement(g) * vp, right, up, 1f, 0.0016f, w, h, time, 0, (float)Math.Max(0, Math.Min(1, (60 - kv.Key) / 20))); drawn++; }   // fading in from 60 to 40 of its sizes
                 }
             }
             Render.GpuLog.Pass = "supernovae";
-            if (!skyHidden && _sky > 0.003f) DrawSupernovae(vp, right, up, w, h, time);   // (inside a solid below a micrometre no sky is drawn: its supernovae had still been worked out, a third of each frame at the atoms)
+            if (!skyHidden && _sky > 0.003f) DrawSupernovae(vp, right, up, w, h, time);
             Render.GpuLog.Pass = "black holes and bodies";
             UpdateExtras();
             DrawShadows(w, h);                                                          // every hole's shadow, black, at its real size from where you stand
@@ -599,7 +620,7 @@ namespace Universe.Shell
                         double au = Units.Au(1);
                         for (int k = 0; k < _localCount; k++)
                         {
-                            var v = _localList[k]; v.A = 1; { double ddx, ddy, ddz; LocalDrift(k, out ddx, out ddy, out ddz); v.X += (float)ddx; v.Y += (float)ddy; v.Z += (float)ddz; }   // (gravity off: flown on from its place at its own speed)
+                            var v = _localList[k]; v.A = 1; { double ddx, ddy, ddz; LocalDrift(k, out ddx, out ddy, out ddz); v.X += (float)ddx; v.Y += (float)ddy; v.Z += (float)ddz; int ri = k < _regionOf.Length ? _regionOf[k] : -1; if (ri >= 0 && ri < Region.Count) { Region.WanderAt(ri, out ddx, out ddy, out ddz); v.X += (float)ddx; v.Y += (float)ddy; v.Z += (float)ddz; } }   // (the nearest ones moving by gravity on the world's tick: their way from their circular orbits)   // (gravity off: flown on from its place at its own speed)
                             double wx = v.X * pm.M11 + v.Y * pm.M21 + v.Z * pm.M31 + pm.M41, wy = v.X * pm.M12 + v.Y * pm.M22 + v.Z * pm.M32 + pm.M42, wz = v.X * pm.M13 + v.Y * pm.M23 + v.Z * pm.M33 + pm.M43;
                             int born = k < _localKind.Count ? _localKind[k] : -1, now = LocalKindNow(k, born);   // (its life: on its main sequence, a giant, or what it left: UniverseView.Lives.cs)
                             if (now != born && born >= 0 && born < _kinds.Count)
@@ -609,7 +630,7 @@ namespace Universe.Shell
                             }
                             double d2 = Math.Max(1e-30, wx * wx + wy * wy + wz * wz), lum = now >= 0 && now < _kinds.Count ? _kinds[now].Lum : born >= 0 && born < _kinds.Count && now == born ? _kinds[born].Lum : 0;
                             double mag = -26.74 - 2.5 * Math.Log10(Math.Max(1e-60, lum * au * au / d2));
-                            float kb = lf * (float)Math.Min(1, Math.Pow(10, -0.2 * (mag + 1)));
+                            float kb = lf * (float)Math.Min(64, Math.Pow(10, -0.2 * (mag + 1)));   // (by its real brightness: up to white at magnitude -1, and past it into the glow for the brightest, drawn in real light)
                             if (now >= 0 && now < _kinds.Count) { double sw = KindSwell(_kinds[now]); if (sw > 1) { v.Size *= (float)sw; kb *= (float)(1 / (sw * sw)); } }   // (gravity off: blown apart by its own pressure, bigger and thinner)
                             v.R *= kb; v.G *= kb; v.B *= kb; if (_localDead.Contains(k)) { v.R = 0; v.G = 0; v.B = 0; } _localDrawn[k] = v;   // (a star that died in a supernova: gone)
                         }
@@ -632,8 +653,8 @@ namespace Universe.Shell
                 // the orbits worked out again only when time has moved the fastest of them a ten-thousandth of a turn, or gravity
                 // changed (each frame they had cost the frame eight milliseconds more, at a minute a second barely moving)
                 if (_smallX == null || _smallX.Length != st.Length || _smallFor != _system) { _smallX = new double[st.Length]; _smallY = new double[st.Length]; _smallZ = new double[st.Length]; _smallFor = _system; _smallYrs = double.NaN; _smallMax = 0; if (sr != null) foreach (var q in sr) _smallMax = Math.Max(_smallMax, q); }
-                bool redo = double.IsNaN(_smallYrs) || Math.Abs(yrs - _smallYrs) * _smallMax > 6e-4 || (Flown && yrs > _gravityOffYear) || _smallGrav != Window.GravityOn;
-                if (redo) { _smallYrs = yrs; _smallGrav = Window.GravityOn; }
+                bool redo = double.IsNaN(_smallYrs) || Math.Abs(yrs - _smallYrs) * _smallMax > 6e-4 || (Flown && yrs > _gravityOffYear) || _smallGrav != GravityOn;
+                if (redo) { _smallYrs = yrs; _smallGrav = GravityOn; }
                 for (int i = 0; i < st.Length; i++)
                 {
                     var v = st[i]; double px0 = st[i].X, py0 = st[i].Y, pz0 = st[i].Z; float rate = sr != null && i < sr.Length ? sr[i] : 0;
@@ -647,7 +668,7 @@ namespace Universe.Shell
                         if (off)
                         {
                             vx *= rate; vy *= rate; vz *= rate; px0 += vx * OffYears; py0 += vy * OffYears; pz0 += vz * OffYears;
-                            if (Window.GravityOn && !double.IsNaN(_gravityOnYear) && yrs > _gravityOnYear)
+                            if (GravityOn && !double.IsNaN(_gravityOnYear) && yrs > _gravityOnYear)
                             {
                                 // gravity back: from where it flew to, at the speed it had, falling back on its new orbit round the star (an
                                 // ellipse if still bound, flying free if it went past twice its old distance: the universal Kepler path)
@@ -708,7 +729,7 @@ namespace Universe.Shell
                     int n = _starSurf.Draw(toEye, time, _starSurfVerts, 0);
                     _surfBuf.Write(_starSurfVerts, n);
                     var m = Mat4.Identity; m.M11 = m.M22 = m.M33 = (float)R; m.M41 = (float)-_ox; m.M42 = (float)-_oy; m.M43 = (float)-_oz;
-                    DrawPoints(_surfBuf, n, m * vp, right, up, 1f, 0f, w, h, time, 0, swellDim);
+                    DrawPoints(_surfBuf, n, m * vp, right, up, 1f, 0f, w, h, time, 0, swellDim * StarSurfaceLight);   // (its photosphere far brighter than white, as it is: it glows and glares past its edge)
                     DrawPoints(_coronaBuf, _starCorona.Length, m * vp, right, up, 1f, 0f, w, h, time, 0, swellDim);
                     { int nf = Flares(toEye); if (nf > 0) { if (_flareBuf == null) _flareBuf = new UploadBuffer(_gpu.Device, 64L * Stride); _flareBuf.Write(_flareV, nf); DrawPoints(_flareBuf, nf, m * vp, right, up, 1f, 0f, w, h, time, 0, swellDim); } }   // (its flares, where they face you: UniverseView.Lives.cs)
                 }
@@ -792,7 +813,10 @@ namespace Universe.Shell
                         var gmx = _ground.Solid && cr > 0 ? _ground.GrainMix(x / cr, y / cr, z / cr) : null;
                         _ground.FinestEdgeKm = gmx != null && gmx.Size > 0 ? Math.Max(1e-7, gmx.Size * 2) : 0;
                     }
-                    _ground.Draw(_meshes, x, y, z, view, kproj, time, 3.0 * Math.Max(1, h / 600.0) * Math.Max(0.3, Math.Min(3, Math.Sqrt(Window.Detail))), fogKm, fr, fg, fb, 0, 0, w, h, 400);   // detail scales with the GPU use
+                    _ground.Draw(_meshes, x, y, z, view, kproj, time, 3.0 * Math.Max(1, h / 600.0) * Math.Max(0.3, Math.Min(3, Math.Sqrt(Window.Detail))), fogKm, fr, fg, fb, 0, 0, w, h, 400);   // detail scales with the GPU use 
+                    DrawAurora(view, kproj, x, y, z, w, h, time);                             // the auroras round its magnetic poles (UniverseView.Aurora.cs)
+                    DrawPowers(view, kproj, x, y, z, w, h, time);                             // powers you can see where they were cast (UniverseView.Powers.cs)
+                    DrawLifeOnGround(view, kproj, x, y, z, w, h, time);                     // the game's life on the ground (UniverseView.Life.cs)
                 }
             }
             _matterCardDrawn = false;
@@ -807,7 +831,7 @@ namespace Universe.Shell
                 {
                     // a grain picked over the ground: ringed, with its card, as anything picked anywhere
                     _gpu.ClearDepth(); double gqx, gqy, gqr;
-                    if (_matter.PickedOnScreen(out gqx, out gqy, out gqr)) { _hud.DrawRing(_meshes, gqx, gqy, Math.Min(gqr, h * 0.45), w, h); if (_hud.Visible) { _hud.DrawCard(_meshes, MatterCard(), 24 * Math.Max(1, h / 1080.0), _tour != null ? h * 0.11 : 24 * Math.Max(1, h / 1080.0), w, h); _matterCardDrawn = true; } }   // (the card at the left edge, as every card: beside the ring it ran into the other cards)
+                    if (_matter.PickedOnScreen(out gqx, out gqy, out gqr)) { _hud.DrawRing(_meshes, gqx, gqy, Math.Min(gqr, h * 0.45), w, h); if (_hud.Visible && OwnTexts) { _hud.DrawCard(_meshes, MatterCard(), 24 * Math.Max(1, h / 1080.0), _tour != null ? h * 0.11 : 24 * Math.Max(1, h / 1080.0), w, h); _matterCardDrawn = true; } }   // (the card at the left edge, as every card: beside the ring it ran into the other cards)
                 }
             }
             if (_spaceScale > 0)
@@ -829,7 +853,7 @@ namespace Universe.Shell
                 if (_matter.SpaceKind == 12) { _gpu.ClearDepth(); DrawFallGrid(vp, right, up, w, h, time); }   // the fall's well, over everything but the ring and the card
                 _gpu.ClearDepth();
                 double qx, qy, qr; if (_matter.PickedOnScreen(out qx, out qy, out qr)) _hud.DrawRing(_meshes, qx, qy, Math.Min(qr, h * 0.45), w, h);
-                if (_hud.Visible) { _hud.DrawCard(_meshes, MatterCard(), 24 * Math.Max(1, h / 1080.0), _tour != null ? h * 0.11 : 24 * Math.Max(1, h / 1080.0), w, h); _matterCardDrawn = true; }   // (on the tour below its top bar, which had hidden the card's first lines)
+                if (_hud.Visible && OwnTexts) { _hud.DrawCard(_meshes, MatterCard(), 24 * Math.Max(1, h / 1080.0), _tour != null ? h * 0.11 : 24 * Math.Max(1, h / 1080.0), w, h); _matterCardDrawn = true; }   // (on the tour below its top bar, which had hidden the card's first lines)
             }
             if (_matterScale > 0)
             {
@@ -840,54 +864,38 @@ namespace Universe.Shell
                 MatterDrawTimed(mview, _matterScale, w, h, _matterClock, _meshes, false);
                 _gpu.ClearDepth();                                                     // its ring and card on top of the grains
                 double qx, qy, qr; if (_matter.PickedOnScreen(out qx, out qy, out qr)) _hud.DrawRing(_meshes, qx, qy, Math.Min(qr, h * 0.45), w, h);   // what you picked, ringed
-                if (_hud.Visible) { _hud.DrawCard(_meshes, MatterCard(), 24 * Math.Max(1, h / 1080.0), _tour != null ? h * 0.11 : 24 * Math.Max(1, h / 1080.0), w, h); _matterCardDrawn = true; }   // (on the tour below its top bar, which had hidden the card's first lines)   // what you are in, and what you picked
+                if (_hud.Visible && OwnTexts) { _hud.DrawCard(_meshes, MatterCard(), 24 * Math.Max(1, h / 1080.0), _tour != null ? h * 0.11 : 24 * Math.Max(1, h / 1080.0), w, h); _matterCardDrawn = true; }   // (on the tour below its top bar, which had hidden the card's first lines)   // what you are in, and what you picked
             }
             _gpu.ClearDepth();                                                         // the scale, cards and rings always on top of everything
             DrawScale(w, h);
             // (no graph of the well on screen: the well itself is drawn round you inside, and the card carries the numbers)   // a black hole picked and near, or the fall into it: its gravity well graphed, and where you are on it
-            if (_tour != null)
+            if (_tour != null && OwnTexts)
             {
                 // the tour is a film: letterbox bars, the caption in the lower one, faded in after a moment and out before the cut
                 _hud.DrawBars(_meshes, w, h, 0.1f);
                 _gpu.ClearDepth();                                                     // the caption in front of the bar it sits in
-                var cs = _tourAt < _tour.Count ? _tour[_tourAt] : null;
-                float cap = cs == null ? 0 : (float)Math.Min(1, Math.Max(0, (_tourT - 0.8) / 1.5));
-                if (cs != null && cs.Do != "pick" && cap > 0.05 && TourCaption.Length > 0)
+                float cap; var lines = TourLines(out cap);
+                if (lines != null)
                 {
-                    // the story, and under it what is really in view and in focus now, written from what is there (this galaxy's
-                    // own name and kind, this star, this world, this mineral, this atom), so every run tells its own journey
-                    var lines = new List<string> { TourCaption };
-                    var now = _matterScale > 0 || _spaceScale > 0 ? MatterCard() : (_tKind >= 0 ? Card() : null);
-                    if (now != null && now.Count > 0) lines.Add("now: " + now[0] + (now.Count > 1 ? ", " + now[1] : ""));
                     _hud.DrawBarText(_meshes, lines, w * 0.3, w, h, 0.1f, cap);          // in the lower bar, to the right of the scale, across its width (it had been held above two thirds of the screen: a paragraph over the middle of the view)
                 }
                 _gpu.ClearDepth();                                                     // the cards and the frames a second on top of the bars
                 // what is in view and in focus, written as you go, just below the top bar
                 // (the matter's card is drawn once, at the left edge, on the tour as off it: a second drawing here drew over the first, a garble)
             }
-            else if (_pausedTour != null)
+            else if (_pausedTour != null && OwnTexts)
             {
                 // a tour you took the controls from, or one that has ended: it says so, why, and how to go on
-                var lines = new List<string>();
-                if (_pausedWhy == null) { lines.Add("The tour is over"); lines.Add("R: watch it again    Backspace: close this"); }
-                else
-                {
-                    string at = _pausedAt < _pausedTour.Count ? _pausedTour[_pausedAt].Caption : "";
-                    lines.Add("Tour paused: " + _pausedWhy);
-                    if (at.Length > 0) lines.Add("at: " + at);
-                    lines.Add("T: carry on    R: start again    Backspace: close this");
-                }
+                float cap0; var lines = TourLines(out cap0);
                 _hud.DrawBarText(_meshes, lines, w * 0.3, w, h, 0.12f, 1);             // (along the foot of the picture, never over its middle)
             }
-            if (Loading) { _gpu.ClearDepth(); _hud.DrawLoading(_meshes, w, h, _loadShare, _loadLines ?? new[] { "Making the universe" }); }   // (the start's loading screen over everything)
-            if (Settings.Get("show-fps", true))                                       // frames a second, top right (View > Show FPS)
+            if (Loading && OwnTexts) { _gpu.ClearDepth(); _hud.DrawLoading(_meshes, w, h, _loadShare, _loadLines ?? new[] { "Making the universe" }); }   // (the start's loading screen over everything)
+            if (Settings.Get("show-fps", true) && OwnTexts)                         // frames a second, top right (View > Show FPS)
             {
                 // and with it, when asked (View > Show GPU and CPU stats): the processor's and the card's time a frame, the
                 // processor's share of every core, the memory, the card's own memory and how busy it is; the card sized to its
                 // longest line and flush with the right edge
-                bool stats = Settings.Get("show-stats", true);
-                var sl = new List<string> { Window.Fps.ToString("0") + " FPS" + (stats && Window.Fps > 0 ? ", " + (1000 / Window.Fps).ToString("0.0") + " ms a frame" : "") };
-                if (stats) sl.AddRange(Stats.Lines);
+                var sl = StatsLines();
                 int longest = 0; foreach (var l in sl) longest = Math.Max(longest, l.Length); longest = Math.Min(longest, _hud.WrapAt);   // (the card wraps its lines: never wider than a wrapped line, else a long line pushed it left over the pick's card)
                 double spx = Math.Max(1, h / 540.0), scw = longest * 6.6 * spx + 12 * spx;
                 double sy0 = _tour != null ? h * 0.11 : 12 * Math.Max(1, h / 1080.0);
@@ -904,7 +912,7 @@ namespace Universe.Shell
                 if (!fills) _hud.DrawRing(_meshes, msx, msy, rpx, w, h);
                 // its card at the left edge, under the top, never over what you look at (beside the ring it sat across the middle of the
                 // view, a wall of text over the hole); on the tour too, where the caption at the foot says what the shot is and the card what the thing is
-                if (_hud.Visible && !_matterCardDrawn) _hud.DrawCard(_meshes, Card(), 24 * Math.Max(1, h / 1080.0), _tour != null ? h * 0.11 : 72 * Math.Max(1, h / 1080.0), w, h);   // (one card at a time: when the matter's is up, the world's waits; on the tour below its top bar)
+                if (_hud.Visible && !_matterCardDrawn && OwnTexts) _hud.DrawCard(_meshes, Card(), 24 * Math.Max(1, h / 1080.0), _tour != null ? h * 0.11 : 72 * Math.Max(1, h / 1080.0), w, h);   // (one card at a time: when the matter's is up, the world's waits; on the tour below its top bar)
             }
             DrawMarks(w, h, _markDt);   // the waypoints and the bookmark note (UniverseView.Bookmarks.cs)
         }
@@ -939,7 +947,7 @@ namespace Universe.Shell
             if (_ground != null && _spaceScale <= 0 && _matterScale <= 0) d = Math.Max(1e-30, Math.Min(d, AboveGround() / Units.Km(1)));
             double viewKm = 2 * d * Math.Tan(0.45) * w / (double)Math.Max(1, h);
             _gpu.ClearDepth();
-            _hud.Draw(_meshes, viewKm / Math.Max(1, w), w, h);
+            _viewKmNow = viewKm; if (OwnTexts) _hud.Draw(_meshes, viewKm / Math.Max(1, w), w, h);
         }
 
         private double[] _smallX, _smallY, _smallZ; private object _smallFor; private double _smallYrs, _smallMax; private bool _smallGrav;   // the small bodies' places, kept between the times they are worked out
@@ -968,6 +976,8 @@ namespace Universe.Shell
             return _webMatch;
         }
         private readonly List<KeyValuePair<double, int>> _nebNear = new List<KeyValuePair<double, int>>(), _galOrder = new List<KeyValuePair<double, int>>(); private readonly Dictionary<int, double[]> _nebAt = new Dictionary<int, double[]>();
+        // how much brighter than white a star's own surface is drawn, close in (the picture is in real light: the glow and the curve carry it)
+        private const float StarSurfaceLight = 6f;
         private void DrawPoints(UploadBuffer buf, int count, Mat4 vp, Vec3 right, Vec3 up, float sizeScale, float minSize, int w, int h, double time, float maxSize = 0, float bright = 1, float style = 2, float holeK = 0, float holeMode = 0, float hx = 0, float hy = 0, float hz = 0, float drift = 0, int perRecord = 0, float turn = 0, float turnRadius = 0)
         {
             if (buf == null || count <= 0) return;
@@ -982,7 +992,7 @@ namespace Universe.Shell
             if (holeK > 0) { c[33] = holeK; c[35] = holeMode; c[43] = 0; c[44] = hx; c[45] = hy; c[46] = hz; c[47] = !Flown ? 0 : (float)Math.Max(1e-3, _lastDrawTime - _gravityOffWatch); c[19] = !Flown ? 0 : (float)Math.Max(0, OffWatchFlight); }   // (gravity off: the watched seconds since, so its parts fly straight on)   // a feeding black hole's parts: moved on the card in its own frame (the pace, which part, where the camera is in that frame)
             if (turn != 0) { c[23] = turn; c[19] = turnRadius; }   // (a disc galaxy turning: Pipeline.cs up.w, right.w)
             if (perRecord > 0) { c[41] = 1; c[42] = perRecord; count *= perRecord; }   // (each record grown into its points on the card)
-            _dots.Draw(buf, count, c, 0, 0, w, h);
+            _dots.Draw(buf, count, c, 0, 0, w, h, perRecord > 0 ? (int)perRecord : 1);   // (the drawer holds the records, not the grown points, to the buffer)
         }
 
     }

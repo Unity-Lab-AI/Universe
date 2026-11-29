@@ -35,6 +35,23 @@ namespace Universe.Shell
             return n / (double)NearStars * RealStars / (cellSize * cellSize * cellSize);
         }
 
+        // the nearest real stars put in motion by gravity on the world's tick (sim/RegionSims.cs): the 2,000 nearest you, each a slot the
+        // drawing reads its wander from (by its place in the local list: no lookup per star per frame)
+        private int[] _regionOf = new int[0];
+        private void OpenRegion(double lx, double ly, double lz)
+        {
+            int n = _localCount; if (_regionOf.Length < n) _regionOf = new int[Math.Max(n, 1024)];
+            for (int k = 0; k < n; k++) _regionOf[k] = -1;
+            if (n == 0 || _near < 0) { Region.Close(); return; }
+            var order = new int[n]; var d2 = new double[n];
+            for (int k = 0; k < n; k++) { var s = _localList[k]; double dx = s.X + _localOX - lx, dy = s.Y + _localOY - ly, dz = s.Z + _localOZ - lz; d2[k] = dx * dx + dy * dy + dz * dz; order[k] = k; }
+            Array.Sort(d2, order);                                                            // (nearest first; ties in the list's own order)
+            int m = Math.Min(Universe.Sim.RegionSims.MostStars, n); var ids = new long[m]; var xs = new double[m]; var ys = new double[m]; var zs = new double[m];
+            for (int i = 0; i < m; i++) { int k = order[i]; var s = _localList[k]; ids[i] = _localId[k]; xs[i] = s.X + _localOX; ys[i] = s.Y + _localOY; zs[i] = s.Z + _localOZ; _regionOf[k] = i; }
+            var g = _galaxies[_near]; double kpcPerUnit = g.Scale * Units.LightYearsPerUnit / 3261.56;
+            Region.Open(World, World.Open(World.Root, FrameKind.Galaxy, _near), ids, xs, ys, zs, kpcPerUnit);
+        }
+
         // refresh the local stars when the camera moves into another cube
         private void LocalStars()
         {
@@ -80,6 +97,7 @@ namespace Universe.Shell
             }
             _localCells.Clear(); foreach (var kv in keep) _localCells[kv.Key] = kv.Value;
             _localCount = _localList.Count;
+            OpenRegion(lx, ly, lz);
             // the stars that have died in supernovae (this galaxy's, back a hundred thousand years): each blast is at the star nearest
             // it here (within a few light-years), and that star is gone: not drawn, no system opens at it; what stands there is the
             // neutron star or black hole it left, among the bodies round you, its worlds gone with it

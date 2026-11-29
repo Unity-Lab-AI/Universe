@@ -39,9 +39,20 @@ namespace Universe.Core
         public void Count(long tick, string kind, long n, params WorldValue[] key)
         {
             Mark(tick); if (n == 0) return;
-            string k = kind + "|" + string.Join("|", Array.ConvertAll(key ?? new WorldValue[0], v => v.Kind + ":" + v.ToString()));
+            string k = TallyKey(kind, key ?? new WorldValue[0]);
             Tally t; if (!_tallies.TryGetValue(k, out t)) { t = new Tally { Kind = kind, Key = key ?? new WorldValue[0] }; _tallies[k] = t; _tallyOrder.Add(t); }
             t.Count += n;
+        }
+        // a key no two different tallies can share: each value its kind and its exact bits, text with its length before it
+        private static string TallyKey(string kind, WorldValue[] key)
+        {
+            var b = new System.Text.StringBuilder(); b.Append(kind.Length).Append(':').Append(kind);
+            foreach (var v in key)
+            {
+                b.Append((char)('0' + (int)v.Kind));
+                switch (v.Kind) { case WorldValue.Kinds.Long: b.Append(v.L.ToString("X16")); break; case WorldValue.Kinds.Double: b.Append(BitConverter.DoubleToInt64Bits(v.D).ToString("X16")); break; case WorldValue.Kinds.Id: b.Append(v.Id.ToString("X16")); break; default: string s = v.S ?? ""; b.Append(s.Length).Append(':').Append(s); break; }
+            }
+            return b.ToString();
         }
         private void Mark(long tick)
         {
@@ -54,6 +65,13 @@ namespace Universe.Core
         {
             if (kind == "*") { _hearAll.Add(to); return; }
             List<Action<WorldEvent>> l; if (!_hear.TryGetValue(kind, out l)) _hear[kind] = l = new List<Action<WorldEvent>>(); l.Add(to);
+        }
+
+        // one listener failing never stops the others, nor the world (which has already moved on): it is written to the log
+        private static void Tell(Action<WorldEvent> h, WorldEvent e)
+        {
+            try { h(e); }
+            catch (Exception x) { try { Universe.Program.WriteLog("an event listener failed on " + e.Kind + " · " + x.GetType().Name + ": " + x.Message); } catch { } }
         }
 
         /// <summary>Ends the tick: the counted ones join the rest, and all of them go to whoever hears them. What a listener does with
@@ -70,8 +88,8 @@ namespace Universe.Core
             foreach (var e in done)
             {
                 List<Action<WorldEvent>> l;
-                if (_hear.TryGetValue(e.Kind, out l)) foreach (var h in l) h(e);
-                foreach (var h in _hearAll) h(e);
+                if (_hear.TryGetValue(e.Kind, out l)) foreach (var h in l) Tell(h, e);
+                foreach (var h in _hearAll) Tell(h, e);
             }
             return done;
         }

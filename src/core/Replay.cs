@@ -89,7 +89,7 @@ namespace Universe.Core
         public bool PlayInto(Func<ulong, WorldState> make, out WorldState world, out ulong hash)
         {
             world = make(Seed);
-            foreach (var c in Commands) world.Commands.Add(new Command { Tick = c.Tick, Player = c.Player, Seq = c.Seq, Kind = c.Kind, Args = c.Args });
+            foreach (var c in Commands) world.Commands.Add(new Command { Tick = c.Tick, Player = c.Player, Seq = c.Seq, Kind = c.Kind, Args = c.Args, AppliedAt = c.AppliedAt });   // (each dealt with at the tick it was the first time: a late one is late again)
             while (world.Tick < EndTick) world.Step();
             hash = WorldHash.Of(world);
             return hash == EndHash;

@@ -43,10 +43,14 @@ namespace Universe.Core
     {
         public long Tick; public int Player; public long Seq; public string Kind; public WorldValue[] Args = new WorldValue[0];
         internal long Arrived;   // (the order it was handed in: breaks a tie of two with the same tick, player and seq, the same on a replay)
-        public void Write(BinaryWriter o) { o.Write(Tick); o.Write((byte)Player); o.Write(Seq); o.Write(Kind ?? ""); o.Write((ushort)Args.Length); foreach (var a in Args) a.Write(o); }
+        /// <summary>The tick the world dealt with it (applied or refused); long.MinValue until then. Kept in the history and the replay, so
+        /// a command that came late (after its tick, as a far player's may) is dealt with at the same tick, and refused the same way, on a replay.</summary>
+        public long AppliedAt = long.MinValue;
+        internal long Due { get { return AppliedAt != long.MinValue ? AppliedAt : Tick; } }
+        public void Write(BinaryWriter o) { o.Write(Tick); o.Write((byte)Player); o.Write(Seq); o.Write(AppliedAt); o.Write(Kind ?? ""); o.Write((ushort)Args.Length); foreach (var a in Args) a.Write(o); }
         public static Command Read(BinaryReader r)
         {
-            var c = new Command { Tick = r.ReadInt64(), Player = r.ReadByte(), Seq = r.ReadInt64(), Kind = r.ReadString() };
+            var c = new Command { Tick = r.ReadInt64(), Player = r.ReadByte(), Seq = r.ReadInt64(), AppliedAt = r.ReadInt64(), Kind = r.ReadString() };
             int n = r.ReadUInt16(); c.Args = new WorldValue[n]; for (int i = 0; i < n; i++) c.Args[i] = WorldValue.Read(r);
             return c;
         }
@@ -84,8 +88,7 @@ namespace Universe.Core
         public bool Add(Command c)
         {
             if (c == null) return false;
-            lock (_waiting) { c.Arrived = _arrivals++; _waiting.Add(c); }
-            return c.Tick >= Now;
+            lock (_waiting) { c.Arrived = _arrivals++; _waiting.Add(c); return c.Tick >= Now; }
         }
 
         /// <summary>Applies every command for this tick, in (tick, player, seq) order, and moves the world on to the next tick. Each one
@@ -96,20 +99,26 @@ namespace Universe.Core
             List<Command> now = new List<Command>();
             lock (_waiting)
             {
-                for (int i = _waiting.Count - 1; i >= 0; i--) if (_waiting[i].Tick <= tick) { now.Add(_waiting[i]); _waiting.RemoveAt(i); }
+                for (int i = _waiting.Count - 1; i >= 0; i--) if (_waiting[i].Due <= tick) { now.Add(_waiting[i]); _waiting.RemoveAt(i); }
             }
             now.Sort(Command.Order);
             foreach (var c in now)
             {
                 string why = Check(c, tick);
-                if (why == null) { _lastSeq[c.Player] = c.Seq; why = _kinds[c.Kind].Handle(c, events); }
-                _history.Add(c);
-                if (why != null) events.Emit(tick, "command.refused", WorldValue.Of(c.ToString()), WorldValue.Of(why));
+                if (why == null)
+                {
+                    _lastSeq[c.Player] = c.Seq;
+                    try { why = _kinds[c.Kind].Handle(c, events); }
+                    catch (Exception e) { why = "its handler failed: " + e.GetType().Name; }   // (a tick never half-applied: the command is refused and the tick goes on)
+                }
+                c.AppliedAt = tick; _history.Add(c);
+                if (why != null) events.Emit(tick, "command.refused", WorldValue.Of(c.Tick), WorldValue.Of((long)c.Player), WorldValue.Of(c.Seq), WorldValue.Of(c.Kind ?? ""), WorldValue.Of(why));   // (typed: the UI finds the button that sent it by player and seq)
             }
             Now = tick + 1;
         }
         private string Check(Command c, long tick)
         {
+            if (c.Player < 0 || c.Player > 7) return "no such player (" + c.Player + "): players are 0 to 7";
             if (c.Tick < tick) return "it came after its tick (" + c.Tick + ") had passed";
             Kind k; if (c.Kind == null || !_kinds.TryGetValue(c.Kind, out k)) return "no such command";
             if (c.Args.Length != k.Schema.Length) return "it takes " + k.Schema.Length + " arguments, not " + c.Args.Length;

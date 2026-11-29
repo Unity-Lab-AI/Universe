@@ -239,10 +239,10 @@ namespace Universe.Gen
             {
                 // ang runs evenly with time (the mean anomaly): Kepler's equation gives where on its ellipse that puts it, fast
                 // at its closest point, slow at its farthest; its distance from what it circles follows
-                double e = Math.Min(0.95, Math.Max(0, Ecc)), M = ang % (2 * Math.PI), E = M + e * Math.Sin(M);
-                for (int it = 0; it < 12; it++) { double dE = (E - e * Math.Sin(E) - M) / (1 - e * Math.Cos(E)); E -= dE; if (Math.Abs(dE) < 1e-12) break; }
-                double nu = 2 * Math.Atan2(Math.Sqrt(1 + e) * Math.Sin(E / 2), Math.Sqrt(1 - e) * Math.Cos(E / 2)), r = OrbitUnits * (1 - e * Math.Cos(E)), u = nu + Peri + PeriRate * (ang - Phase) / (2 * Math.PI);   // (its closest point turning on, by relativity, with each orbit)
-                double cu = Math.Cos(u), su = Math.Sin(u), cn = Math.Cos(Node), sn = Math.Sin(Node), ci = Math.Cos(Incl), si = Math.Sin(Incl);
+                double e = Math.Min(0.95, Math.Max(0, Ecc)), M = ang % (2 * Math.PI), E = M + e * DetMath.Sin(M);
+                for (int it = 0; it < 12; it++) { double dE = (E - e * DetMath.Sin(E) - M) / (1 - e * DetMath.Cos(E)); E -= dE; if (Math.Abs(dE) < 1e-12) break; }
+                double nu = 2 * DetMath.Atan2(Math.Sqrt(1 + e) * DetMath.Sin(E / 2), Math.Sqrt(1 - e) * DetMath.Cos(E / 2)), r = OrbitUnits * (1 - e * DetMath.Cos(E)), u = nu + Peri + PeriRate * (ang - Phase) / (2 * Math.PI);   // (its closest point turning on, by relativity, with each orbit)
+                double cu = DetMath.Cos(u), su = DetMath.Sin(u), cn = DetMath.Cos(Node), sn = DetMath.Sin(Node), ci = DetMath.Cos(Incl), si = DetMath.Sin(Incl);
                 x = r * (cn * cu - sn * su * ci); y = r * su * si; z = r * (sn * cu + cn * su * ci);
             }
             public int Parent = -1; // index of the planet a moon circles
@@ -562,10 +562,10 @@ namespace Universe.Gen
         /// anomaly (times the mean motion for per year); y up from the system's plane, the same frame as <see cref="Body.At"/>.</summary>
         public static void OrbitState(double a, double e, double incl, double node, double peri, double m, out double x, out double y, out double z, out double vx, out double vy, out double vz)
         {
-            m %= 2 * Math.PI; double E = m + e * Math.Sin(m);
-            for (int it = 0; it < 10; it++) { double dE = (E - e * Math.Sin(E) - m) / (1 - e * Math.Cos(E)); E -= dE; if (Math.Abs(dE) < 1e-10) break; }
-            double cE = Math.Cos(E), sE = Math.Sin(E), q = Math.Sqrt(1 - e * e), px = a * (cE - e), py = a * q * sE, k = a / (1 - e * cE), pvx = -k * sE, pvy = k * q * cE;
-            double cw = Math.Cos(peri), sw = Math.Sin(peri), cn = Math.Cos(node), sn = Math.Sin(node), ci = Math.Cos(incl), si = Math.Sin(incl);
+            e = Math.Max(0, Math.Min(0.9999, e)); m %= 2 * Math.PI; double E = e > 0.8 ? Math.PI : m + e * DetMath.Sin(m);   // (a bound orbit only; a long thin one started at its far end, where Newton always settles)
+            for (int it = 0; it < 30; it++) { double dE = (E - e * DetMath.Sin(E) - m) / (1 - e * DetMath.Cos(E)); if (double.IsNaN(dE) || double.IsInfinity(dE)) break; E -= dE; if (Math.Abs(dE) < 1e-10) break; }
+            double cE = DetMath.Cos(E), sE = DetMath.Sin(E), q = Math.Sqrt(1 - e * e), px = a * (cE - e), py = a * q * sE, k = a / (1 - e * cE), pvx = -k * sE, pvy = k * q * cE;
+            double cw = DetMath.Cos(peri), sw = DetMath.Sin(peri), cn = DetMath.Cos(node), sn = DetMath.Sin(node), ci = DetMath.Cos(incl), si = DetMath.Sin(incl);
             double ux = px * cw - py * sw, uy = px * sw + py * cw, wx = pvx * cw - pvy * sw, wy = pvx * sw + pvy * cw;
             x = cn * ux - sn * uy * ci; y = uy * si; z = sn * ux + cn * uy * ci;
             vx = cn * wx - sn * wy * ci; vy = wy * si; vz = sn * wx + cn * wy * ci;

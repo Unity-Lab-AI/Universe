@@ -609,7 +609,7 @@ namespace Universe.Shell
                             }
                             double d2 = Math.Max(1e-30, wx * wx + wy * wy + wz * wz), lum = now >= 0 && now < _kinds.Count ? _kinds[now].Lum : born >= 0 && born < _kinds.Count && now == born ? _kinds[born].Lum : 0;
                             double mag = -26.74 - 2.5 * Math.Log10(Math.Max(1e-60, lum * au * au / d2));
-                            float kb = lf * (float)Math.Min(1, Math.Pow(10, -0.2 * (mag + 1)));
+                            float kb = lf * (float)Math.Min(64, Math.Pow(10, -0.2 * (mag + 1)));   // (by its real brightness: up to white at magnitude -1, and past it into the glow for the brightest, drawn in real light)
                             if (now >= 0 && now < _kinds.Count) { double sw = KindSwell(_kinds[now]); if (sw > 1) { v.Size *= (float)sw; kb *= (float)(1 / (sw * sw)); } }   // (gravity off: blown apart by its own pressure, bigger and thinner)
                             v.R *= kb; v.G *= kb; v.B *= kb; if (_localDead.Contains(k)) { v.R = 0; v.G = 0; v.B = 0; } _localDrawn[k] = v;   // (a star that died in a supernova: gone)
                         }
@@ -708,7 +708,7 @@ namespace Universe.Shell
                     int n = _starSurf.Draw(toEye, time, _starSurfVerts, 0);
                     _surfBuf.Write(_starSurfVerts, n);
                     var m = Mat4.Identity; m.M11 = m.M22 = m.M33 = (float)R; m.M41 = (float)-_ox; m.M42 = (float)-_oy; m.M43 = (float)-_oz;
-                    DrawPoints(_surfBuf, n, m * vp, right, up, 1f, 0f, w, h, time, 0, swellDim);
+                    DrawPoints(_surfBuf, n, m * vp, right, up, 1f, 0f, w, h, time, 0, swellDim * StarSurfaceLight);   // (its photosphere far brighter than white, as it is: it glows and glares past its edge)
                     DrawPoints(_coronaBuf, _starCorona.Length, m * vp, right, up, 1f, 0f, w, h, time, 0, swellDim);
                     { int nf = Flares(toEye); if (nf > 0) { if (_flareBuf == null) _flareBuf = new UploadBuffer(_gpu.Device, 64L * Stride); _flareBuf.Write(_flareV, nf); DrawPoints(_flareBuf, nf, m * vp, right, up, 1f, 0f, w, h, time, 0, swellDim); } }   // (its flares, where they face you: UniverseView.Lives.cs)
                 }
@@ -968,6 +968,8 @@ namespace Universe.Shell
             return _webMatch;
         }
         private readonly List<KeyValuePair<double, int>> _nebNear = new List<KeyValuePair<double, int>>(), _galOrder = new List<KeyValuePair<double, int>>(); private readonly Dictionary<int, double[]> _nebAt = new Dictionary<int, double[]>();
+        // how much brighter than white a star's own surface is drawn, close in (the picture is in real light: the glow and the curve carry it)
+        private const float StarSurfaceLight = 6f;
         private void DrawPoints(UploadBuffer buf, int count, Mat4 vp, Vec3 right, Vec3 up, float sizeScale, float minSize, int w, int h, double time, float maxSize = 0, float bright = 1, float style = 2, float holeK = 0, float holeMode = 0, float hx = 0, float hy = 0, float hz = 0, float drift = 0, int perRecord = 0, float turn = 0, float turnRadius = 0)
         {
             if (buf == null || count <= 0) return;

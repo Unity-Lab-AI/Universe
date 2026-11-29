@@ -29,7 +29,7 @@ namespace Universe.Sim
         /// <summary>How many times more rock is flying about than today: high while the system is young.</summary>
         public static double Bombardment(double age) { return 1 + 300 * Math.Exp(-age / 1.5e8); }
 
-        public void Advance(PlanetCore core, PlanetLife life)
+        public void Advance(PlanetCore core, IWorldLife life)
         {
             if (_age < 0) { _age = core.Age; return; }
             double years = core.Age - _age; _age = core.Age;
@@ -63,7 +63,7 @@ namespace Universe.Sim
             return k - 1;
         }
 
-        private void Harm(int size, PlanetLife life)
+        private void Harm(int size, IWorldLife life)
         {
             var d = new Vec3(_rng.Gaussian(), _rng.Gaussian(), _rng.Gaussian()).Normalized;
             if (CraterKm[size] > 0) { Craters.Add(new double[] { d.X, d.Y, d.Z, CraterKm[size] }); if (Craters.Count > 60) { int least = 0; for (int q = 1; q < Craters.Count; q++) if (Craters[q][3] < Craters[least][3]) least = q; Craters.RemoveAt(least); } }   /* the smallest wear away first */

@@ -26,7 +26,7 @@ namespace Universe.Sim
 
         /// <summary>Works out every region's weather at the planet's age. <paramref name="seasonPhase"/>: 0 to 1 through the year,
         /// or a negative number when time runs too fast for seasons to show.</summary>
-        public void Update(PlanetLife life, PlanetAir air, double age, bool hasWater, double seasonPhase)
+        public void Update(PlanetRegions life, PlanetAir air, double age, bool hasWater, double seasonPhase)
         {
             double tw = 2 * Math.PI;
             IceAgeK = 2.5 * Math.Sin(tw * age / 100000) + 1.2 * Math.Sin(tw * age / 41000) + 0.8 * Math.Sin(tw * age / 23000);

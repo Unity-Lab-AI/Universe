@@ -274,7 +274,7 @@ namespace Universe.Shell
                     if (_seaBodies != null && _seaBodies.Here.Length > 0) names.Insert(0, _seaBodies.Here);
                     where += " · in the water around you: " + string.Join(", ", names.ToArray());
                 }
-                if (_core != null) where += " · PLANET: " + _core.Describe() + (_plates != null && _core.Plates ? ", " + _plates.Describe() : "") + (_air != null ? " · " + _air.Describe() : "") + (_weather != null ? ", " + _weather.Describe() : "") + (_surface != null ? ", " + _surface.Describe(_life) : "") + (_impacts != null ? ", " + _impacts.Describe() + ", " + _normal.Craters.Count + " craters on the ground (changed " + _normal.Swaps + " times" + (_normal.ChangeTerms != null ? ", " + _normal.ChangeTermCount.ToString("N0") + " wavelet terms for " + (12 * Universe.Gen.PlanetTerrain.ChangeGrid * Universe.Gen.PlanetTerrain.ChangeGrid).ToString("N0") + " cells" : "") + ")" : "") + (_time < _coreNewsUntil ? " · NEWS: " + _coreNews : "");
+                if (_core != null) where += " · PLANET: " + _core.Describe() + (_plates != null && _core.Plates ? ", " + _plates.Describe() : "") + (_air != null ? " · " + _air.Describe() : "") + (_weather != null ? ", " + _weather.Describe() : "") + (_surface != null ? ", " + _surface.Describe() : "") + (_impacts != null ? ", " + _impacts.Describe() + ", " + _normal.Craters.Count + " craters on the ground (changed " + _normal.Swaps + " times" + (_normal.ChangeTerms != null ? ", " + _normal.ChangeTermCount.ToString("N0") + " wavelet terms for " + (12 * Universe.Gen.PlanetTerrain.ChangeGrid * Universe.Gen.PlanetTerrain.ChangeGrid).ToString("N0") + " cells" : "") + ")" : "") + (_time < _coreNewsUntil ? " · NEWS: " + _coreNews : "");
                 if (_life != null)
                 {
                     where += " · LIFE: " + (_life.Sparks == 0 ? "none yet (L: lightning, the first spark is free)" :
@@ -331,7 +331,7 @@ namespace Universe.Shell
             var scales = (double[])_shapeScales.Clone();
             _plates.MovedYears = _shapeMoved;
             _normal.SeaDropKm = _shapeSea;
-            _normal.MountainScale = (x, y, z) => scales[Universe.Sim.PlanetLife.RegionAt(x, y, z)];
+            _normal.MountainScale = (x, y, z) => scales[Universe.Sim.PlanetRegions.RegionAt(x, y, z)];
             var newCraters = new System.Collections.Generic.List<double[]>(); foreach (var c in _impacts.Craters) if (c[3] >= 8) newCraters.Add(c);
             _normal.Craters = newCraters;
             _normal.BakeChanges();                                                   // the changes become wavelet terms
@@ -394,9 +394,9 @@ namespace Universe.Shell
                 _life.WarmerK = _air.TempK - 288; _life.Oxygen = _air.O2;
                 if (_weather == null) { _weather = new Universe.Sim.PlanetWeather(_life.RegionCount, _terrain.Traits.Tides); /* a locked world has almost no tides */ _life.Weather = _weather; Universe.Core.Chunk lw; if (_loaded.TryGetValue("WTHR", out lw)) _weather.Load(lw); }
                 double yps = _life.YearsPerSecond;
-                _weather.Update(_life, _air, _core.Age, _terrain.HasWater, yps < 3 ? (_core.Age % 1.0) : -1);
+                _weather.Update(_life.Grid, _air, _core.Age, _terrain.HasWater, yps < 3 ? (_core.Age % 1.0) : -1);
                 if (_weather.Events.Length > 0) { _coreNews = _weather.Events; _coreNewsUntil = _time + 8; }
-                if (_surface == null) { var tt2 = _normal; _surface = new Universe.Sim.PlanetSurface(_life, _plates, (x, y, z) => tt2.GroundAt(x, y, z), Universe.Core.DetMath.Hash(_terrain.GrainSeed, 0x31337UL)); _life.Surface = _surface; Universe.Core.Chunk ls; if (_loaded.TryGetValue("SURF", out ls)) _surface.Load(ls); }
+                if (_surface == null) { var tt2 = _normal; _surface = new Universe.Sim.PlanetSurface(_life.Grid, _plates, (x, y, z) => tt2.GroundAt(x, y, z), Universe.Core.DetMath.Hash(_terrain.GrainSeed, 0x31337UL)); _life.Surface = _surface; Universe.Core.Chunk ls; if (_loaded.TryGetValue("SURF", out ls)) _surface.Load(ls); }
                 _surface.Advance(_core, _life, _weather);
                 if (_impacts == null) { _impacts = new Universe.Sim.PlanetImpacts(Universe.Core.DetMath.Hash(_terrain.GrainSeed, 0x993UL)); Universe.Core.Chunk li; if (_loaded.TryGetValue("IMPC", out li)) _impacts.Load(li); }
                 _impacts.Advance(_core, _life);

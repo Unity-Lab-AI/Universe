@@ -1,0 +1,119 @@
+# Universe content · views: the one camera's ladder of scales, from the cosmic web down to the quarks, and the views it passes through
+# Top-100 list 97 (camera views and zoom levels). Taken from the engine itself: every range is where the program changes what it
+#   draws (src/shell/UniverseView*.cs, src/shell/MatterView.cs TopKm, OverlayKm, AtomSpacing, Nucleon, KnownKm, PlanckKm, BottomKm;
+#   src/gen/SpaceGen.cs Units: one galaxy unit is 50,000 light-years). Ranges are the camera's view across, in metres, largest first.
+# The camera is one: it never cuts from one view to another, it only goes nearer or farther. Spec: docs/CONTENT-FORMAT.md
+
+# ── The scales (one camera, nearer and nearer) ──
+
+@view universe
+name: The universe
+from-m: 1e27
+to-m: 1e24
+shows: the cosmic web, its filaments and voids glowing with the light of the galaxies along them; the universe's own mesh
+
+@view galaxy-cluster
+name: Galaxy groups and clusters
+from-m: 1e24
+to-m: 5e21
+shows: galaxies as glows gathered in groups and clusters along the web; colliding galaxies
+
+@view galaxy
+name: A galaxy
+from-m: 5e21
+to-m: 1e19
+shows: one galaxy's own stars, arms, bulge, nebulae, clusters and the black hole at its heart (one galaxy unit, 50,000 light-years, is its radius)
+
+@view stellar-neighbourhood
+name: Among the stars
+from-m: 1e19
+to-m: 1e15
+shows: the stars round you, each a point of its own colour; nebulae near you as clouds of their own gas; supernovae and their remnants
+
+@view system
+name: A star system
+from-m: 1e15
+to-m: 1e10
+shows: the star, its planets and moons on their orbits under live gravity, belts, comets and the Oort cloud
+
+@view body
+name: A world from space
+from-m: 1e10
+to-m: 1e5
+shows: one planet, moon, star or small body whole, its air and clouds, its rings, its night side
+
+@view ground
+name: The ground
+from-m: 1e5
+to-m: 1e-2
+shows: the world's own ground under its sky: land, seas, ice, mountains and craters, worked out from its plates and weather
+
+@view grain
+name: Grains
+from-m: 1e-2
+to-m: 3e-6
+shows: the ground's grains growing from specks (they begin to show 1 cm up) to stones of their own minerals
+
+@view crystal
+name: A crystal's face
+from-m: 3e-6
+to-m: 1e-9
+shows: one grain's face, its mineral's crystal lattice coming into view (the matter view takes over 3 micrometres up)
+
+@view molecule
+name: Molecules and atoms in their places
+from-m: 1e-9
+to-m: 2.5e-13
+shows: the atoms of the lattice and of the air's molecules, about 0.25 nanometres apart in a crystal, each its own element
+
+@view atom
+name: An atom
+from-m: 2.5e-13
+to-m: 1e-14
+shows: one atom: its electrons' clouds round a nucleus far too small to see yet
+
+@view nucleus
+name: A nucleus
+from-m: 1e-14
+to-m: 1e-15
+shows: the protons and neutrons of the nucleus, each about 0.85 femtometres across; its decay, as it comes
+
+@view quark
+name: Quarks
+from-m: 1e-15
+to-m: 1e-19
+shows: the three quarks of each proton and neutron, and the field between them
+
+@view unknown
+name: Past what is known
+from-m: 1e-19
+to-m: 1.6e-35
+shows: below a ten-thousandth of a proton nothing has been measured: the view goes on, saying so, down to the Planck length
+
+@view floor
+name: The floor
+from-m: 1.6e-35
+to-m: 1e-287
+shows: past the Planck length, where the laws we have give out; the camera can still go, and says there is nothing known to show
+
+# ── The views (where the one camera is, and what it is looking at) ──
+
+@view universe-view
+name: The universe view
+range: universe to the ground
+shows: the whole ladder from the cosmic web to a world's ground in one unbroken camera (the game's main view)
+
+@view deep-view
+name: The deep view
+range: a galaxy to its star systems
+shows: one galaxy opened up: its structures, its core's black hole, its star systems, entered from the universe view
+
+@view planet-view
+name: The planet view
+range: a world from space to its ground
+shows: one world and everything running on it: its inside, plates, air, weather, ground, impacts (and in DNA-AND, its life)
+
+@view matter-view
+name: The matter view
+range: the grains to the floor
+shows: matter itself under the ground and in the air: grains, crystals, molecules, atoms, nuclei, quarks, and past them

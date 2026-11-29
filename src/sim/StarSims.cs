@@ -8,7 +8,7 @@ using Universe.Core;
 
 namespace Universe.Sim
 {
-    internal sealed class StarSims : ITickSim
+    internal sealed class StarSims : ISavedSim
     {
         private readonly SortedDictionary<ulong, StarBurn> _open = new SortedDictionary<ulong, StarBurn>();   // by frame id: the same order everywhere
         private readonly Dictionary<ulong, double> _birth = new Dictionary<ulong, double>();                   // each open star's age when the world began

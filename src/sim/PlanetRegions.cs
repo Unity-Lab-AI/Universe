@@ -20,7 +20,7 @@ namespace Universe.Sim
             for (int i = 0; i < Count; i++)
             {
                 double y = 1 - 2 * (i + 0.5) / Count, r = Math.Sqrt(1 - y * y), th = i * 2.399963229728653;
-                PX[i] = Math.Cos(th) * r; PY[i] = y; PZ[i] = Math.Sin(th) * r;
+                PX[i] = Universe.Core.DetMath.Cos(th) * r; PY[i] = y; PZ[i] = Universe.Core.DetMath.Sin(th) * r;
             }
             for (int i = 0; i < Count; i++)
             {
@@ -42,12 +42,12 @@ namespace Universe.Sim
             // is measured alone, so anything the ground sets up on first use is ready before the workers start
             var gs = new double[S];
             Func<int, double> spotY = k => 1 - 2 * (k + 0.5) / S;
-            Action<int, double[]> spot = (k, xyz) => { double y = spotY(k), r = Math.Sqrt(1 - y * y), th = k * 2.399963229728653; xyz[0] = Math.Cos(th) * r; xyz[1] = y; xyz[2] = Math.Sin(th) * r; };
+            Action<int, double[]> spot = (k, xyz) => { double y = spotY(k), r = Math.Sqrt(1 - y * y), th = k * 2.399963229728653; xyz[0] = Universe.Core.DetMath.Cos(th) * r; xyz[1] = y; xyz[2] = Universe.Core.DetMath.Sin(th) * r; };
             { var p0 = new double[3]; spot(0, p0); gs[0] = groundAt(p0[0], p0[1], p0[2]); }
             Jobs.For(S - 1, j => { var p = new double[3]; spot(j + 1, p); gs[j + 1] = groundAt(p[0], p[1], p[2]); });
             for (int k = 0; k < S; k++)
             {
-                double y = spotY(k), r = Math.Sqrt(1 - y * y), th = k * 2.399963229728653, x = Math.Cos(th) * r, z = Math.Sin(th) * r;
+                double y = spotY(k), r = Math.Sqrt(1 - y * y), th = k * 2.399963229728653, x = Universe.Core.DetMath.Cos(th) * r, z = Universe.Core.DetMath.Sin(th) * r;
                 int i = RegionAt(x, y, z); double g = gs[k];
                 Wet[i] += g < 0 ? 1 : Math.Max(0, 0.5 - g * 0.2);          // seas are wet; low land is damp, high land is dry
                 Warm[i] += 1 - Math.Abs(y) - Math.Max(0, g) * 0.06;        // warm at the middle, cold at the poles and on mountains

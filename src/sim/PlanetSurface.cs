@@ -57,14 +57,14 @@ namespace Universe.Sim
                 // wearing down: rain and ice grind the high ground; exact for any length of step
                 double rate = 1.5e-8 * (0.3 + wx.Rain[i]) * (1 + 2 * wx.Ice[i]);
                 double before = ReliefKm[i];
-                ReliefKm[i] *= Math.Exp(-rate * years);
+                ReliefKm[i] *= Universe.Core.DetMath.Exp(-rate * years);
                 double wornKm = before - ReliefKm[i];
                 // soil: worn rock turns to soil, faster when warm and wet and under plants; steep, icy ground keeps little
                 double warm = Math.Max(0, Math.Min(1, (wx.TempC[i] + 5) / 30));
                 double plants = Math.Min(1, life.RegionProducers(i) / 50);
                 double make = 3e-5 * wx.Rain[i] * warm * (1 + 4 * plants);                 // metres a year
                 double keep = 3 / (1 + ReliefKm[i] * 1.5) * (1 - wx.Ice[i] * 0.9);        // how deep soil can get here
-                SoilM[i] = keep + (SoilM[i] - keep) * Math.Exp(-make * years / Math.Max(0.05, keep));
+                SoilM[i] = keep + (SoilM[i] - keep) * Universe.Core.DetMath.Exp(-make * years / Math.Max(0.05, keep));
                 // rivers carry what was worn off to the seas next door
                 double carried = wornKm + 1e-9 * years * wx.Rain[i];
                 int seas = 0; foreach (int j in _regions.Neighbours(i)) if (_regions.RegionSea(j) > 0.6) seas++;
@@ -72,7 +72,7 @@ namespace Universe.Sim
             }
             // the rock cycle: deep sediment is buried and pressed into stone
             for (int i = 0; i < n; i++)
-                if (MudM[i] > 1000) { double press = (MudM[i] - 1000) * (1 - Math.Exp(-years / 1e7)); MudM[i] -= press; StoneKm3 += press * 1e-3 * 5e5; }
+                if (MudM[i] > 1000) { double press = (MudM[i] - 1000) * (1 - Universe.Core.DetMath.Exp(-years / 1e7)); MudM[i] -= press; StoneKm3 += press * 1e-3 * 5e5; }
         }
 
         /// <summary>How tall a region's mountains stand now against how they began (0.2 to 3).</summary>

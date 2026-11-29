@@ -49,6 +49,9 @@ namespace Universe.Core
     /// <summary>A simulation that runs on the world's tick (the stars, and each sim as it comes onto the world): stepped once a tick, in
     /// the order it was added, after the tick's commands, by the tick's years.</summary>
     internal interface ITickSim { void Tick(WorldState w, long tick, double years); }
+    /// <summary>A tick simulation with state of its own: saved with the world, and folded into the world's hash, so a replay is exact
+    /// in it too.</summary>
+    internal interface ISavedSim : ITickSim { Chunk Save(); }
 
     /// <summary>The world: its seed, its laws, its tick, its frames, its commands and its events.</summary>
     internal sealed class WorldState
@@ -94,6 +97,8 @@ namespace Universe.Core
         private readonly List<ITickSim> _sims = new List<ITickSim>();
         /// <summary>Adds a simulation to the tick (each world makes the same ones in the same order, so a replay steps them alike).</summary>
         public void AddSim(ITickSim s) { if (s != null && !_sims.Contains(s)) _sims.Add(s); }
+        /// <summary>The simulations on the tick, in the order they step.</summary>
+        public IEnumerable<ITickSim> Sims { get { return _sims; } }
 
         public WorldState(ulong seed)
         {

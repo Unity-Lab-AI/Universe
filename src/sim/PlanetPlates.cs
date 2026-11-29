@@ -50,7 +50,7 @@ namespace Universe.Sim
             }
         }
 
-        private double[] RandomPoint() { double u = _rng.NextDouble() * 2 - 1, t = _rng.NextDouble() * Math.PI * 2, r = Math.Sqrt(1 - u * u); return new[] { Math.Cos(t) * r, u, Math.Sin(t) * r }; }
+        private double[] RandomPoint() { double u = _rng.NextDouble() * 2 - 1, t = _rng.NextDouble() * Math.PI * 2, r = Math.Sqrt(1 - u * u); return new[] { Universe.Core.DetMath.Cos(t) * r, u, Universe.Core.DetMath.Sin(t) * r }; }
 
         private static double[] Velocity(Plate pl, double[] p)
         {
@@ -72,7 +72,7 @@ namespace Universe.Sim
         private void Forward(Plate pl, double x, double y, double z, out double fx, out double fy, out double fz)
         {
             double ang = pl.Rate * MovedYears;
-            double c = Math.Cos(ang), s = Math.Sin(ang), k = pl.Ax * x + pl.Ay * y + pl.Az * z;
+            double c = Universe.Core.DetMath.Cos(ang), s = Universe.Core.DetMath.Sin(ang), k = pl.Ax * x + pl.Ay * y + pl.Az * z;
             fx = x * c + (pl.Ay * z - pl.Az * y) * s + pl.Ax * k * (1 - c);
             fy = y * c + (pl.Az * x - pl.Ax * z) * s + pl.Ay * k * (1 - c);
             fz = z * c + (pl.Ax * y - pl.Ay * x) * s + pl.Az * k * (1 - c);
@@ -101,7 +101,7 @@ namespace Universe.Sim
             share = 0.5 + 0.5 * band * band * (3 - 2 * band);
             var pl = Plates[a];
             double ang = -pl.Rate * MovedYears;                                      // turn back by the angle it has turned
-            double c = Math.Cos(ang), s = Math.Sin(ang), k = pl.Ax * x + pl.Ay * y + pl.Az * z;
+            double c = Universe.Core.DetMath.Cos(ang), s = Universe.Core.DetMath.Sin(ang), k = pl.Ax * x + pl.Ay * y + pl.Az * z;
             bx = x * c + (pl.Ay * z - pl.Az * y) * s + pl.Ax * k * (1 - c);
             by = y * c + (pl.Az * x - pl.Ax * z) * s + pl.Ay * k * (1 - c);
             bz = z * c + (pl.Ax * y - pl.Ay * x) * s + pl.Az * k * (1 - c);
@@ -113,7 +113,7 @@ namespace Universe.Sim
         private void Turn(Plate pl, double x, double y, double z, out double bx, out double by, out double bz)
         {
             double ang = -pl.Rate * MovedYears;
-            double c = Math.Cos(ang), s = Math.Sin(ang), k = pl.Ax * x + pl.Ay * y + pl.Az * z;
+            double c = Universe.Core.DetMath.Cos(ang), s = Universe.Core.DetMath.Sin(ang), k = pl.Ax * x + pl.Ay * y + pl.Az * z;
             bx = x * c + (pl.Ay * z - pl.Az * y) * s + pl.Ax * k * (1 - c);
             by = y * c + (pl.Az * x - pl.Ax * z) * s + pl.Ay * k * (1 - c);
             bz = z * c + (pl.Ax * y - pl.Ay * x) * s + pl.Az * k * (1 - c);
@@ -145,7 +145,7 @@ namespace Universe.Sim
             {
                 // the biggest earthquake in this stretch of time: counts fall tenfold for each step of magnitude, about one
                 // magnitude 8 a year on Earth; the largest possible is about 9.5. Crashing edges make the biggest.
-                double big = 8 + Math.Log10(years * act) - Math.Log10(-Math.Log(Math.Max(1e-12, _rng.NextDouble())));
+                double big = 8 + Universe.Core.DetMath.Log10(years * act) - Universe.Core.DetMath.Log10(-Universe.Core.DetMath.Log(Math.Max(1e-12, _rng.NextDouble())));
                 if (big >= 6.5)
                 {
                     var e = PickEdge(1, 0.6); var en = EdgeNow(e);
@@ -156,7 +156,7 @@ namespace Universe.Sim
             }
             // eruptions: VEI 6 about once a century, VEI 7 once in a thousand years, VEI 8 once in 50,000; more on a hotter world
             double rate8 = act / 50000.0, rate7 = act / 1000.0;
-            double p8 = 1 - Math.Exp(-years * rate8), p7 = 1 - Math.Exp(-years * rate7);
+            double p8 = 1 - Universe.Core.DetMath.Exp(-years * rate8), p7 = 1 - Universe.Core.DetMath.Exp(-years * rate7);
             if (_rng.NextDouble() < p8 || _rng.NextDouble() < p7)
             {
                 bool super = _rng.NextDouble() < p8 / Math.Max(1e-12, p7 + p8) || p8 > 0.5;

@@ -34,9 +34,9 @@ namespace Universe.Sim
         {
             // the greenhouse: Earth's whole greenhouse adds 33 K; carbon dioxide adds about 4 K per doubling, methane a little;
             // thicker air holds more heat, and water vapour boosts it once the seas are warm
-            double warm = 33 * Math.Pow(Math.Max(0.001, Pressure), 0.35) + 4.0 * Math.Log(Math.Max(1e-4, CO2), 2) + 0.6 * Math.Log(Math.Max(1e-3, CH4), 2);
+            double warm = 33 * Universe.Core.DetMath.Pow(Math.Max(0.001, Pressure), 0.35) + 4.0 * Universe.Core.DetMath.Log2(Math.Max(1e-4, CO2)) + 0.6 * Universe.Core.DetMath.Log2(Math.Max(1e-3, CH4));
             if (Runaway) warm += 400;
-            TempK = BaseK * Math.Pow(StarNow, 0.25) + warm - DarkK;
+            TempK = BaseK * Universe.Core.DetMath.Pow(StarNow, 0.25) + warm - DarkK;
         }
 
         /// <summary>Runs the air to the planet's new age. <paramref name="producers"/>: plant-like life on the planet (crowds),
@@ -59,7 +59,7 @@ namespace Universe.Sim
                 // the level where rain on rock takes out exactly what volcanoes put in; the air settles toward it over
                 // about 400,000 years, smoothly for any length of step
                 double eq = Balance(outgas, core.Plates);
-                CO2 = eq + (CO2 - eq) * Math.Exp(-years / 4e5);
+                CO2 = eq + (CO2 - eq) * Universe.Core.DetMath.Exp(-years / 4e5);
             }
             else CO2 = Step(CO2, outgas * years, 1e-4, 3e5);               // no liquid water to take it out: it only builds up
             // oxygen: made by plant-like life, used up by rock and volcano gases; it only builds once the sinks are filled
@@ -70,10 +70,10 @@ namespace Universe.Sim
             O2 = Math.Max(0, Math.Min(0.35, O2 + make - Math.Min(sink, O2 + make)));
             // methane: made by early microbes, destroyed quickly where there is oxygen
             double target = 1 + microbes * 0.02 / (1 + O2 * 400);
-            CH4 = target + (CH4 - target) * Math.Exp(-years / 1e4);
+            CH4 = target + (CH4 - target) * Universe.Core.DetMath.Exp(-years / 1e4);
             // air lost to space: very slow behind a magnetic shield, fast without one, faster on small worlds
             double loss = (core.Field > 0.05 ? 1e-12 : 1.5e-9) / Math.Max(0.1, core.Size * core.Size);
-            Pressure *= Math.Exp(-loss * years);
+            Pressure *= Universe.Core.DetMath.Exp(-loss * years);
             // the seas: boiling into a runaway greenhouse when too hot, freezing over when too cold
             Work();
             if (hasWater && !Runaway && TempK > 340) Runaway = true;
@@ -92,14 +92,14 @@ namespace Universe.Sim
         // the carbon dioxide level where weathering equals outgassing (weathering grows with the gas and with warmth)
         private double Balance(double outgas, bool plates)
         {
-            double lo = Math.Log(1e-4), hi = Math.Log(3e5), keep = CO2;
+            double lo = Universe.Core.DetMath.Log(1e-4), hi = Universe.Core.DetMath.Log(3e5), keep = CO2;
             for (int k = 0; k < 40; k++)
             {
-                double mid = (lo + hi) / 2; CO2 = Math.Exp(mid); Work();
-                double weather = 1e-6 * Math.Pow(CO2, 0.3) * Math.Exp(Math.Min(30, (TempK - 288) / 13.7)) * (plates ? 1 : 0.3);
+                double mid = (lo + hi) / 2; CO2 = Universe.Core.DetMath.Exp(mid); Work();
+                double weather = 1e-6 * Universe.Core.DetMath.Pow(CO2, 0.3) * Universe.Core.DetMath.Exp(Math.Min(30, (TempK - 288) / 13.7)) * (plates ? 1 : 0.3);
                 if (weather > outgas) hi = mid; else lo = mid;
             }
-            double eq = Math.Exp((lo + hi) / 2); CO2 = keep; Work();
+            double eq = Universe.Core.DetMath.Exp((lo + hi) / 2); CO2 = keep; Work();
             return eq;
         }
 

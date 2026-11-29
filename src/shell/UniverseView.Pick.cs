@@ -577,7 +577,7 @@ namespace Universe.Shell
                 if (input.WasPressed(0x20)) TogglePause();
                 if (input.WasPressed(0xBC)) SetTime(TimeStep - 1);
                 if (input.WasPressed(0xBE)) SetTime(TimeStep + 1);
-                World.Run(dt); _simYears = World.YearsToDraw; World.Laws.StarSwell = StarSwell; _matter.SetClock(_simYears * 31557600.0, TimeSpeeds[TimeStep] * 31557600.0, TimeNames[TimeStep]);
+                _simYears = World.YearsToDraw;   // (the world is stepped once a frame by the program's loop, never by a view) World.Laws.StarSwell = StarSwell; _matter.SetClock(_simYears * 31557600.0, TimeSpeeds[TimeStep] * 31557600.0, TimeNames[TimeStep]);
                 if (TimeStep > 0) _matterClock += dt;
                 return true;
             }
@@ -606,7 +606,7 @@ namespace Universe.Shell
                 if (input.WasPressed(0x20)) TogglePause();
                 if (input.WasPressed(0xBC)) SetTime(TimeStep - 1);
                 if (input.WasPressed(0xBE)) SetTime(TimeStep + 1);
-                World.Run(dt); _simYears = World.YearsToDraw; World.Laws.StarSwell = StarSwell; _matter.SetClock(_simYears * 31557600.0, TimeSpeeds[TimeStep] * 31557600.0, TimeNames[TimeStep]);
+                _simYears = World.YearsToDraw;   // (the world is stepped once a frame by the program's loop, never by a view) World.Laws.StarSwell = StarSwell; _matter.SetClock(_simYears * 31557600.0, TimeSpeeds[TimeStep] * 31557600.0, TimeNames[TimeStep]);
                 if (TimeStep > 0) _matterClock += dt;
                 if (_matterScale > _matterTop)
                 {
@@ -800,7 +800,7 @@ namespace Universe.Shell
             if (input.WasPressed(0x20)) TogglePause();                                 // Space: pause, or carry on
             if (input.WasPressed(0xBC)) SetTime(TimeStep - 1);                        // , slower
             if (input.WasPressed(0xBE)) SetTime(TimeStep + 1);                        // . faster
-            World.Run(dt); _simYears = World.YearsToDraw; World.Laws.StarSwell = StarSwell; _matter.SetClock(_simYears * 31557600.0, TimeSpeeds[TimeStep] * 31557600.0, TimeNames[TimeStep]);                                    // time runs at the speed chosen
+            _simYears = World.YearsToDraw;   // (the world is stepped once a frame by the program's loop, never by a view) World.Laws.StarSwell = StarSwell; _matter.SetClock(_simYears * 31557600.0, TimeSpeeds[TimeStep] * 31557600.0, TimeNames[TimeStep]);                                    // time runs at the speed chosen
             if (TimeStep > 0) _matterClock += dt;
             ChooseNear(); Jumped("ChooseNear"); ClusterStars();
             LocalStars(); Jumped("LocalStars");

@@ -25,6 +25,8 @@ namespace Universe.Platform
         public Commands Commands { get { return World != null ? World.Commands : null; } }
         public WorldEvents Events { get { return World != null ? World.Events : null; } }
         public Scenes Stack;
+        /// <summary>The watched time, seconds since the program began (for drawing what moves on its own: glows, twinkles).</summary>
+        public double Time;
         // (settings: the program's own Settings, the same for every scene)
     }
 
@@ -66,7 +68,9 @@ namespace Universe.Platform
 
         /// <summary>One frame: input to the top first, down while each passes it on, until one uses it; every scene's own update; drawing
         /// bottom up from the highest opaque scene; then the pushes and pops asked for during it.</summary>
-        public void Frame(InputFrame input, double realSeconds, Gpu gpu)
+        public void Frame(InputFrame input, double realSeconds, Gpu gpu) { Step(input, realSeconds); Paint(gpu, Context.Time + realSeconds); }
+        /// <summary>The frame's first half: input to the top first, down while each passes it on, until one uses it; then every scene's own update.</summary>
+        public void Step(InputFrame input, double realSeconds)
         {
             var now = _stack.ToArray();
             for (int i = now.Length - 1; i >= 0; i--)
@@ -75,6 +79,12 @@ namespace Universe.Platform
                 if (!now[i].PassesInput) break;
             }
             foreach (var s in now) s.Update(realSeconds);
+        }
+        /// <summary>The frame's second half (after the frame is begun on the card): drawing bottom up from the highest opaque scene, then the
+        /// pushes and pops asked for during the frame.</summary>
+        public void Paint(Gpu gpu, double time)
+        {
+            Context.Time = time; var now = _stack.ToArray();
             int from = 0; for (int i = now.Length - 1; i >= 0; i--) if (now[i].Opaque) { from = i; break; }
             for (int i = from; i < now.Length; i++) now[i].Draw(gpu);
             Settle();

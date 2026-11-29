@@ -43,7 +43,7 @@ namespace Universe.Shell
             try
             {
                 if (!File.Exists(BookmarkFile)) return;
-                var ci = CultureInfo.InvariantCulture;
+                var ci = CultureInfo.InvariantCulture; int old = 0;
                 foreach (var line in File.ReadAllLines(BookmarkFile))
                 {
                     var p = line.Split('\t'); if (p.Length < 33) continue;
@@ -54,22 +54,28 @@ namespace Universe.Shell
                     b.Ax = d[0]; b.Ay = d[1]; b.Az = d[2]; b.Ox = d[3]; b.Oy = d[4]; b.Oz = d[5]; b.Rx = d[6]; b.Ry = d[7]; b.Rz = d[8];
                     b.Bx = d[9]; b.By = d[10]; b.Bz = d[11]; b.Px = d[12]; b.Py = d[13]; b.Pz = d[14]; b.Fx = d[15]; b.Fy = d[16]; b.Fz = d[17];
                     b.Ux = d[18]; b.Uy = d[19]; b.Uz = d[20]; b.ViewKm = d[21]; b.MatterKm = d[22];
+                    if (d[23] < MarksWorld) old++;
                     _marks.Add(b);
                 }
+                // once: bookmarks kept before the world's hashes were made the same on every machine (world 2) may land a little beside
+                // what they were kept at (an orbit's tilt, a rock's place); they are written as world 2 the next time they are saved
+                if (old > 0) ZoomLog("bookmarks: " + old + " kept before this universe's places were worked out anew (world " + MarksWorld + "); they may land a little beside where they were kept: keep them again (M) to put them right");
             }
             catch (Exception ex) { ZoomLog("bookmarks: not read · " + ex.Message); }
         }
+        // the world the places are worked out in: 2 since the deterministic hashes (S1); a bookmark of an earlier one may lie a little off
+        private const double MarksWorld = 2;
         private void SaveMarks()
         {
             try
             {
                 // the other universes' bookmarks kept as they were; this one's written afresh
                 var keep = new List<string>(); string mine = _seed.ToString(CultureInfo.InvariantCulture) + "\t";
-                if (File.Exists(BookmarkFile)) foreach (var l in File.ReadAllLines(BookmarkFile)) if (!l.StartsWith(mine)) keep.Add(l);
+                if (File.Exists(BookmarkFile)) foreach (var l in File.ReadAllLines(BookmarkFile)) if (!l.StartsWith(mine, StringComparison.Ordinal)) keep.Add(l);
                 var ci = CultureInfo.InvariantCulture; Func<double, string> f = v => v.ToString("R", ci);
                 foreach (var b in _marks)
                 {
-                    var d = new[] { b.Ax, b.Ay, b.Az, b.Ox, b.Oy, b.Oz, b.Rx, b.Ry, b.Rz, b.Bx, b.By, b.Bz, b.Px, b.Py, b.Pz, b.Fx, b.Fy, b.Fz, b.Ux, b.Uy, b.Uz, b.ViewKm, b.MatterKm, 0, 0, 0, 0, 0 };
+                    var d = new[] { b.Ax, b.Ay, b.Az, b.Ox, b.Oy, b.Oz, b.Rx, b.Ry, b.Rz, b.Bx, b.By, b.Bz, b.Px, b.Py, b.Pz, b.Fx, b.Fy, b.Fz, b.Ux, b.Uy, b.Uz, b.ViewKm, b.MatterKm, MarksWorld, 0, 0, 0, 0 };
                     var parts = new List<string> { b.Universe.ToString(ci), b.Name.Replace('\t', ' '), b.Galaxy.ToString(ci), b.Star.ToString(ci), b.Planet.ToString(ci) };
                     foreach (var v in d) parts.Add(f(v));
                     keep.Add(string.Join("\t", parts));

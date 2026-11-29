@@ -521,7 +521,7 @@ namespace Universe.Shell
                     double t = (c - cq[3]) / (1 - cq[3]);
                     if (t > 0) { rad -= 0.06 * (1 - cq[3]) * 12 * Math.Sqrt(Math.Max(0, 1 - (1 - t) * (1 - t))) * 0.25; shade *= 0.8 + 0.2 * t; } else rad += 0.008;   // a bowl, and its raised rim
                 }
-                double grit = 0.94 + 0.12 * (Math.Abs(Math.Sin(x * 91.7 + y * 37.3 + z * 63.1) * 4375.5) % 1);
+                double grit = 0.94 + 0.12 * (DetMath.Hash01(DetMath.Bits(x * 91.7 + y * 37.3 + z * 63.1), 0x1B07UL));
                 return new[] { x * (1 + 0.5 * lump) * rad, y * (1 - 0.15 * lump) * rad, z * rad, shade * grit };
             };
             return place;

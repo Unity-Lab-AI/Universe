@@ -169,7 +169,7 @@ namespace Universe.Shell
         // content/bodies.unt), so the tour can choose a galaxy with a feeding heart before it is made
         private bool HeartFeeds(Galaxy g)
         {
-            foreach (var pl in _places) if (pl.Where == "galaxy-heart") { double u2 = Math.Abs(Math.Sin(g.X * 3.7 + g.Y * 91.1 + g.Z * 13.3) * 24634.6345) % 1; return u2 < pl.FeedShare; }
+            foreach (var pl in _places) if (pl.Where == "galaxy-heart") { double u2 = DetMath.Hash01(DetMath.Bits(g.X * 3.7 + g.Y * 91.1 + g.Z * 13.3), 0x1B08UL); return u2 < pl.FeedShare; }
             return false;
         }
         // the black hole you picked, for a caption written as "{hole}": its jets if it fires them, its disc, or quiet; its horizon and its mass

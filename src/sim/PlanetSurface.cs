@@ -19,11 +19,11 @@ namespace Universe.Sim
         private double _age = -1;
         private readonly bool[] _uplift;
 
-        public PlanetSurface(PlanetLife life, PlanetPlates plates, Func<double, double, double, double> groundAt)
+        public PlanetSurface(PlanetLife life, PlanetPlates plates, Func<double, double, double, double> groundAt, ulong seed = 31337)
         {
             int n = life.RegionCount;
             ReliefKm = new double[n]; StartReliefKm = new double[n]; SoilM = new double[n]; MudM = new double[n]; RiverMud = new double[n]; _uplift = new bool[n];
-            var rng = new Universe.Core.Rng(31337);
+            var rng = new Universe.Core.Rng(seed);   // (its own world's seed: no two worlds with the same mountains)
             for (int i = 0; i < n; i++)
             {
                 // the region's mountains to begin with: the highest of a few spots in it, above its lowest

@@ -71,7 +71,7 @@ namespace Universe.Shell
         private double RockDayHours(double x, double y, double z)
         {
             if (_rockDayLo < 0) { _rockDayLo = 6; _rockDayHi = 30; foreach (var e in _content.OfKind("terrain.unt", "terrain")) if (e.Id == "asteroid") { double lo, hi; if (e.TryRange("day-hours", out lo, out hi)) { _rockDayLo = lo; _rockDayHi = hi; } } }
-            double u = Math.Abs(Math.Sin(x * 5.9 + y * 23.3 + z * 71.7) * 7919.311) % 1;
+            double u = DetMath.Hash01(DetMath.Bits(x * 5.9 + y * 23.3 + z * 71.7), 0x1B09UL);
             return _rockDayLo + (_rockDayHi - _rockDayLo) * u;
         }
         // the body's real surface along a direction from its middle (unit, in the universe's frame): the mesh's own shape in the body's
@@ -178,13 +178,13 @@ namespace Universe.Shell
         // mostly boulders, its largest a few hundred km across); a place with one size keeps it (a rock with the old spread round it)
         private static double SizeOf(Place pl, double x, double y, double z)
         {
-            double su = Math.Abs(Math.Sin(x * 3.1 + y * 5.7 + z * 1.9) * 7919.1) % 1;
+            double su = DetMath.Hash01(DetMath.Bits(x * 3.1 + y * 5.7 + z * 1.9), 0x1B0AUL);
             if (pl.SizeHi > pl.SizeLo && pl.SizeLo > 0) return Math.Exp(Math.Log(pl.SizeLo) + Math.Pow(su, pl.SizePow) * (Math.Log(pl.SizeHi) - Math.Log(pl.SizeLo)));
             return pl.SizeKm * (pl.Shape == "rock" ? Math.Exp(-1.6 + 3.2 * Math.Pow(su, 2.5)) : 1);
         }
         private Extra MakeExtra(Place pl, double x, double y, double z)
         {
-            var ex = new Extra { X = x, Y = y, Z = z, R = Units.Km(SizeOf(pl, x, y, z)), ShapeIx = (int)(Math.Abs(Math.Sin(x * 9.3 + y * 2.9 + z * 7.7) * 3313.7) % 1 * RockSeeds), Name = pl.Name, Shape = pl.Shape ?? "", Turn = (float)(Math.Abs(Math.Sin(x * 7.1 + z * 3.3) * 9187.3) % (Math.PI * 2)), Cr = pl.R, Cg = pl.G, Cb = pl.B, Lines = new List<string>(), Pl = pl };
+            var ex = new Extra { X = x, Y = y, Z = z, R = Units.Km(SizeOf(pl, x, y, z)), ShapeIx = (int)(DetMath.Hash01(DetMath.Bits(x * 9.3 + y * 2.9 + z * 7.7), 0x1B0BUL) * RockSeeds), Name = pl.Name, Shape = pl.Shape ?? "", Turn = (float)(Math.Abs(Math.Sin(x * 7.1 + z * 3.3) * 9187.3) % (Math.PI * 2)), Cr = pl.R, Cg = pl.G, Cb = pl.B, Lines = new List<string>(), Pl = pl };
             ex.DayH = RockDayHours(x, y, z);                                             // its own day, one turn of its spin (content/terrain.unt @terrain asteroid day-hours), the one clock its stone, its ground and its light keep
             ex.OrbCx = _ax; ex.OrbCy = _ay; ex.OrbCz = _az; ex.OffX = x - _ax; ex.OffY = y - _ay; ex.OffZ = z - _az;   // (its place from the anchor; a body on an orbit gets its precise offset below)
             ex.Lines.Add(pl.Name);
@@ -199,7 +199,7 @@ namespace Universe.Shell
             {
                 // its coma and tail, each comet its own size in its kind's ranges (from where it is): real comets' comas a hundred
                 // thousand km to over a million, their tails tens of millions of km
-                double uc = Math.Abs(Math.Sin(x * 1.7 + y * 2.9 + z * 4.3) * 4321.7) % 1, ut = Math.Abs(Math.Sin(x * 3.3 + y * 1.1 + z * 2.7) * 8765.3) % 1;
+                double uc = DetMath.Hash01(DetMath.Bits(x * 1.7 + y * 2.9 + z * 4.3), 0x1B0CUL), ut = DetMath.Hash01(DetMath.Bits(x * 3.3 + y * 1.1 + z * 2.7), 0x1B0DUL);
                 ex.ComaKm = pl.ComaLo > 0 ? pl.ComaLo + (pl.ComaHi - pl.ComaLo) * uc : 1e4; ex.TailKm = pl.TailLo > 0 ? pl.TailLo + (pl.TailHi - pl.TailLo) * ut : 3e5;
                 ex.Lines.Add("coma about " + ex.ComaKm.ToString("N0") + " km across, tail about " + (ex.TailKm / 1e6).ToString("0.#") + " million km");
             }
@@ -212,7 +212,7 @@ namespace Universe.Shell
                 if (pl.Where == "belt" && _system != null && _system.BeltOutAu > _system.BeltInAu)
                 {
                     double rr = Math.Sqrt((x - _ax) * (x - _ax) + (y - _ay) * (y - _ay) + (z - _az) * (z - _az)) / Units.Au(1), t = Math.Max(0, Math.Min(1, (rr - _system.BeltInAu) / (_system.BeltOutAu - _system.BeltInAu)));
-                    double u = Math.Abs(Math.Sin(x * 5.3 + y * 17.9 + z * 7.7) * 31415.9265) % 1, sum = 0; var cands = new List<KeyValuePair<ContentEntry, double>>();
+                    double u = DetMath.Hash01(DetMath.Bits(x * 5.3 + y * 17.9 + z * 7.7), 0x1B0EUL), sum = 0; var cands = new List<KeyValuePair<ContentEntry, double>>();
                     foreach (var e in _content.OfKind("small-bodies.unt", "asteroid")) { double lo, hi; if (!e.TryRange("belt-share", out lo, out hi)) continue; double wgt = lo + (hi - lo) * t; if (wgt <= 0) continue; cands.Add(new KeyValuePair<ContentEntry, double>(e, wgt)); sum += wgt; }
                     double pick = u * sum; foreach (var c in cands) { pick -= c.Value; if (pick <= 0) { made = c.Key; break; } }
                     if (made == null && cands.Count > 0) made = cands[cands.Count - 1].Key;
@@ -221,7 +221,7 @@ namespace Universe.Shell
                 if (made == null && pl.Shape == "rock")
                 {
                     // a kind by the kinds' shares at mid-belt, from where the body is: a rock always has a kind, its minerals and a ground
-                    double u2 = Math.Abs(Math.Sin(x * 3.7 + y * 11.3 + z * 5.9) * 27182.8) % 1, sum2 = 0; var c2 = new List<KeyValuePair<ContentEntry, double>>();
+                    double u2 = DetMath.Hash01(DetMath.Bits(x * 3.7 + y * 11.3 + z * 5.9), 0x1B0FUL), sum2 = 0; var c2 = new List<KeyValuePair<ContentEntry, double>>();
                     foreach (var e in _content.OfKind("small-bodies.unt", "asteroid")) { double lo, hi; if (!e.TryRange("belt-share", out lo, out hi) || !e.Props.ContainsKey("mix")) continue; double wgt = (lo + hi) / 2; if (wgt <= 0) continue; c2.Add(new KeyValuePair<ContentEntry, double>(e, wgt)); sum2 += wgt; }
                     double pick2 = u2 * sum2; foreach (var c in c2) { pick2 -= c.Value; if (pick2 <= 0) { made = c.Key; break; } }
                     if (made == null && c2.Count > 0) made = c2[c2.Count - 1].Key;
@@ -238,7 +238,7 @@ namespace Universe.Shell
                     if (rr.Length >= 1 && double.TryParse(rr[0], System.Globalization.NumberStyles.Float, ci2, out lo))
                     {
                         if (rr.Length < 2 || !double.TryParse(rr[1], System.Globalization.NumberStyles.Float, ci2, out hi)) hi = lo * 10;
-                        double u = Math.Abs(Math.Sin(x * 12.9898 + y * 78.233 + z * 37.719) * 43758.5453) % 1;
+                        double u = DetMath.Hash01(DetMath.Bits(x * 12.9898 + y * 78.233 + z * 37.719), 0x1B10UL);
                         ex.Mass = Math.Exp(Math.Log(lo) + (Math.Log(hi) - Math.Log(lo)) * u);
                     }
                     ex.Lines.Add("mass: " + (ex.Mass > 0 ? ex.Mass.ToString(ex.Mass >= 1e4 ? "0.##E+0" : "0.#") : e.Get("mass-sol", "")) + " solar masses");
@@ -260,14 +260,14 @@ namespace Universe.Shell
                     ex.Lines.Add("event horizon: " + ScaleHud.Words(rs * 2) + " across");
                     ex.Lines.Add("shadow: " + ScaleHud.Words(rs * 5.2) + " across");
                     // feeding or quiet, by its kind's shares (content/bodies.unt), from its place
-                    double u2 = Math.Abs(Math.Sin(x * 3.7 + y * 91.1 + z * 13.3) * 24634.6345) % 1, u3 = Math.Abs(Math.Sin(x * 17.9 + y * 5.3 + z * 47.1) * 15731.743) % 1;
+                    double u2 = DetMath.Hash01(DetMath.Bits(x * 3.7 + y * 91.1 + z * 13.3), 0x1B11UL), u3 = DetMath.Hash01(DetMath.Bits(x * 17.9 + y * 5.3 + z * 47.1), 0x1B12UL);
                     ex.Feeding = u2 < pl.FeedShare ? (u3 < pl.JetShare ? 2 : 1) : 0; ex.Pl = pl;
-                    { double u4 = Math.Abs(Math.Sin(x * 7.3 + y * 29.7 + z * 61.1) * 9173.513) % 1, u5 = Math.Abs(Math.Sin(x * 11.3 + y * 3.7 + z * 41.9) * 6571.771) % 1; ex.Eating = ex.Feeding > 0 && u4 < pl.EatShare; ex.EatN = ex.Eating ? (int)Math.Round(pl.EatLo + (pl.EatHi - pl.EatLo) * u5) : 0; }   // (a star being torn apart and eaten now, by its kind's share, from its place; a supermassive one may have several in its disc at once)
+                    { double u4 = DetMath.Hash01(DetMath.Bits(x * 7.3 + y * 29.7 + z * 61.1), 0x1B13UL), u5 = DetMath.Hash01(DetMath.Bits(x * 11.3 + y * 3.7 + z * 41.9), 0x1B14UL); ex.Eating = ex.Feeding > 0 && u4 < pl.EatShare; ex.EatN = ex.Eating ? (int)Math.Round(pl.EatLo + (pl.EatHi - pl.EatLo) * u5) : 0; }   // (a star being torn apart and eaten now, by its kind's share, from its place; a supermassive one may have several in its disc at once)
                     ex.Tilt = (float)(u3 * Math.PI); ex.Turn = (float)(u2 * 37 % (Math.PI * 2));
                     {
                         // its spin, from its place (content/physics.unt @law frame-dragging): its horizon pulled in, its ergosphere, space
                         // swept round at its horizon, and how far in its disc reaches (the innermost stable orbit, by the spin)
-                        double u6 = Math.Abs(Math.Sin(x * 19.3 + y * 7.7 + z * 23.9) * 4391.317) % 1; ex.Spin = _spinLo + u6 * (_spinHi - _spinLo);
+                        double u6 = DetMath.Hash01(DetMath.Bits(x * 19.3 + y * 7.7 + z * 23.9), 0x1B15UL); ex.Spin = _spinLo + u6 * (_spinHi - _spinLo);
                         double rsM = rs * 1000, M = rsM / 2, rp = M * (1 + Math.Sqrt(Math.Max(0, 1 - ex.Spin * ex.Spin))), omega = ex.Spin * Physics.C / (2 * rp);
                         ex.Lines.Add("spin " + ex.Spin.ToString("0.00") + " of the most; horizon " + ScaleHud.Words(rp * 2 / 1000) + " across; ergosphere " + ScaleHud.Words(rs * 2) + " at the equator");
                         ex.Lines.Add("frame dragging: space at the horizon round " + TurnsWords(omega / (2 * Math.PI)) + "; disc's inner edge " + IscoRs(ex.Spin).ToString("0.##") + " horizon radii");

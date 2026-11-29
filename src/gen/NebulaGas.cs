@@ -83,7 +83,7 @@ namespace Universe.Gen
         }
         private static int Roman(string s) { switch (s) { case "I": return 1; case "II": return 2; case "III": return 3; case "IV": return 4; case "V": return 5; case "VI": return 6; case "VII": return 7; case "VIII": return 8; case "IX": return 9; case "X": return 10; default: return 1; } }
         private static readonly string[] RomanOf = { "", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X" };
-        private static double Hash(double u, int k) { double v = Math.Sin(u * 12.9898 + k * 78.233) * 43758.5453; return v - Math.Floor(v); }
+        private static double Hash(double u, int k) { return DetMath.Hash01(DetMath.Bits(u), (ulong)k, 0x4EB6UL); }   // (whole-number mixing: the same on every machine)
 
         /// <summary>A nebula's glowing gas, each part one ion of one element in its real lines: kind 2 emission, 4 planetary, 5 a
         /// supernova's remnant; <paramref name="u"/> the nebula's own number (0 to 1), which sets how hard it is lit, how dense

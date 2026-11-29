@@ -355,7 +355,7 @@ namespace Universe.Gen
             sys.Planets = count;
             foreach (var b in sys.Bodies)
             {
-                double u1 = Frac(Math.Sin(b.Phase * 91.7 + b.OrbitUnits * 1e-3) * 43758.5453), u2 = Frac(Math.Sin(b.Phase * 37.3 + 4.1) * 24634.6345), u3 = Frac(Math.Sin(b.Phase * 13.1 + 9.7) * 15731.743);
+                double u1 = DetMath.Hash01(DetMath.Bits(b.Phase * 91.7 + b.OrbitUnits * 1e-3), 0x1B00UL), u2 = DetMath.Hash01(DetMath.Bits(b.Phase * 37.3 + 4.1), 0x1B01UL), u3 = DetMath.Hash01(DetMath.Bits(b.Phase * 13.1 + 9.7), 0x1B02UL);
                 b.Node = u2 * Math.PI * 2;
                 if (b.Parent < 0)
                     b.Incl = (u3 < wildShare ? wildLo + u1 * (wildHi - wildLo) : Math.Sqrt(-2 * Math.Log(Math.Max(1e-9, u1))) * tiltSpread) * Math.PI / 180;   // most within the kind's spread; a share far out of line
@@ -369,7 +369,7 @@ namespace Universe.Gen
                 // speed (root 2) a long thin loop flown through its closest point ultra-fast and crawled through its farthest.
                 // Faster than circular, the place is its closest point: a = r / (2 - f^2), e = f^2 - 1; slower, its farthest:
                 // e = 1 - f^2. Everything else (its size, its period, its speed everywhere) follows
-                double u4 = Frac(Math.Sin(b.Phase * 7.7 + 2.3) * 31415.9265), u5 = Frac(Math.Sin(b.Phase * 3.1 + 7.9) * 27182.818), u6 = Frac(Math.Sin(b.Phase * 5.3 + 1.1) * 16180.339);
+                double u4 = DetMath.Hash01(DetMath.Bits(b.Phase * 7.7 + 2.3), 0x1B03UL), u5 = DetMath.Hash01(DetMath.Bits(b.Phase * 3.1 + 7.9), 0x1B04UL), u6 = DetMath.Hash01(DetMath.Bits(b.Phase * 5.3 + 1.1), 0x1B05UL);
                 b.Peri = u5 * Math.PI * 2;
                 double f;
                 if (b.Parent < 0)

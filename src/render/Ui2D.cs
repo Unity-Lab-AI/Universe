@@ -36,7 +36,7 @@ cbuffer K : register(b0) { float2 screen; float2 unused; };
 StructuredBuffer<float4> quads : register(t0);    // four to a quad: its rect (x y w h, pixels), its colour, its clip rect, (kind, glyph)
 StructuredBuffer<float2> images : register(t2);   // the images' pixels, two to a pixel: its colour as one whole number (r 65536 + g 256 + b), its alpha (0 to 255)
 StructuredBuffer<float4> glyphs : register(t1);   // one to a letter: its 35 cells as bits, kept as whole numbers (x the low sixteen, y the next sixteen, z the last three)
-struct VO { float4 pos : SV_Position; float2 uv : UV; float4 col : COL; float4 clip : CLIP; float2 px : PX; nointerpolation uint kind : KIND; nointerpolation uint g : GLYPH; nointerpolation uint img : IMG; nointerpolation uint iwh : IWH; };
+struct VO { float4 pos : SV_Position; float2 uv : UV; float4 col : COL; float4 clip : CLIP; float2 px : PX; nointerpolation uint kind : KIND; nointerpolation uint g : GLYPH; nointerpolation uint img : IMG; nointerpolation uint iwh : IWH; nointerpolation float hw : HW; };
 VO VS(uint vid : SV_VertexID)
 {
     uint q = vid / 6, c = vid % 6;
@@ -44,7 +44,7 @@ VO VS(uint vid : SV_VertexID)
     float4 r = quads[q * 4], col = quads[q * 4 + 1], cl = quads[q * 4 + 2], m = quads[q * 4 + 3];
     float2 p = r.xy + corner[c] * r.zw;
     VO o; o.pos = float4(p.x / screen.x * 2 - 1, 1 - p.y / screen.y * 2, 0, 1); o.uv = corner[c]; o.col = col; o.clip = cl; o.px = p;
-    o.kind = (uint)m.x; o.g = (uint)m.y; o.img = (uint)m.z; o.iwh = (uint)m.w; return o;
+    o.kind = (uint)m.x; o.g = (uint)m.y; o.img = (uint)m.z; o.iwh = (uint)m.w; o.hw = m.z; return o;
 }
 float4 PS(VO i) : SV_Target
 {
@@ -64,6 +64,20 @@ float4 PS(VO i) : SV_Target
         }
         float w = max(1e-4, length(float2(ddx(cp.x), ddy(cp.y))));
         a = saturate(0.5 - d / w);
+    }
+    if (i.kind == 3)
+    {
+        // one of our smooth letters: its cell of distances (56 x 64, after the old letters' 256 records, four to a record), read
+        // between its four nearest samples; ink where the distance from the pen's middle is under half its width, the edge over a pixel
+        float2 c = i.uv * float2(56, 64) - 0.5; int2 q = (int2)floor(c); float2 f = frac(c); float d4[4];
+        [unroll] for (uint k = 0; k < 4; k++)
+        {
+            int2 at = clamp(q + int2(k & 1, k >> 1), int2(0, 0), int2(55, 63)); uint fi = i.g * 3584 + (uint)at.y * 56 + (uint)at.x, e = fi & 3;
+            d4[k] = dot(glyphs[256 + fi / 4], float4(e == 0, e == 1, e == 2, e == 3));
+        }
+        float d = lerp(lerp(d4[0], d4[1], f.x), lerp(d4[2], d4[3], f.x), f.y);
+        float upp = max(1e-4, max(fwidth(i.uv.x) * 14, fwidth(i.uv.y) * 16));    // units of the letter in one pixel
+        a = saturate(0.5 - (d - i.hw) / upp);
     }
     if (i.kind == 2)
     {
@@ -99,10 +113,24 @@ float4 PS(VO i) : SV_Target
         /// <summary>A flat rectangle of colour.</summary>
         public void Quad(float x, float y, float w, float h, float r, float g, float b, float a) { Put(x, y, w, h, r, g, b, a, 0, 0); }
         /// <summary>A line of our own letters, <paramref name="sizePx"/> tall (its letters' box), from its top left; its width back.</summary>
-        public float Text(float x, float y, string s, float sizePx, float r, float g, float b, float a)
+        public float Text(float x, float y, string s, float sizePx, float r, float g, float b, float a, UiWeight weight = UiWeight.Regular, float tracking = 0)
         {
-            if (string.IsNullOrEmpty(s)) return 0; float cw = sizePx * 6 / 8, cx = x;
-            foreach (char ch in s) { if (ch != ' ' && ch < 128) Put(cx, y, cw, sizePx, r, g, b, a, 1, ch); cx += cw; }
+            return Letters(x, y, s, sizePx, r, g, b, a, weight, tracking, true);
+        }
+        /// <summary>The line's height for a size (the gap from one line's top to the next), and how far down its baseline sits.</summary>
+        public float LineHeight(float sizePx) { return sizePx * UiFont.LineOfSize; }
+        public float Baseline(float sizePx) { return sizePx * UiFont.BaselineOfSize; }
+        // the letters laid out (drawn, or only measured: the same steps, so Measure is what Text draws): each at its advance, the
+        // pairs that sit closer kerned, the weight's own extra room, and tracking (pixels) between them
+        private float Letters(float x, float y, string s, float sizePx, float r, float g, float b, float a, UiWeight weight, float tracking, bool draw)
+        {
+            if (string.IsNullOrEmpty(s)) return 0; float u = sizePx * UiFont.UnitOfSize, bl = y + sizePx * UiFont.BaselineOfSize, cx = x, hw = UiFont.HalfPen(weight), extra = UiFont.ExtraAdvance(weight); char prev = (char)0;
+            for (int i = 0; i < s.Length; i++)
+            {
+                char ch = s[i]; if (prev != (char)0) cx += UiFont.KernOf(prev, ch) * u;
+                if (draw && ch != ' ') { int sl = UiFont.Slot(ch); if (sl >= 0) { _q.Add(new StarVertex { X = cx + UiFont.Left * u, Y = bl - UiFont.Top * u, Z = UiFont.CellW / UiFont.PerUnit * u, Size = UiFont.CellH / UiFont.PerUnit * u, R = r, G = g, B = b, A = a }); _q.Add(new StarVertex { X = _clip[0], Y = _clip[1], Z = _clip[2], Size = _clip[3], R = 3, G = sl, B = hw, A = 0 }); } }
+                cx += (UiFont.Advance(ch) + extra) * u + (i < s.Length - 1 ? tracking : 0); prev = ch;
+            }
             return cx - x;
         }
         /// <summary>Keeps an image (our own pixels: <paramref name="argb"/> row by row from the top, alpha in the top byte) for drawing;
@@ -121,7 +149,7 @@ float4 PS(VO i) : SV_Target
             _q.Add(new StarVertex { X = _clip[0], Y = _clip[1], Z = _clip[2], Size = _clip[3], R = 2, G = 0, B = im[0], A = im[1] * 4096 + im[2] });
         }
         /// <summary>How wide a line of letters is at a size.</summary>
-        public float Measure(string s, float sizePx) { return string.IsNullOrEmpty(s) ? 0 : s.Length * sizePx * 6 / 8; }
+        public float Measure(string s, float sizePx, UiWeight weight = UiWeight.Regular, float tracking = 0) { return Letters(0, 0, s, sizePx, 0, 0, 0, 0, weight, tracking, false); }
         /// <summary>Keeps what follows within a rectangle (inside the one in force), until PopClip.</summary>
         public void PushClip(float x, float y, float w, float h)
         {
@@ -173,7 +201,10 @@ float4 PS(VO i) : SV_Target
                 ulong bits = 0; foreach (var cell in Universe.Gen.IconFont.Cells((char)c)) bits |= 1UL << (cell[1] * 5 + cell[0]);
                 g[c] = new StarVertex { X = (float)(bits & 0xFFFF), Y = (float)((bits >> 16) & 0xFFFF), Z = (float)(bits >> 32) };   // (whole numbers, exact as floats: bits put straight into a float's own were lost where they made it not a number)
             }
-            _glyphBuf = new UploadBuffer(_device, 128 * 32); _glyphBuf.Write(g, 128);
+            // then the smooth letters' distance atlas, eight distances to a record
+            var at = UiFont.Bake(); int na = (at.Length + 7) / 8; Array.Resize(ref g, 128 + na);
+            for (int i = 0; i < at.Length; i++) { int rr = 128 + i / 8; switch (i % 8) { case 0: g[rr].X = at[i]; break; case 1: g[rr].Y = at[i]; break; case 2: g[rr].Z = at[i]; break; case 3: g[rr].Size = at[i]; break; case 4: g[rr].R = at[i]; break; case 5: g[rr].G = at[i]; break; case 6: g[rr].B = at[i]; break; default: g[rr].A = at[i]; break; } }
+            _glyphBuf = new UploadBuffer(_device, (long)g.Length * 32); _glyphBuf.Write(g, g.Length);
         }
 
         private void RootSignature()

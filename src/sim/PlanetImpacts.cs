@@ -27,7 +27,7 @@ namespace Universe.Sim
         public PlanetImpacts(ulong seed) { _rng = new Rng(seed ^ 0x1A9AC7UL); }
 
         /// <summary>How many times more rock is flying about than today: high while the system is young.</summary>
-        public static double Bombardment(double age) { return 1 + 300 * Math.Exp(-age / 1.5e8); }
+        public static double Bombardment(double age) { return 1 + 300 * Universe.Core.DetMath.Exp(-age / 1.5e8); }
 
         public void Advance(PlanetCore core, IWorldLife life)
         {
@@ -58,7 +58,7 @@ namespace Universe.Sim
         private int Hits(double expect)
         {
             if (expect > 50) return (int)Math.Min(int.MaxValue / 4, Math.Round(expect + Math.Sqrt(expect) * _rng.Gaussian()));
-            double l = Math.Exp(-expect), p = 1; int k = 0;
+            double l = Universe.Core.DetMath.Exp(-expect), p = 1; int k = 0;
             do { k++; p *= _rng.NextDouble(); } while (p > l);
             return k - 1;
         }

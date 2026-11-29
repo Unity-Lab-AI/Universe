@@ -257,14 +257,18 @@ namespace Universe.Shell
                 double sx, sy, sz; CamFromPlanet(out sx, out sy, out sz); double altKm = Math.Max(0.005, AboveGround() / Units.Km(1));
                 if (altKm < 100) _ground.AskStreams(sx, sy, sz, altKm * 40);
             }
-            if (_ground == null || !_ground.Solid || _planet < 0 || _system == null || _planet >= _system.Bodies.Count) { _wCore = null; _wPlates = null; _wFor = int.MinValue; return; }
-            if (_wFor != _planet || _wSys != _system)
+            if (_ground == null || !_ground.Solid || _planet < 0 || _system == null || _planet >= _system.Bodies.Count || _sysFrame == null) { LetWorldGo(); return; }
+            if (_wFor != _planet || _wSys != _system || _wWorld == null)
             {
-                _wFor = _planet; _wSys = _system; ulong sd = WorldSeed(_planet);
-                _wImpacts = null; _wCraters = 0; _wCore = new Universe.Sim.PlanetCore(_ground.Radius, _ground.HasWater, Math.Abs(DayHours(_planet)), WorldAgeAtStart + _simYears, sd ^ 0x9911UL);
-                _wPlates = new Universe.Sim.PlanetPlates(_ground.Radius, sd ^ 0x9922UL);
+                // the world you are at on the one world state (src/sim/PlanetSims.cs): its inside, plates, impacts, air, weather and surface
+                // running on the world's tick, saved with the world; this view only reads them
+                LetWorldGo();
+                _wFor = _planet; _wSys = _system; _wCraters = 0; var gr = _ground; var b = _system.Bodies[_planet]; var tk = WorldKind(_planet); var top = b.Parent >= 0 ? _system.Bodies[b.Parent] : b;
+                var spec = new Universe.Sim.PlanetSpec { RadiusKm = gr.Radius, Wet = gr.HasWater, DayHours = Math.Abs(DayHours(_planet)), AgeAtStart = WorldAgeAtStart, Seed = WorldSeed(_planet), BaseK = Climate.EquilibriumK(_system.Luminosity, Math.Max(1e-4, top.OrbitUnits / Units.Au(1)), tk.Albedo) };
+                _wBody = World.Open(_sysFrame, FrameKind.Body, _planet);
+                _wWorld = Planets.Open(World, _wBody, spec, (x, y, z) => gr.GroundAt(x, y, z));
+                _wCore = _wWorld.Core; _wPlates = _wWorld.Plates; _wImpacts = _wWorld.Impacts;
             }
-            _wCore.Age = WorldAgeAtStart + Math.Max(0, _simYears); _wCore.Update();
             if (_ground.Traits.PolarIce)
             {
                 // its ice line from its climate now: set as its ground is made, and the ground remade when it has moved (its ice sheets
@@ -273,7 +277,6 @@ namespace Universe.Shell
                 if (!ReferenceEquals(_iceFor, _ground)) { _iceFor = _ground; if (Math.Abs(_ground.IceSin - want) > 1e-3) { _ground.IceSin = want; System.Threading.Interlocked.Increment(ref _ground.Generation); } }
                 else if (Math.Abs(_ground.IceSin - want) > 1e-3 && GroundMayChange(_ground.Radius * Math.Abs(Math.Asin(Math.Min(1, want)) - Math.Asin(Math.Min(1, _ground.IceSin))), _iceAt)) { _ground.IceSin = want; _iceAt = _lastDrawTime; System.Threading.Interlocked.Increment(ref _ground.Generation); }   // (its line moved enough to see from where you are, with time slower than a thousand years a second: at the fastest times the ice comes and goes faster than the ground can be remade)
             }
-            _wPlates.Advance(_wCore, (x, y, z, share) => { });
             if (_wCore.Plates)
             {
                 // the plates drawn on its ground and the ground moved with them (src/sim/PlanetPlates.cs Back, as on Universe's worlds): each
@@ -287,8 +290,6 @@ namespace Universe.Shell
             {
                 // the strikes on it with time (src/sim/PlanetImpacts.cs, as on Universe's worlds, no life here to harm), each great one's crater
                 // put into its ground (8 km and up), the ground remade when they change, at most every five seconds watched
-                if (_wImpacts == null) _wImpacts = new Universe.Sim.PlanetImpacts((ulong)(WorldSeed(_planet) ^ 0x9933UL));
-                _wImpacts.Advance(_wCore, null);
                 int big = 0; foreach (var c in _wImpacts.Craters) if (c[3] >= 8) big++;
                 if (big != _wCraters && GroundMayChange(8, _iceAt))
                 {
@@ -296,6 +297,13 @@ namespace Universe.Shell
                     _ground.Craters = nc; _ground.BakeChanges(); System.Threading.Interlocked.Increment(ref _ground.Generation);
                 }
             }
+        }
+        private Frame _wBody; private Universe.Sim.PlanetWorld _wWorld;
+        // lets the world go back to being made from its seed (you left it): closed on the world state, opened afresh when you come back
+        private void LetWorldGo()
+        {
+            if (_wBody != null) { Planets.Close(_wBody); World.Close(_wBody); }
+            _wBody = null; _wWorld = null; _wCore = null; _wPlates = null; _wImpacts = null; _wFor = int.MinValue;
         }
         // when the world's ground may be remade for a change (its ice, its plates, its craters): only when time runs slower than a thousand
         // years a second (faster, the ground holds still and the card says what has changed), and only when the change is big enough to see

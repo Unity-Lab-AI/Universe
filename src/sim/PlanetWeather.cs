@@ -29,16 +29,16 @@ namespace Universe.Sim
         public void Update(PlanetRegions life, PlanetAir air, double age, bool hasWater, double seasonPhase)
         {
             double tw = 2 * Math.PI;
-            IceAgeK = 2.5 * Math.Sin(tw * age / 100000) + 1.2 * Math.Sin(tw * age / 41000) + 0.8 * Math.Sin(tw * age / 23000);
+            IceAgeK = 2.5 * Universe.Core.DetMath.Sin(tw * age / 100000) + 1.2 * Universe.Core.DetMath.Sin(tw * age / 41000) + 0.8 * Universe.Core.DetMath.Sin(tw * age / 23000);
             double tg = air.TempK - 273.15 + IceAgeK;
-            double wetAir = hasWater && !air.Snowball && !air.Runaway ? Math.Max(0.1, Math.Exp((tg - 15) / 15)) : 0;   // warmer air holds more water
+            double wetAir = hasWater && !air.Snowball && !air.Runaway ? Math.Max(0.1, Universe.Core.DetMath.Exp((tg - 15) / 15)) : 0;   // warmer air holds more water
             int n = TempC.Length, iced = 0, hurricaneRegions = 0;
             for (int i = 0; i < n; i++)
             {
-                double y = life.RegionY(i), lat = Math.Asin(Math.Min(1, Math.Abs(y)));
-                double season = seasonPhase >= 0 ? TiltDeg / 90 * 25 * y * Math.Cos(tw * seasonPhase) : 0;   // summer in one half while it is winter in the other
+                double y = life.RegionY(i), lat = Universe.Core.DetMath.Asin(Math.Min(1, Math.Abs(y)));
+                double season = seasonPhase >= 0 ? TiltDeg / 90 * 25 * y * Universe.Core.DetMath.Cos(tw * seasonPhase) : 0;   // summer in one half while it is winter in the other
                 TempC[i] = tg + 40 * (life.RegionWarmth(i) - 0.62) + season;
-                Rain[i] = Math.Max(0.05, Math.Min(1.6, (0.6 + 0.9 * Math.Cos(lat * 6)) * wetAir));
+                Rain[i] = Math.Max(0.05, Math.Min(1.6, (0.6 + 0.9 * Universe.Core.DetMath.Cos(lat * 6)) * wetAir));
                 Ice[i] = air.Snowball ? 1 : Math.Max(0, Math.Min(1, (-TempC[i] - 2) / 10));
                 if (Ice[i] > 0.5) iced++;
                 if (life.RegionSea(i) > 0.6 && TempC[i] > 26.5 && lat > 0.087 && lat < 0.35) hurricaneRegions++;
@@ -61,7 +61,7 @@ namespace Universe.Sim
             {
                 Upwelling[i] = 0;
                 if (!hasWater || life.RegionSea(i) <= 0.6) continue;
-                double lat = Math.Asin(Math.Min(1, Math.Abs(life.RegionY(i)))) * 57.3;
+                double lat = Universe.Core.DetMath.Asin(Math.Min(1, Math.Abs(life.RegionY(i)))) * 57.3;
                 bool coast = false; foreach (int j in life.Neighbours(i)) if (life.RegionSea(j) < 0.6) coast = true;
                 if (coast && lat > 15 && lat < 35) Upwelling[i] += 0.3;
                 if (lat < 5) Upwelling[i] += 0.15;

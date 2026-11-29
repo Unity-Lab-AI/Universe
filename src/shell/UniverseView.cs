@@ -59,6 +59,8 @@ namespace Universe.Shell
         public readonly Universe.Sim.StarSims Stars = new Universe.Sim.StarSims();
         /// <summary>The gas on the world's tick (S4): remnants and nebulae from the stars' deaths, clouds that make stars.</summary>
         public Universe.Sim.GasSims Gas { get; private set; }
+        /// <summary>The worlds on the world's tick (S7): each open world's inside, plates, impacts, air, weather and surface.</summary>
+        public readonly Universe.Sim.PlanetSims Planets = new Universe.Sim.PlanetSims();
         private Frame _sysFrame;
         /// <summary>The time control's step: the world's (its laws), so a save or a replay keeps it.</summary>
         public int TimeStep { get { return World.Laws.TimeStep; } set { World.Laws.TimeStep = value; } }
@@ -105,7 +107,7 @@ namespace Universe.Shell
             ulong seed = world.Seed;
             // the one world, made in Main with the engine's commands (core/Engine.cs); this view shows it and sends it commands
             World = world; World.TimeSpeeds = TimeSpeeds; if (World.Tick == 0) World.Laws.TimeStep = 2;   // (a new world's time starts at a minute a second: a day of 10 to 40 hours in 10 to 40 minutes)
-            World.AddSim(Stars); Gas = new Universe.Sim.GasSims(World, Stars); World.AddSim(Gas);   // (after the stars: the gas acts on their deaths the tick after it hears them)
+            World.AddSim(Stars); Gas = new Universe.Sim.GasSims(World, Stars); World.AddSim(Gas); World.AddSim(Planets);   // (after the stars: the gas acts on their deaths the tick after it hears them)
             World.Events.Hear("law.changed", LawChanged);
             World.Events.Hear("time.changed", e => { int st = (int)e.Args[0].L; if (st > 0) _timeBeforePause = st; MenuChanged = true; });
             using (Universe.Platform.Watchdog.Hold())   // (making the universe can take longer than a stall: the watchdog waits)

@@ -42,7 +42,7 @@ namespace Universe.Sim
         }
 
         // field flips come at random, on average about every 450,000 years (Earth's record)
-        private double FlipGap() { return 450000 * -Math.Log(Math.Max(1e-9, _rng.NextDouble())); }
+        private double FlipGap() { return 450000 * -Universe.Core.DetMath.Log(Math.Max(1e-9, _rng.NextDouble())); }
 
         /// <summary>Works out the inside from the planet's age. Call after changing <see cref="Age"/>.</summary>
         public void Update()
@@ -50,7 +50,7 @@ namespace Universe.Sim
             bool wasPlates = Plates, wasField = Field > 0.05, wasMagma = MagmaOcean;
             // heat runs out as it leaks away; a bigger planet holds it longer (it has more inside for its surface)
             double keep = 3.0e9 * Math.Max(0.2, Size);
-            Heat = Math.Exp(4.5e9 / 3.0e9) * Math.Exp(-Age / keep);
+            Heat = Universe.Core.DetMath.Exp(4.5e9 / 3.0e9) * Universe.Core.DetMath.Exp(-Age / keep);
             MagmaOcean = Heat > 4.2;                                                   // the first couple of hundred million years
             // plates need enough heat to keep the mantle churning, enough size, and water to weaken the rock
             Plates = !MagmaOcean && Heat > 0.35 && Size > 0.5 && Wet;
@@ -59,7 +59,7 @@ namespace Universe.Sim
             LiquidOuterCore = InnerCore < 0.9 && Heat > 0.25;
             // the geodynamo: a churning liquid outer core and spin; plates help by carrying heat out of the core faster
             double spin = Math.Max(0, Math.Min(1, 100.0 / Math.Max(1, DayHours) / 4.2));
-            Field = LiquidOuterCore && !MagmaOcean ? Math.Min(3, Math.Sqrt(Heat) * spin * (Plates ? 1 : 0.4) * Math.Pow(Size, 1.5)) : 0;
+            Field = LiquidOuterCore && !MagmaOcean ? Math.Min(3, Math.Sqrt(Heat) * spin * (Plates ? 1 : 0.4) * Universe.Core.DetMath.Pow(Size, 1.5)) : 0;
             Volcanism = MagmaOcean ? 10 : Heat * (Plates ? 1 : 0.5);
             var ev = new System.Text.StringBuilder();
             while (Field > 0.05 && Age >= _nextFlip) { FieldNormal = !FieldNormal; Flips++; _nextFlip += FlipGap(); if (ev.Length == 0) ev.Append("the magnetic field flipped"); }

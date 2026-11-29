@@ -982,7 +982,7 @@ namespace Universe.Shell
             if (holeK > 0) { c[33] = holeK; c[35] = holeMode; c[43] = 0; c[44] = hx; c[45] = hy; c[46] = hz; c[47] = !Flown ? 0 : (float)Math.Max(1e-3, _lastDrawTime - _gravityOffWatch); c[19] = !Flown ? 0 : (float)Math.Max(0, OffWatchFlight); }   // (gravity off: the watched seconds since, so its parts fly straight on)   // a feeding black hole's parts: moved on the card in its own frame (the pace, which part, where the camera is in that frame)
             if (turn != 0) { c[23] = turn; c[19] = turnRadius; }   // (a disc galaxy turning: Pipeline.cs up.w, right.w)
             if (perRecord > 0) { c[41] = 1; c[42] = perRecord; count *= perRecord; }   // (each record grown into its points on the card)
-            _dots.Draw(buf, count, c, 0, 0, w, h);
+            _dots.Draw(buf, count, c, 0, 0, w, h, perRecord > 0 ? (int)perRecord : 1);   // (the drawer holds the records, not the grown points, to the buffer)
         }
 
     }

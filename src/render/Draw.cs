@@ -115,9 +115,12 @@ namespace Universe.Render
         }
 
         /// <summary>Draws <paramref name="count"/> billboards from <paramref name="buffer"/> into a screen tile.</summary>
-        public void Draw(UploadBuffer buffer, int count, float[] constants, int x, int y, int w, int h)
+        /// <param name="perRecord">How many points the card grows from each record (a nebula's cloud from its seed; 1: one point a
+        /// record): <paramref name="count"/> is then records times this, and only the records are held to the buffer.</param>
+        public void Draw(UploadBuffer buffer, int count, float[] constants, int x, int y, int w, int h, int perRecord = 1)
         {
-            count = DrawBounds.Fit(buffer, 0, count, "billboards"); if (count == 0) return;   // (never more billboards than the buffer holds)
+            int per = Math.Max(1, perRecord), records = DrawBounds.Fit(buffer, 0, (count + per - 1) / per, "billboards"); if (records == 0) return;   // (never more records than the buffer holds)
+            count = (int)Math.Min((long)count, (long)records * per);
             var vp = new Viewport { X = x, Y = y, W = w, H = h, MinZ = 0, MaxZ = 1 };
             var r = new Rect { L = x, T = y, R = x + w, B = y + h };
             _pso(_list, _pipe.Pipeline); _rs(_list, _pipe.RootSignature);

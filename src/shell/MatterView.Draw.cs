@@ -139,7 +139,7 @@ namespace Universe.Shell
                 int most = (int)Math.Max(20000, Math.Min(4000000, budget / pxEach));
                 int per = Math.Max(6, Math.Min(OrbitalPoints, most / Math.Max(1, _orbRecs.Count)));
                 var oc = _k2; Array.Copy(c, oc, oc.Length); oc[41] = 1; oc[42] = per; oc[30] = 0.0028f;
-                _dots.Draw(_orbBuf, _orbRecs.Count * per, oc, 0, 0, w, h);
+                _dots.Draw(_orbBuf, _orbRecs.Count * per, oc, 0, 0, w, h, per);   // (each record grown into its points: only the records are held to the buffer)
             }
         }
 

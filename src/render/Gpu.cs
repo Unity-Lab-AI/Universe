@@ -225,7 +225,7 @@ namespace Universe.Render
             // the card finishes the last frame while the next one's game work runs (the world, the tour, the simulation): only
             // here, before the frame's commands are recorded again, is it waited for, so the processor and the card work at once
             // instead of taking turns
-            if (_pending != 0) { WaitFor(_pending); _pending = 0; ReadTiming(); }
+            if (_pending != 0) { MustFinish(_pending, "the last frame"); _pending = 0; ReadTiming(); }   // (only once it truly passed are the clip's terms read and the list reset)
             _recorded = false;
             if (Recorder != null) { try { Recorder.Collect(); } catch (Exception ex) { Universe.Program.WriteLog("clip on the card: " + ex.Message); Recorder = null; } }   // (the last frame is done: its terms are read, the game never having waited for them)
             Com.Check(_allocReset(_allocator), "Allocator.Reset");
@@ -315,7 +315,7 @@ namespace Universe.Render
             // the frame is handed to the card and not waited for here (the next frame's game work runs meanwhile), unless its
             // picture is wanted back now (a screenshot or a clip's frame)
             _pending = ++_fenceValue; Com.Check(_signal(_queue, _fence, _pending), "Queue.Signal");
-            if (readback != IntPtr.Zero) { WaitFor(_pending); _pending = 0; ReadTiming(); }
+            if (readback != IntPtr.Zero) { MustFinish(_pending, "the frame being copied back"); _pending = 0; ReadTiming(); }   // (the picture is read only once the copy is done)
             _frameIndex = _getIndex(_swapChain);
             if (readback != IntPtr.Zero) { if (capture != null) SaveBmp(readback, pitch, capture); if (grab) Grabbed = Rgb(readback, pitch); }   // (the buffer is kept for the next grab)
         }
@@ -410,18 +410,41 @@ namespace Universe.Render
         {
             ulong value = ++_fenceValue;
             Com.Check(_signal(_queue, _fence, value), "Queue.Signal");
-            WaitFor(value); _pending = 0;
+            MustFinish(value, "the card's work"); _pending = 0;
         }
         /// <summary>The device, for the crash log's account of what the card was doing when it was lost.</summary>
         public static IntPtr DeviceForLog;
         private ulong _pending;                                   // the frame handed to the card and not yet waited for (0: none)
-        private void WaitFor(ulong value)
+        [UnmanagedFunctionPointer(CallingConvention.StdCall)] private delegate int RemovedReasonFn(IntPtr self);   // ID3D12Device, 37
+        private const uint GpuGiveUpMs = 60000;                  // a card still working after this long, and not lost, is given up on
+        // waits until the card has truly passed the fence value: a 2 s wait at a time, each one checking whether the card was lost
+        // (a lost card reports its fence as all ones, so the value alone would look finished). A lost card is reported with why
+        // and what it was doing, never worked on again. True once it passed; false if a living card still had not after a minute.
+        private bool WaitFor(ulong value)
         {
-            if (_completed(_fence) < value)
+            ulong done = _completed(_fence);
+            if (done >= value && done != ulong.MaxValue) return true;
+            if (done != ulong.MaxValue) Com.Check(_onCompletion(_fence, value, _fenceEvent), "Fence.SetEventOnCompletion");
+            for (uint waited = 0; ; waited += GpuWaitMs)
             {
-                Com.Check(_onCompletion(_fence, value, _fenceEvent), "Fence.SetEventOnCompletion");
-                WaitForSingleObject(_fenceEvent, GpuWaitMs); // timeout: never hang forever
+                if (done != ulong.MaxValue) WaitForSingleObject(_fenceEvent, GpuWaitMs);   // (a slice at a time: never one wait forever)
+                done = _completed(_fence);
+                int why = Com.Method<RemovedReasonFn>(_device, 37)(_device);
+                if (why < 0 || done == ulong.MaxValue)
+                {
+                    string how = GpuLog.Describe(_device);
+                    Universe.Program.WriteLog("graphics card lost while finishing a frame · " + how);
+                    throw new InvalidOperationException("The graphics card was lost while finishing a frame (device removed 0x" + why.ToString("X8") + "): " + how);
+                }
+                if (done >= value) return true;
+                Universe.Program.WriteLog("graphics card still working on a frame after " + ((waited + GpuWaitMs) / 1000) + " s (fence " + done + " of " + value + ") · " + GpuLog.Pass);
+                if (waited + GpuWaitMs >= GpuGiveUpMs) return false;
             }
+        }
+        // the same, where going on without the card having finished would reset or read work it is still doing: that stops here
+        private void MustFinish(ulong value, string what)
+        {
+            if (!WaitFor(value)) throw new TimeoutException("The graphics card did not finish " + what + " in " + (GpuGiveUpMs / 1000) + " s; its work was not reset or read over while it still ran.");
         }
         // how long the card worked on the frame just finished (its two timestamps)
         private void ReadTiming()
@@ -438,7 +461,11 @@ namespace Universe.Render
 
         public void Dispose()
         {
-            if (_queue != IntPtr.Zero && _fence != IntPtr.Zero) WaitForGpu();
+            if (_queue != IntPtr.Zero && _fence != IntPtr.Zero)
+            {
+                // closing: what the card still holds is let go only once it is done; a lost or stuck card's objects go with the program
+                try { WaitForGpu(); } catch (Exception ex) { Universe.Program.WriteLog("closing the graphics card: " + ex.Message); return; }
+            }
             Com.Release(ref _queryRead); Com.Release(ref _queryHeap);
             if (_adapter3 != IntPtr.Zero) Com.Release(ref _adapter3);
             if (_adapter != IntPtr.Zero) Com.Release(ref _adapter);

@@ -75,10 +75,11 @@ namespace Universe.Platform
             var now = _stack.ToArray();
             for (int i = now.Length - 1; i >= 0; i--)
             {
-                if (now[i].Input(input)) break;
+                bool used = false; try { used = now[i].Input(input); } catch (Exception e) { Failed(now[i], "its input", e); }
+                if (used) break;
                 if (!now[i].PassesInput) break;
             }
-            foreach (var s in now) s.Update(realSeconds);
+            foreach (var s in now) { try { s.Update(realSeconds); } catch (Exception e) { Failed(s, "its update", e); } }
         }
         /// <summary>The frame's second half (after the frame is begun on the card): drawing bottom up from the highest opaque scene, then the
         /// pushes and pops asked for during the frame.</summary>
@@ -86,7 +87,7 @@ namespace Universe.Platform
         {
             Context.Time = time; var now = _stack.ToArray();
             int from = 0; for (int i = now.Length - 1; i >= 0; i--) if (now[i].Opaque) { from = i; break; }
-            for (int i = from; i < now.Length; i++) now[i].Draw(gpu);
+            for (int i = from; i < now.Length; i++) { try { now[i].Draw(gpu); } catch (Exception e) { Failed(now[i], "its drawing", e); } }
             Settle();
         }
         /// <summary>Carries out the pushes, pops and replaces asked for (also called when the program starts, before the first frame).</summary>
@@ -99,6 +100,13 @@ namespace Universe.Platform
                 if (op.Key == 0 || op.Key == 2) { if (Top != null && op.Key == 0) Top.Leave(); _stack.Add(op.Value); op.Value.Enter(Context); }
             }
             _later.Clear();
+        }
+        // one scene failing never stops the frame or the others: it is written to the log (once a second at most for each scene and part)
+        private readonly Dictionary<string, int> _saidAt = new Dictionary<string, int>();
+        private void Failed(IScene s, string part, Exception e)
+        {
+            string k = s.Name + "|" + part; int at; if (_saidAt.TryGetValue(k, out at) && unchecked(Environment.TickCount - at) < 1000) return; _saidAt[k] = Environment.TickCount;
+            try { Universe.Program.WriteLog("the " + s.Name + " scene failed in " + part + " · " + e.GetType().Name + ": " + e.Message); } catch { }
         }
         /// <summary>Lets every scene go, top first (the program closing).</summary>
         public void Clear() { while (_stack.Count > 0) { var s = Top; s.Leave(); s.Dispose(); _stack.RemoveAt(_stack.Count - 1); } _later.Clear(); }

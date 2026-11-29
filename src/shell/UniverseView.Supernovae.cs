@@ -20,7 +20,7 @@ namespace Universe.Shell
             public double BrightTo; }   // T: when, in years of the game's time; X Y Z in its galaxy's frame; U: in the universe
         private sealed class SnKind { public string Id, Name, Leaves, Says; public double Share, Peak, Rise, Plateau, Halving, Tail, V, PeakK = 6000, OwnRate, RemLo, RemHi; public float R = 1, G = 1, B = 1; }   // OwnRate: its own rate a year in a galaxy of a hundred billion stars (0: a share of the supernovae's); RemLo..RemHi: what it leaves, solar masses
         private readonly List<SnKind> _snKinds = new List<SnKind>();
-        private sealed class SnCache { public long From = long.MaxValue, To = long.MinValue; public bool Full; public long SeenNow = long.MinValue; public bool SeenFull; public int SeenVer = -1; public readonly List<Sn> Events = new List<Sn>();
+        private sealed class SnCache { public long From = long.MaxValue, To = long.MinValue; public bool Full, Pruned; public long SeenNow = long.MinValue; public bool SeenFull; public int SeenVer = -1; public readonly List<Sn> Events = new List<Sn>();
             // the near galaxy's long history looked over by place and by age, never all of it each frame: a grid of cells (2,500 light-years) of its
             // events, and those under two years old (seen across the galaxy); kept up as events are added, made again if any are let go
             public readonly Dictionary<long, List<Sn>> Grid = new Dictionary<long, List<Sn>>(); public int Gridded; public readonly List<Sn> Recent = new List<Sn>(); public long RecentYear = long.MinValue; public int RecentCount = -1; }
@@ -87,14 +87,15 @@ namespace Universe.Shell
         private readonly List<Sn> _snLook = new List<Sn>();
         private List<Sn> SnToLook(SnCache c, bool full, double now)
         {
-            if (c.Events.Count < 20000) return c.Events;
-            double cell = 2500 / Units.LightYearsPerUnit;
-            if (c.Gridded > c.Events.Count) { c.Grid.Clear(); c.Gridded = 0; }
-            for (; c.Gridded < c.Events.Count; c.Gridded++) { var e = c.Events[c.Gridded]; long k = SnCell(e.Ux, e.Uy, e.Uz, cell); List<Sn> l; if (!c.Grid.TryGetValue(k, out l)) c.Grid[k] = l = new List<Sn>(); l.Add(e); }
+            if (full && c.Events.Count < 20000) return c.Events;
             long y = (long)Math.Floor(now);
+            if (full && c.Pruned) { c.Pruned = false; c.RecentYear = long.MinValue; }      // (its faded ones let go while it was far: looked over again now it is drawn in full)
             if (y != c.RecentYear || c.Events.Count < c.RecentCount) { c.Recent.Clear(); foreach (var e in c.Events) if (now - e.T < 2.1) c.Recent.Add(e); c.RecentYear = y; c.RecentCount = c.Events.Count; }   // (a new year, or some let go: looked over again)
             else if (c.Events.Count > c.RecentCount) { for (int k = c.RecentCount; k < c.Events.Count; k++) if (now - c.Events[k].T < 2.1) c.Recent.Add(c.Events[k]); c.RecentCount = c.Events.Count; }   // (only the ones added since)
             if (!full) return c.Recent;                                                    // (not drawn in full: only its young ones show, remnants never)
+            double cell = 2500 / Units.LightYearsPerUnit;
+            if (c.Gridded > c.Events.Count) { c.Grid.Clear(); c.Gridded = 0; }
+            for (; c.Gridded < c.Events.Count; c.Gridded++) { var e = c.Events[c.Gridded]; long k = SnCell(e.Ux, e.Uy, e.Uz, cell); List<Sn> l; if (!c.Grid.TryGetValue(k, out l)) c.Grid[k] = l = new List<Sn>(); l.Add(e); }
             var look = _snLook; look.Clear(); look.AddRange(c.Recent);
             double cx = _ax + _ox, cy = _ay + _oy, cz = _az + _oz; long bx = (long)Math.Floor(cx / cell), by = (long)Math.Floor(cy / cell), bz = (long)Math.Floor(cz / cell);
             for (long dx = -3; dx <= 3; dx++) for (long dy = -3; dy <= 3; dy++) for (long dz = -3; dz <= 3; dz++)
@@ -235,7 +236,7 @@ namespace Universe.Shell
         {
             if (!_snLoaded) LoadSupernovaLaw();
             if (_shellYoungBuf == null) MakeShells();
-            double now = _simYears; var pts = new List<StarVertex>(); int fresh = 0, learn = 3000;   // (learn: how many supernovae may work out their bright days this frame)
+            double now = _simYears; var pts = new List<StarVertex>(); int fresh = 0, learn = 3000; long snT0 = System.Diagnostics.Stopwatch.GetTimestamp();   // (learn: how many supernovae may work out their bright days this frame)
             for (int i = 0; i < _galaxies.Count; i++)
             {
                 var g = _galaxies[i]; double gx = (g.X - _ax) - _ox, gy = (g.Y - _ay) - _oy, gz = (g.Z - _az) - _oz, gd = Math.Sqrt(gx * gx + gy * gy + gz * gz);
@@ -243,7 +244,7 @@ namespace Universe.Shell
                 // render by scale: a galaxy's hundred thousand years of remnants (shells some tens of light-years across) worked out only when
                 // one would be at least a pixel from here; further out only its last few years' light, as every other galaxy's
                 bool full = i == _near && 30.0 / Math.Max(1e-9, ViewDistanceKm() / 9.4607e12) * h / (2 * Math.Tan(0.45)) >= 1;
-                if (!_snCache.ContainsKey(g.Seed) && ++fresh > 60) continue;              // (at most 60 galaxies' supernovae first worked out a frame: all 2,000 at once had held the first frame a quarter of a second)
+                if (!_snCache.ContainsKey(g.Seed) && (++fresh > 60 || (fresh > 1 && System.Diagnostics.Stopwatch.GetTimestamp() - snT0 > System.Diagnostics.Stopwatch.Frequency / 200))) continue;   // (at most 60 galaxies' supernovae first worked out a frame, and only while the frame has spent under 5 ms on them: all 2,000 at once had held the first frame a quarter of a second, sixty 30 to 50 ms)
                 var c = Supernovae(g, full); if (c.Events.Count == 0) continue;
                 foreach (var sn in SnToLook(c, full, now))
                 {
@@ -311,6 +312,9 @@ namespace Universe.Shell
                         DrawPoints(years > 30000 ? _shellOldBuf : look == 0 ? _shellCrabBuf : look == 1 ? _shellCasBuf : _shellYoungBuf, _shellN, m * vp, right, up, 1f, 0.0012f, w, h, time, 0, fade);
                     }
                 }
+                // a far galaxy's faded ones let go from its young list (their bright days known and past): the next frame never looks at them
+                // again (two thousand galaxies' few years of supernovae and novae had been looked over every frame, 400,000 of them)
+                if (!full) { int was = c.Recent.Count; c.Recent.RemoveAll(e => { double dd = (now - e.T) * 365.25; return dd >= 700 || e.BrightTo < 0 || (e.BrightTo > 0 && dd > e.BrightTo); }); if (c.Recent.Count != was) c.Pruned = true; }
             }
             if (pts.Count > 0)
             {

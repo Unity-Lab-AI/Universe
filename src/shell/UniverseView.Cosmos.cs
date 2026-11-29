@@ -87,10 +87,10 @@ namespace Universe.Shell
         private void TakeGalaxies()
         {
             if (_tKind == 0) EnsureMade(_tIndex); EnsureMade(_tGal);
-            int took = 0;
+            int took = 0; long t0 = System.Diagnostics.Stopwatch.GetTimestamp(), budget = System.Diagnostics.Stopwatch.Frequency / 250;
             foreach (var g in _galaxies)
             {
-                var st = g.Pending; if (st == null || took >= 24) continue;   // (each only a few thousand points: two dozen a frame, so the galaxies round you are never long missing)
+                var st = g.Pending; if (st == null || took >= 24 || (took > 0 && System.Diagnostics.Stopwatch.GetTimestamp() - t0 > budget)) continue;   // (each only a few thousand points: up to two dozen a frame, never more than 4 ms of them: each is its own buffer on the card, and the thousands ready at the start had held the frame 25 to 60 ms)
                 if (g.Far != null) { g.Pending = null; continue; }                       // (already made at once when it was gone to)
                 g.Far = new UploadBuffer(_gpu.Device, (long)st.Length * Stride); g.Far.Write(st, st.Length); g.FarCount = st.Length; g.FarPts = st; g.FarKinds = g.PendingKinds; g.Pending = null; took++;
             }

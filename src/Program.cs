@@ -114,6 +114,14 @@ namespace Universe
             ContentLibrary content = ContentLibrary.Load("content");
             bool big = Array.IndexOf(args, "--big") >= 0;                      // a full-size check, for pictures at the size the player sees
             bool small = Array.IndexOf(args, "--small") >= 0;                  // the small timed-check window, only when asked for
+            { int ci = Array.IndexOf(args, "--clip-frames"); if (ci >= 0)
+            {
+                // --clip-frames <clip> <folder> [every seconds]: pictures from a .cdf97w(.webm) clip, no window, then out (checking a recording without taking the screen)
+                double ev = 30; if (ci + 3 < args.Length) double.TryParse(args[ci + 3], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out ev);
+                try { int n = ci + 2 < args.Length ? Universe.Platform.ClipPlayer.SaveFrames(args[ci + 1], args[ci + 2], ev, WriteLog) : 0; WriteLog("clip frames: " + n + " saved"); }
+                catch (Exception ex) { WriteLog("clip frames: " + ex.Message); }
+                return 0;
+            } }
             bool native = Array.IndexOf(args, "--native") >= 0 || ((smokeMs >= 0 || shotPath != null || Array.IndexOf(args, "--shots") >= 0) && !small);   // a check at the screen's own full resolution, in a normal window: every timed check and picture opens full size unless --small asks
             var window = native ? new Window(Universe.Shell.PreviewText.AppName, 0, 0, false, true) : new Window(Universe.Shell.PreviewText.AppName, 1600, 900, small && !big);   // (--small: a timed check small and out of the way)
             { int sci = Array.IndexOf(args, "--scale"); int pct; if (sci >= 0 && sci + 1 < args.Length && int.TryParse(args[sci + 1], out pct)) { window.RenderScale = pct / 100.0; window.Resized = false; } }   // --scale <percent>: render scale

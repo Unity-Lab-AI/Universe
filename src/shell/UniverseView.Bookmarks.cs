@@ -244,14 +244,16 @@ namespace Universe.Shell
             // your own coordinates, on screen at the foot of the view every frame (in the frame of the smallest thing you are in;
             // in the matter, where on the world it is): never only in the window's title, which a full screen hides
             {
-                string cw = _matterScale > 0 || _spaceScale > 0 ? "you: " + ScaleHud.Words(ViewDistanceKm()) + " across" + (_ground != null && _spaceScale <= 0 ? ", " + CoordWords(_ox, _oy, _oz) : "") : "you: " + CameraCoords();
+                if (!OwnTexts) goto Note;
+                string cw = YouWords();
                 float tpx = Math.Max(1, h / 540f) * ScaleHud.TextScale, tw = cw.Length * 6 * 1.1f * tpx;   // (its width, as the card lays its letters)
                 _hud.DrawCard(_meshes, new[] { cw }, Math.Max(4, w - tw - 30 * tpx), h - _hud.FootInset - 30 * tpx, w, h, 0.85f);   // (bottom right, under the scale bar, above the foot bar)
             }
+            Note:
             if (_markNote != null)
             {
                 _markNoteT += dt; if (_markNoteT > 5) { _markNote = null; return; }
-                float fade = (float)Math.Min(1, (5 - _markNoteT) / 1.5);
+                float fade = (float)Math.Min(1, (5 - _markNoteT) / 1.5); if (!OwnTexts) return;
                 _hud.DrawCard(_meshes, new[] { _markNote }, w * 0.5 - 200 * u, h * 0.82, w, h, fade);
             }
         }

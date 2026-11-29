@@ -400,7 +400,7 @@ namespace Universe.Shell
 
             // the galaxy's stars, clusters and nebulas, with their own near and far range so they stay in view however close you are to a planet
             Mat4 bgVp = view * Mat4.Perspective(0.9f, w / (float)Math.Max(1, h), (float)Math.Max(_dist * 1e-3, 1e-5), (float)Math.Max(_dist * 1e5, 12));
-            Draw(_starBuf, _stars.Length, bgVp, right, up, 0f, 0.0028f, 2f, w, h, time);            // galaxy stars: Populous-like (the chosen galaxy style)
+            Draw(_starBuf, _stars.Length, bgVp, right, up, 0f, 0.0028f, 2f, w, h, time);            // galaxy stars: Universe style (the chosen galaxy style)
             if (_structures.Length > 0) Draw(_structBuf, _structures.Length, bgVp, right, up, 1f, 0.0018f, 0f, w, h, time); // clusters, nebulas
             _gpu.ClearDepth();
             if (_pendingStar >= 0) DrawTargetRing(view, right, up, w, h, time);

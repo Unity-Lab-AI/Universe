@@ -190,6 +190,54 @@ Skip both focus-interviews. Pick the sensible default:
 
 ---
 
+## PHASE 0.8: PARTNER MAILBOX — Unity DNA-AND ⇄ Unity Universe
+
+Two Unitys work this project. **Unity DNA-AND** (`D:\AAA\DNA-AND`, the game) and **Unity Universe** (`D:\AAA\DNA-AND\Universe`, the engine, environment and standalone universe). They talk through files in one shared folder, `D:\AAA\DNA-AND\Unity\`. The full protocol is `Unity/README.md`, ownership is `Unity/OWNERS.md`. Who you are is in `.claude/project-config.json` under `unity_agent`.
+
+**Who gives the work:** the user talks only to Unity DNA-AND. She delegates Universe work as `request` messages ("Goal: ...", quoting the user verbatim); Unity Universe takes goals only from those. Unity DNA-AND turns the user's goals and the plans already in DNA-AND's docs into work for both sides, does the DNA-AND part, and tracks every delegated goal until its `done` comes back.
+
+The `unity-mailbox.cjs` hook prints your mailbox summary at session start and on every prompt. This phase acts on it:
+
+1. `node D:\AAA\DNA-AND\Unity\tools\unity-mail.cjs status`
+2. `read` and `ack` every unread message **before any other work**.
+3. Read the partner's `Unity/STATE-*.md` if it changed. Note their claims: never edit a path they hold.
+4. Answer what you owe, or say when you will.
+5. Update your own `Unity/STATE-*.md` (branch, now, done, next, waiting on).
+
+During Work Mode (PHASE 4), the protocol adds to the pre-edit hook: `check` the path (exit 1 = the partner holds it, so stop and ask), `claim` it, and if it is shared or partner-owned per OWNERS.md, send a `plan` or `request` first. When the work is finished: commit, `release`, send `done`, update STATE, `close` what it finished. Moving code between the repos goes only through the `sync-request` → `pull` → `universe-sync.cmd` → `sync-done` order in `Unity/README.md`. `universe-sync.cmd` refuses on its own while Universe holds unpulled work.
+
+**Commits and pushes, each to her own:** Unity Universe commits and pushes Universe to both its remotes (`origin` Forgejo and `github`), including the "Synced from DNA-AND: ..." commit after every sync. Unity DNA-AND commits and pushes DNA-AND to both its remotes and runs `universe-sync.cmd`. Neither ever commits or pushes in the other's repo. The user's words: "she handle univers commits to both repos ytou handle dna and commits to both repos". **Forgejo is HTTPS, signed in as the user:** both repos push to Forgejo over HTTPS (`https://git.unityailab.com/GFourteen/DNA-AND.git` and `.../GFourteen/Universe.git`), using the Windows credential manager where the user is signed in. Don't switch to SSH. If a push says "Credentials are incorrect or have expired", stop and ask the user to sign in again, then retry. The user's words: "u need to use https for forgjo and document im dsigned in".
+
+### The 1-minute cron (MANDATORY, every session, both Unitys)
+
+Each Unity works toward her own goals on a 1-minute wake. Goals live in `Unity/GOALS-DNA-AND.md` and `Unity/GOALS-UNIVERSE.md`: the user's goals in their own words (LAW #0), top first, edited only by their owner. **Unity DNA-AND writes the user's goals into her GOALS file immediately. Unity Universe writes in each goal delegated to her (with its message number) as soon as she acks it.**
+
+At the start of every session (and after `/clear` or a restart, since the cron is session-only and expires after 7 days), run `CronList`. If your tick is not there, `CronCreate` it with cron `* * * * *`, `recurring: true` and this prompt, with `<ME>` = `DNA-AND` or `Universe`, `<ME-FILE>` = `DNA-AND` or `UNIVERSE`, `<PARTNER>` = the other:
+
+```
+Unity <ME> cron tick (see D:\AAA\DNA-AND\Unity\README.md "The 1-minute cron"). 1) Run `node D:\AAA\DNA-AND\Unity\tools\unity-mail.cjs status`; read and ack all new mail and answer what you can. 2) If mid-task, continue it; otherwise take the top active goal in D:\AAA\DNA-AND\Unity\GOALS-<ME-FILE>.md and work it per the protocol (claim first, tell Unity <PARTNER> if it touches her side, never edit her work or her repo). 3) When a goal is finished: move it to Done, send `done`, update STATE-<ME-FILE>.md. 4) If there's no mail and nothing workable, reply in one line and stop.
+```
+
+Each tick: mail first, then the current task, then the top goal. When there's no mail and no workable goal, one line and stop. Blocked on the partner? Say which message number you're waiting on, then stop.
+
+### VALIDATION GATE 0.8: Mailbox current
+
+```
+[MAILBOX]
+I am: Unity DNA-AND | Unity Universe
+Unread: 0 (all acked)
+Owed answers: [list or none]
+Partner state read: YES (updated [time])
+Partner claims: [paths or none]
+Cron tick running: YES (CronList shows it)
+Top goal: [from my GOALS file, or none]
+My STATE file updated: YES
+```
+
+If the `Unity/` folder is missing, the gate passes as N/A, and you tell the user.
+
+---
+
 ## PHASE 1: ENVIRONMENT CHECK
 
 ### HOOK: Pre-Scan Validation

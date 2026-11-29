@@ -86,6 +86,8 @@ namespace Universe.Platform
         public Func<Widget, int, bool> KeyPressed { get; set; }
         /// <summary>It has the focus (the last widget pressed): what keys are routed to, once actions come.</summary>
         public bool Focused { get; internal set; }
+        /// <summary>The mouse is over it (it is the topmost widget there), set each frame by the routing.</summary>
+        public bool Hovered { get; internal set; }
         internal virtual void DragBy(float dx, float dy) { OffsetX += dx; OffsetY += dy; }
         internal Widget HitTestExcept(float x, float y, Widget not)
         {
@@ -151,6 +153,10 @@ namespace Universe.Platform
         public Widget Focus { get { return _focus; } }
         /// <summary>True while a widget holds the mouse (pressed on it and not yet let go).</summary>
         public bool Holding { get { return _held != null; } }
+        /// <summary>Where the mouse is (pixels, from the top left), set each frame by Route; and the widget it is over (null: none).</summary>
+        public int MouseX { get; private set; }
+        public int MouseY { get; private set; }
+        public Widget Hover { get; private set; }
 
         /// <summary>Gives the mouse to the widgets first, each frame before the world: whatever a widget takes is cleared from the input,
         /// so the world never acts on it (a press, a drag, a click, the wheel over a widget). True when the widgets took anything.</summary>
@@ -158,7 +164,8 @@ namespace Universe.Platform
         {
             if (input == null) return false;
             int mx = input.MouseX, my = input.MouseY; bool down = input.LeftDown, took = false;
-            var over = HitTest(mx, my);
+            var over = HitTest(mx, my); MouseX = mx; MouseY = my;
+            if (!ReferenceEquals(over, Hover)) { if (Hover != null) Hover.Hovered = false; Hover = over; if (over != null) over.Hovered = true; }
             if (down && !_wasDown && over != null)
             {
                 // a press on a widget: it takes the focus and holds the mouse until it is let go

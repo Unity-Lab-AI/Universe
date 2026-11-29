@@ -1,4 +1,4 @@
-// Universe · platform · the scene stack (docs/SCENES.md in DNA-AND; S1 piece 7c, the review's H13): the window shows a stack of
+// Universe · platform · the scene stack (the game's docs/SCENES.md; S1 piece 7c, the review's H13): the window shows a stack of
 // scenes. The top one gets the input first, and input it does not use falls to the one below while each passes it on; every scene
 // that shows draws, bottom up from the highest opaque one. Today's views are scenes; the game's menus, journal, pause and HUD are
 // scenes on top of them. A scene never changes the world: it hands commands to the world's queue. Pushing, popping and replacing

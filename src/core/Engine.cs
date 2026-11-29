@@ -1,4 +1,4 @@
-// Universe · core · the engine's own commands (docs/COMMANDS-AND-EVENTS.md in DNA-AND): what the world itself does when a law
+// Universe · core · the engine's own commands (the game's docs/COMMANDS-AND-EVENTS.md): what the world itself does when a law
 // or the time control changes, the same for every view and every player. Registered once on each new world (Engine.Register);
 // the game registers its own kinds beside these. Each one changes only the world's state, then says so as an event, which the
 // views hear (to mark when it happened on screen, to tick the menu).
@@ -30,8 +30,8 @@ namespace Universe.Core
                 events.Emit(c.Tick, "time.changed", WorldValue.Of((long)step));
                 return null;
             }, WorldValue.Kinds.Long);
-            // power.cast: a god's power on the world (the game has already checked and charged it: src/game in DNA-AND). Its physical side is
-            // the engine's, by the world's laws (heat, cold, water, wind, quakes, impacts, an element added; content/game/powers.dnat says);
+            // power.cast: a god's power on the world (the game has already checked and charged it: src/game in the game). Its physical side is
+            // the engine's, by the world's laws (heat, cold, water, wind, quakes, impacts, an element added; the game's powers content says);
             // for now it is only said to have happened, and each effect comes with the simulation it acts through. The game never applies one.
             w.Commands.Register("power.cast", (c, events) =>
             {

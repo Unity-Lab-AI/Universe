@@ -1,4 +1,4 @@
-// Universe · shell · the periodic table as a scene (docs/SCENES.md in DNA-AND): opened over the universe from View > The periodic
+// Universe · shell · the periodic table as a scene (the game's docs/SCENES.md): opened over the universe from View > The periodic
 // table, a whole view of its own (opaque, taking all its input), and Escape comes back to the universe where you were. The world
 // goes on under it, stepped by the program's clock, as it does under every scene.
 using System;

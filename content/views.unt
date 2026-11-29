@@ -111,7 +111,7 @@ shows: one galaxy opened up: its structures, its core's black hole, its star sys
 @view planet-view
 name: The planet view
 range: a world from space to its ground
-shows: one world and everything running on it: its inside, plates, air, weather, ground, impacts (and in DNA-AND, its life)
+shows: one world and everything running on it: its inside, plates, air, weather, ground, impacts (and in the game, its life)
 
 @view matter-view
 name: The matter view

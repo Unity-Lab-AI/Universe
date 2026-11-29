@@ -55,6 +55,9 @@ namespace Universe.Shell
         public static readonly string[] TimeNames = { "paused", "real time", "a minute a second", "an hour a second", "a day a second", "a week a second", "a month a second", "a year in 20 seconds", "a year a second", "ten years a second", "a thousand years a second", "a million years a second", "a billion years a second" };
         /// <summary>The one world this view shows (its seed, its laws, its tick, its commands and events): S1's world state.</summary>
         public readonly WorldState World;
+        /// <summary>The stars burning on the world's tick (S5): the open system's star among them.</summary>
+        public readonly Universe.Sim.StarSims Stars = new Universe.Sim.StarSims();
+        private Frame _sysFrame;
         /// <summary>The time control's step: the world's (its laws), so a save or a replay keeps it.</summary>
         public int TimeStep { get { return World.Laws.TimeStep; } set { World.Laws.TimeStep = value; } }
         private int _timeBeforePause = 2;   // (starts at a minute a second: a day of 10 to 40 hours passes in 10 to 40 minutes, the worlds and their stars moving calmly)
@@ -100,6 +103,7 @@ namespace Universe.Shell
             ulong seed = world.Seed;
             // the one world, made in Main with the engine's commands (core/Engine.cs); this view shows it and sends it commands
             World = world; World.TimeSpeeds = TimeSpeeds; if (World.Tick == 0) World.Laws.TimeStep = 2;   // (a new world's time starts at a minute a second: a day of 10 to 40 hours in 10 to 40 minutes)
+            World.AddSim(Stars);
             World.Events.Hear("law.changed", LawChanged);
             World.Events.Hear("time.changed", e => { int st = (int)e.Args[0].L; if (st > 0) _timeBeforePause = st; MenuChanged = true; });
             using (Universe.Platform.Watchdog.Hold())   // (making the universe can take longer than a stall: the watchdog waits)

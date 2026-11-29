@@ -425,7 +425,7 @@ float4 PS(VO i) : SV_Target
                 for (int f = 0; f < 2; f++) { int b = 516 + f * 16; Marshal.WriteInt32(p, b, 1); Marshal.WriteInt32(p, b + 4, 1); Marshal.WriteInt32(p, b + 8, 1); Marshal.WriteInt32(p, b + 12, 8); }
                 Marshal.WriteInt32(p, 572, 3);      // triangles
                 Marshal.WriteInt32(p, 576, 1);
-                Marshal.WriteInt32(p, 580, (int)D3D12.DXGI_FORMAT_R8G8B8A8_UNORM);
+                Marshal.WriteInt32(p, 580, (int)HdrTarget.Format);            // (drawn in real light: the half-float target)
                 Marshal.WriteInt32(p, 612, (int)D3D12.DXGI_FORMAT_D32_FLOAT);
                 Marshal.WriteInt32(p, 616, 1);
                 Guid iid = D3D12.IID_ID3D12PipelineState;

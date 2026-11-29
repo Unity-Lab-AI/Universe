@@ -184,6 +184,15 @@ namespace Universe.Shell
                 _sysStar = k; ZoomLog("SYSTEM OPENED: star " + k + " at " + Units.Describe(d));
                 var kind = _kinds[Math.Max(0, Math.Min(_kinds.Count - 1, StarKindOf(k)))];
                 _system = SpaceGen.System(_content, kind, _galaxies[_near].Seed * 31UL + StarSeed(k));
+                // its star burning on the world's tick under the system's own frame: a main-sequence star (a remnant or a giant keeps the
+                // light it was made with), its age when the world began a share of its main-sequence life, from its own seed
+                _sysFrame = World.Open(World.Open(World.Root, FrameKind.Galaxy, _near), FrameKind.System, k);
+                if (!kind.Remnant && _system.RadiusSol < 4 * Math.Max(1, DetMath.Pow(Math.Max(0.08, _system.MassSol), 0.8)))
+                {
+                    double life = 1e10 * DetMath.Pow(Math.Max(0.08, _system.MassSol), -2.5), born = Math.Min(1.2e10, 0.9 * life * DetMath.Hash01(_galaxies[_near].Seed * 31UL + StarSeed(k), 0xA6EUL));
+                    Stars.Open(World, _sysFrame, _system.MassSol, 0.02, born); Stars.Catalogue(World, _sysFrame, _system.MassSol, 0.02, born);   // (its worlds now known: its death will be heard whoever is looking)
+                }
+                LightFromStar();
                 _bodyVerts = new StarVertex[_system.Bodies.Count + 1];
                 _sysBodies = new UploadBuffer(_gpu.Device, (long)_bodyVerts.Length * Stride);
                 _staticShifted = new StarVertex[_system.Static.Length];
@@ -205,11 +214,21 @@ namespace Universe.Shell
             }
         }
 
+        // the open system's star as it burns now: its light, its size and its colour from its real state (StarBurn), never the kind's numbers
+        private void LightFromStar()
+        {
+            if (_system == null || _sysFrame == null) return;
+            var s = Stars.Get(_sysFrame.Id); if (s == null) return;
+            _system.Luminosity = Math.Max(1e-9, s.L); _system.TempK = s.Teff; _system.RadiusSol = s.R; _system.StarRadius = Units.Km(s.R * 695700);
+            if (s.Teff > 0) { float r, g, b; StarGlow(s.Teff, out r, out g, out b); _system.SR = r; _system.SG = g; _system.SB = b; }
+        }
+
         private double DistToSysStar() { return Math.Sqrt(_ox * _ox + _oy * _oy + _oz * _oz); }    // anchored on the star: the offset is the distance
 
         private void CloseSystem()
         {
             DropPlanet(); _hadPos = false; _followBody = -1;                       // a new system's bodies are new: ride along afresh
+            if (_sysFrame != null) { Stars.Close(_sysFrame); World.Close(_sysFrame); _sysFrame = null; }   // (its star a stand-in again: opened again, worked out afresh to that time)
             _system = null; _sysStar = -1;
             if (_sysStatic != null) { _sysStatic.Dispose(); _sysStatic = null; }
             if (_sysBodies != null) { _sysBodies.Dispose(); _sysBodies = null; }

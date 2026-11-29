@@ -183,7 +183,11 @@ namespace Universe
                 if (Array.IndexOf(args, "--centre") >= 0) planet.Centre();
                 if (testAlt > 0) planet.SetAltitude(testAlt);
             }
+#if !UNIVERSE   // (the life tests on a planet: the game's)
             if (testPlanet >= 0) { planet = new PlanetView(gpu, meshes, pipeline, viewer.TerrainAt(testPlanet), viewer.FieldTerrainAt(testPlanet), viewer.Set == 5 || testFieldView); planet.TestEvolveYears = testEvolve; planet.TestGoToCiv = Array.IndexOf(args, "--tociv") >= 0; int sli = Array.IndexOf(args, "--savelife"); if (sli >= 0 && sli + 1 < args.Length) planet.TestSaveLife = args[sli + 1]; int lli = Array.IndexOf(args, "--loadlife"); if (lli >= 0 && lli + 1 < args.Length) planet.TestLoadLife = args[lli + 1]; int csi = Array.IndexOf(args, "--civstep"); if (csi >= 0 && csi + 1 < args.Length) int.TryParse(args[csi + 1], out planet.TestCivStep); for (int k = 0; k < testJumps; k++) planet.JumpToNextField(); if (testAlt > 0) planet.SetAltitude(testAlt); int si = Array.IndexOf(args, "--undersea"); if (si >= 0 && si + 1 < args.Length) planet.GoUnderSea(double.Parse(args[si + 1], System.Globalization.CultureInfo.InvariantCulture)); }
+#else
+            if (testPlanet >= 0 || testFieldView) WriteLog("the planet tests (--planet, --fieldview) are life's, in the game");
+#endif
             GalaxiesView universe = journey ? new GalaxiesView(gpu, pipeline, content, Seed) : null;
             // a .cdf97w handed over (double-clicked in Explorer): the clip of the universe itself plays through the universe made again
             // from its seed, straight away; a waveform clip plays in the program's own player, then the landing page
@@ -212,7 +216,7 @@ namespace Universe
             // the scene stack (docs/SCENES.md): today the universe view is its one scene; the samples and the journey's views follow it there
             var scenes = new Universe.Platform.Scenes(world != null ? world.World : null); Universe.Shell.UniverseScene worldScene = null;
 #if !UNIVERSE
-            // the game beside the world (src/game, DNA-AND's: the god's souls, powers and stages), never inside it; made fresh with each new world
+            // the game beside the world (src/game, the game's: the god's souls, powers and stages), never inside it; made fresh with each new world
             var game = world != null ? new Universe.Game.GameState(world.World, content, WriteLog) : null;
 #endif
             if (world != null) { worldScene = new Universe.Shell.UniverseScene(world); scenes.Push(worldScene); scenes.Settle(); }
@@ -545,6 +549,30 @@ namespace Universe
         private static bool _logStarted;
         /// <summary>The folder the logs go in: build, in the program's own folder.</summary>
         internal static string LogDir { get { return System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "build"); } }
+#if UNIVERSE
+        // Universe has no life (the game's docs/LIFE-MODEL.md): the old life-holding views are the game's (src/life), never reached in either
+        // shipped build (the preview path always has the universe). These stand-ins only let the old chain below read the same in both
+        // programs; one is never made (making one says so).
+        private class NoLifeView : IDisposable
+        {
+            public NoLifeView(params object[] any) { throw new NotSupportedException("Universe has no life: " + GetType().Name + " is the game's"); }
+            public object Extras { get; set; }
+            public bool Journey { get; set; }
+            public string Title { get { return ""; } }
+            public string Legend() { return ""; }
+            public void ToggleMark(int k) { }
+            public bool Update(params object[] any) { return false; }
+            public void Draw(params object[] any) { }
+            public void SetAltitude(double km) { }
+            public void GoInside() { }
+            public void Centre() { }
+            public void Dispose() { }
+        }
+        private sealed class PlanetView : NoLifeView { public PlanetView(params object[] any) : base(any) { } }
+        private sealed class MicrobeView : NoLifeView { public MicrobeView(params object[] any) : base(any) { } }
+        private sealed class StyleView : NoLifeView { public StyleView(params object[] any) : base(any) { } }
+#endif
+
         /// <summary>A new world from a seed with the engine's commands registered (S1: the one world the views show).</summary>
         private static Universe.Core.WorldState NewWorld(ulong seed) { var w = new Universe.Core.WorldState(seed); Universe.Core.Engine.Register(w); return w; }
 

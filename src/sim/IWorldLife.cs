@@ -1,6 +1,6 @@
 // Universe · simulation · what the planet's own simulations ask of life, and nothing more: the seam between the sterile universe
-// and the game's life (docs/LIFE-MODEL.md in DNA-AND). The engine's weather, surface and impacts read and harm life only through
-// this; Universe, a universe devoid of life, gives them NoLife, and DNA-AND gives them its life. Shared by both programs: changed
+// and the game's life (the game's docs/LIFE-MODEL.md). The engine's weather, surface and impacts read and harm life only through
+// this; Universe, a universe devoid of life, gives them NoLife, and the game gives them its life. Shared by both programs: changed
 // only by agreement in the mailbox.
 namespace Universe.Sim
 {

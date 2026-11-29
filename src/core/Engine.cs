@@ -30,6 +30,14 @@ namespace Universe.Core
                 events.Emit(c.Tick, "time.changed", WorldValue.Of((long)step));
                 return null;
             }, WorldValue.Kinds.Long);
+            // power.cast: a god's power on the world (the game has already checked and charged it: src/game in DNA-AND). Its physical side is
+            // the engine's, by the world's laws (heat, cold, water, wind, quakes, impacts, an element added; content/game/powers.dnat says);
+            // for now it is only said to have happened, and each effect comes with the simulation it acts through. The game never applies one.
+            w.Commands.Register("power.cast", (c, events) =>
+            {
+                events.Emit(c.Tick, "power.applied", WorldValue.Of(c.Args[0].S ?? ""), WorldValue.OfId(c.Args[1].Id));
+                return null;
+            }, WorldValue.Kinds.Text, WorldValue.Kinds.Id, WorldValue.Kinds.Double, WorldValue.Kinds.Double, WorldValue.Kinds.Double, WorldValue.Kinds.Long, WorldValue.Kinds.Long);
         }
     }
 }

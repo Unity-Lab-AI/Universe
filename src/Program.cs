@@ -211,6 +211,10 @@ namespace Universe
             UniverseView world = Array.IndexOf(args, "--world") >= 0 || PreviewBuild || openEncoders ? new UniverseView(gpu, pipeline, meshes, content, NewWorld(Seed)) { AutoPath = Array.IndexOf(args, "--autopath") >= 0, AutoNebula = Array.IndexOf(args, "--autonebula") >= 0 } : null;   // the universe: one camera through every scale
             // the scene stack (docs/SCENES.md): today the universe view is its one scene; the samples and the journey's views follow it there
             var scenes = new Universe.Platform.Scenes(world != null ? world.World : null); Universe.Shell.UniverseScene worldScene = null;
+#if !UNIVERSE
+            // the game beside the world (src/game, DNA-AND's: the god's souls, powers and stages), never inside it; made fresh with each new world
+            var game = world != null ? new Universe.Game.GameState(world.World, content, WriteLog) : null;
+#endif
             if (world != null) { worldScene = new Universe.Shell.UniverseScene(world); scenes.Push(worldScene); scenes.Settle(); }
             if (world != null && Universe.Platform.Launcher.ReplayClip != null) { try { clipPlayer = new Universe.Render.UniverseClipPlayer(new Universe.Render.UniverseClipReader(Universe.Platform.Launcher.ReplayClip)); } catch (Exception ex) { WriteLog("universe clip: " + ex.Message); } }
             if (openEncoders && world != null) frontman = new Universe.Shell.FrontmanCompare(gpu.Device) { On = true };   // (a sample, opened on its own; never part of the game)
@@ -257,6 +261,9 @@ namespace Universe
                         try { if (firstHud == null) firstHud = new Universe.Shell.ScaleHud(gpu.Device); gpu.BeginFrame(0.005f, 0.006f, 0.012f); firstHud.DrawLoading(meshes, gpu.Width, gpu.Height, 0, new[] { "Making the universe", "the first galaxies, from the seed" }); gpu.EndFrame(); } catch { }
                         world = new UniverseView(gpu, pipeline, meshes, content, NewWorld(Seed));   // (a new seed, a new world from tick 0: a save belongs to one seed)
                         scenes = new Universe.Platform.Scenes(world.World); worldScene = new Universe.Shell.UniverseScene(world); scenes.Push(worldScene); scenes.Settle();
+#if !UNIVERSE
+                        game = new Universe.Game.GameState(world.World, content, WriteLog);   // (a new world, a new game beside it)
+#endif
                         clipPlayer = null; if (Universe.Platform.Launcher.ReplayClip != null) { try { clipPlayer = new Universe.Render.UniverseClipPlayer(new Universe.Render.UniverseClipReader(Universe.Platform.Launcher.ReplayClip)); } catch (Exception ex) { WriteLog("universe clip: " + ex.Message); } }
                         if (landed2 == Universe.Platform.Launcher.Choice.Tour)
                         {

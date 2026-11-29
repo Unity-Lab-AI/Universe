@@ -4,8 +4,8 @@
 // children, so later ones lie on top. Hit-testing finds the topmost visible widget under a point. The first piece: the tree, layout,
 // drawing, hit-testing, and a widget of text (its text given, or read each frame from where it lives); then the mouse: a press over a
 // widget focuses it and holds the mouse until it is let go (capture), a press moved four pixels drags (a Draggable widget moves with it),
-// let go over a widget that takes it is a drop, else a click; the wheel over a widget is the widget's. What a widget takes, the world
-// never sees. Actions and rebinding follow. All our own.
+// let go over a widget that takes it is a drop, else a click; the wheel over a widget is the widget's; keys go to the widget with the
+// focus first. What a widget takes, the world never sees. The actions and their keys are Input.Actions. All our own.
 using System;
 using System.Collections.Generic;
 using Universe.Render;
@@ -82,6 +82,8 @@ namespace Universe.Platform
         /// <summary>Whether it takes a widget dropped on it (a hotbar takes a power), and what it does with it.</summary>
         public Func<Widget, bool> Accepts { get; set; }
         public Action<Widget> Dropped { get; set; }
+        /// <summary>A key pressed while it has the focus (a virtual key code); true: it used it, and nothing after it (the world) sees it.</summary>
+        public Func<Widget, int, bool> KeyPressed { get; set; }
         /// <summary>It has the focus (the last widget pressed): what keys are routed to, once actions come.</summary>
         public bool Focused { get; internal set; }
         internal virtual void DragBy(float dx, float dy) { OffsetX += dx; OffsetY += dy; }
@@ -181,6 +183,9 @@ namespace Universe.Platform
             }
             if (!took && over != null && input.LeftClicked) { if (over.Clicked != null) over.Clicked(over); took = true; }   // (a click with no press seen: still the widget's, never the world's)
             if (!took && over != null && input.Wheel != 0 && over.Wheeled != null) { over.Wheeled(over, input.Wheel); took = true; input.Wheel = 0; }
+            // keys to the widget with the focus first: one it uses is taken from the input
+            if (_focus != null && _focus.Visible && _focus.KeyPressed != null)
+                for (int k = 1; k < 256; k++) if (input.WasPressed(k) && input.Deliberate(k) && _focus.KeyPressed(_focus, k)) input.Consume(k);
             _wasDown = down;
             if (took) { input.LeftClicked = false; input.RightClicked = false; input.MouseDX = 0; input.MouseDY = 0; input.Wheel = 0; if (_held != null) input.LeftDown = false; }
             return took;

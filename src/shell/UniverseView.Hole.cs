@@ -14,6 +14,8 @@ namespace Universe.Shell
         private Extra _holeFor; private UploadBuffer _holeBuf; private int _holeCap; private StarVertex[] _holeVerts = new StarVertex[0];
         private float[] _holeR, _holeG, _holeB;
 
+        // a name as a number the same on every machine (string hashes differ between runtimes): FNV-1a over its characters
+        private static ulong NameKey(string s) { ulong h = 14695981039346656037UL; if (s != null) foreach (char c in s) { h ^= c; h *= 1099511628211UL; } return h; }
         /// <summary>How many of a swarm's records the N-body holds (the last ones): the card draws the rest.</summary>
         private int HeldOfSwarm(Extra ex, HoleParts hp) { return ReferenceEquals(ex, _holeFor) && Holes.Swarm != null ? Math.Min(Universe.Sim.HoleSims.MostStars, hp.SwarmN) : 0; }
 
@@ -25,7 +27,7 @@ namespace Universe.Shell
             _holeFor = ex;
             double rsAu = Physics.HorizonKm(ex.Mass) / 1.495978707e8, gm = Universe.Sim.HoleSwarm.FourPi2 * ex.Mass;
             int held = Math.Min(Universe.Sim.HoleSims.MostStars, hp.SwarmN), first = hp.SwarmN - held;
-            var frame = World.Open(World.Open(World.Root, FrameKind.Galaxy, _near), FrameKind.Region, (1L << 41) + (long)(DetMath.Hash((ulong)ex.Name.GetHashCode(), 0x401EUL) >> 24));
+            var frame = World.Open(World.Open(World.Root, FrameKind.Galaxy, _near), FrameKind.Region, (1L << 41) + (long)(DetMath.Hash(NameKey(ex.Name), 0x401EUL) >> 24));
             var s = new Universe.Sim.HoleSwarm(held + 64) { HoleMass = ex.Mass, Frame = frame.Id };
             _holeR = new float[held]; _holeG = new float[held]; _holeB = new float[held];
             for (int q = 0; q < held; q++)

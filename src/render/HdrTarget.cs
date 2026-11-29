@@ -70,14 +70,25 @@ float4 PSUp(VO i) : SV_Target
     c += src.Sample(lin, i.uv + float2(-d.x, -d.y)).rgb + src.Sample(lin, i.uv + float2(d.x, -d.y)).rgb + src.Sample(lin, i.uv + float2(-d.x, d.y)).rgb + src.Sample(lin, i.uv + float2(d.x, d.y)).rgb;
     return float4(c / 16, 1);
 }
+// a streak along one direction (the starburst's spikes: light spread from a bright point along the lens's edges): four taps a step
+// apart, each fainter by its distance; done three times, each step four times the last, it reaches far. (dir: threshold, strength;
+// step: spread; fade: pad.)
+float4 PSStreak(VO i) : SV_Target
+{
+    float2 dir = float2(threshold, strength) * texel * spread; float3 c = 0;
+    [unroll] for (int k = 0; k < 4; k++) c += src.Sample(lin, i.uv + dir * k).rgb * pow(pad, spread * k);
+    return float4(c * 0.25, 1);
+}
+float4 PSCopy(VO i) : SV_Target { return float4(src.Sample(lin, i.uv).rgb * strength, 1); }
 // exactly as drawn below the knee; past it rolling off toward white, never past it (the curve and its slope run on at the knee)
 float3 Curve(float3 c) { c = max(c, 0) * exposure; float3 over = max(c - knee, 0); return min(c, knee) + (1 - knee) * (1 - exp(-over / (1 - knee))); }
 float4 PSTone(VO i) : SV_Target { float3 c = src.Load(int3((int2)i.pos.xy, 0)).rgb + glow.Sample(lin, i.uv).rgb * strength; return float4(Curve(c), 1); }
 ";
-        private readonly IntPtr _device; private IntPtr _rtvHeap, _srvHeap, _rs, _psoTone, _psoDownFirst, _psoDown, _psoUp;
+        private readonly IntPtr _device; private IntPtr _rtvHeap, _srvHeap, _rs, _psoTone, _psoDownFirst, _psoDown, _psoUp, _psoStreak, _psoCopyAdd, _psoCopy;
         private IntPtr _rtvStart, _srvCpuStart; private ulong _srvGpuStart; private uint _rtvStep, _srvStep;
-        private readonly IntPtr[] _tex = new IntPtr[Levels + 1];                  // 0: the picture; 1..Levels: the glow's halvings
-        private readonly int[] _w = new int[Levels + 1], _h = new int[Levels + 1];
+        private const int StreakA = Levels + 1, StreakB = Levels + 2, Spikes = Levels + 3, Count = Levels + 4;
+        private readonly IntPtr[] _tex = new IntPtr[Count];                       // 0: the picture; 1..Levels: the glow's halvings; then the starburst's
+        private readonly int[] _w = new int[Count], _h = new int[Count];
         public int Width { get { return _w[0]; } }
         public int Height { get { return _h[0]; } }
         /// <summary>The picture's render-target view, for clearing and drawing into.</summary>
@@ -86,10 +97,12 @@ float4 PSTone(VO i) : SV_Target { float3 c = src.Load(int3((int2)i.pos.xy, 0)).r
         /// <summary>The exposure (1: as drawn), the knee of the curve (below it, exactly as drawn), how much of the glow is added, how far
         /// above white light must be to glow, and how far each step spreads it.</summary>
         public float Exposure = 1f, Knee = 0.95f, GlowStrength = 0.35f, GlowThreshold = 1f, GlowSpread = 1f;
+        /// <summary>How strong the starburst's spikes are against the glow, and how fast they fade along their length (each texel).</summary>
+        public float SpikeStrength = 0.6f, SpikeFade = 0.93f;
 
         public HdrTarget(IntPtr device, int width, int height)
         {
-            _device = device; int n = Levels + 1;
+            _device = device; int n = Count;
             var hd = new D3D12.DescriptorHeapDesc { Type = D3D12.DESCRIPTOR_HEAP_TYPE_RTV, NumDescriptors = (uint)n }; Guid iid = D3D12.IID_ID3D12DescriptorHeap;
             Com.Check(Com.Method<D3D12.CreateDescriptorHeapFn>(_device, 14)(_device, ref hd, ref iid, out _rtvHeap), "CreateDescriptorHeap(hdr rtv)");
             Com.Method<D3D12.GetCpuHandleStartFn>(_rtvHeap, 9)(_rtvHeap, out _rtvStart);
@@ -101,6 +114,7 @@ float4 PSTone(VO i) : SV_Target { float3 c = src.Load(int3((int2)i.pos.xy, 0)).r
             RootSignature();
             _psoTone = Pipeline("PSTone", false, (int)D3D12.DXGI_FORMAT_R8G8B8A8_UNORM); _psoDownFirst = Pipeline("PSDownFirst", false, (int)Format);
             _psoDown = Pipeline("PSDown", false, (int)Format); _psoUp = Pipeline("PSUp", true, (int)Format);
+            _psoStreak = Pipeline("PSStreak", false, (int)Format); _psoCopyAdd = Pipeline("PSCopy", true, (int)Format); _psoCopy = Pipeline("PSCopy", false, (int)Format);
             Resize(width, height);
         }
         private IntPtr RtvAt(int i) { return new IntPtr(_rtvStart.ToInt64() + i * _rtvStep); }
@@ -112,10 +126,11 @@ float4 PSTone(VO i) : SV_Target { float3 c = src.Load(int3((int2)i.pos.xy, 0)).r
         {
             width = Math.Max(1, width); height = Math.Max(1, height);
             if (_tex[0] != IntPtr.Zero && width == _w[0] && height == _h[0]) return;
-            for (int i = 0; i <= Levels; i++)
+            for (int i = 0; i < Count; i++)
             {
                 if (_tex[i] != IntPtr.Zero) Com.Release(ref _tex[i]);
-                _w[i] = Math.Max(1, width >> i); _h[i] = Math.Max(1, height >> i);
+                int sh = i <= Levels ? i : 2;                                              // (the starburst's at a quarter of the screen)
+                _w[i] = Math.Max(1, width >> sh); _h[i] = Math.Max(1, height >> sh);
                 _tex[i] = Make(_w[i], _h[i], i == 0 ? StateTarget : StateShaderRead);
                 Com.Method<CreateViewFn>(_device, 20)(_device, _tex[i], IntPtr.Zero, RtvAt(i));
                 Com.Method<CreateViewFn>(_device, 18)(_device, _tex[i], IntPtr.Zero, SrvCpuAt(i));
@@ -219,6 +234,21 @@ float4 PSTone(VO i) : SV_Target { float3 c = src.Load(int3((int2)i.pos.xy, 0)).r
                 Pass(list, i == 1 ? _psoDownFirst : _psoDown, RtvAt(i), _w[i], _h[i], i - 1, i - 1, k);
                 Turn(list, barrier, i, StateTarget, StateShaderRead);
             }
+            // the starburst: three directions sixty degrees apart (six spikes), each streaked three times further, summed
+            for (int d = 0; d < 3; d++)
+            {
+                double a = d * Math.PI / 3; float dx = (float)Math.Cos(a), dy = (float)Math.Sin(a); int from = 1;
+                for (int pass = 0; pass < 3; pass++)
+                {
+                    int to = pass % 2 == 0 ? StreakA : StreakB; float stepT = pass == 0 ? 1f : pass == 1 ? 4f : 16f;
+                    Turn(list, barrier, to, StateShaderRead, StateTarget);
+                    Pass(list, _psoStreak, RtvAt(to), _w[to], _h[to], from, from, new[] { 1f / _w[to], 1f / _h[to], dx, dy, 0, 0, stepT, SpikeFade });
+                    Turn(list, barrier, to, StateTarget, StateShaderRead); from = to;
+                }
+                Turn(list, barrier, Spikes, StateShaderRead, StateTarget);
+                Pass(list, d == 0 ? _psoCopy : _psoCopyAdd, RtvAt(Spikes), _w[Spikes], _h[Spikes], from, from, new[] { 0f, 0, 0, 1, 0, 0, 0, 0 });   // (the first one sets the sum, the others add)
+                Turn(list, barrier, Spikes, StateTarget, StateShaderRead);
+            }
             // up: each spread and added into the larger one, back to the first halving
             for (int i = Levels; i >= 2; i--)
             {
@@ -227,6 +257,10 @@ float4 PSTone(VO i) : SV_Target { float3 c = src.Load(int3((int2)i.pos.xy, 0)).r
                 Pass(list, _psoUp, RtvAt(i - 1), _w[i - 1], _h[i - 1], i, i, k);
                 Turn(list, barrier, i - 1, StateTarget, StateShaderRead);
             }
+            // the spikes added into the glow after it is spread (so they stay sharp), at their strength against it
+            Turn(list, barrier, 1, StateShaderRead, StateTarget);
+            Pass(list, _psoCopyAdd, RtvAt(1), _w[1], _h[1], Spikes, Spikes, new[] { 0f, 0, 0, SpikeStrength, 0, 0, 0, 0 });
+            Turn(list, barrier, 1, StateTarget, StateShaderRead);
             // the picture and its glow to the screen, through the exposure and the curve
             var t = new[] { 1f / _w[0], 1f / _h[0], 0, GlowStrength, Exposure, Knee, 0, 0 };
             Pass(list, _psoTone, screenRtv, _w[0], _h[0], 0, 1, t);
@@ -238,8 +272,8 @@ float4 PSTone(VO i) : SV_Target { float3 c = src.Load(int3((int2)i.pos.xy, 0)).r
         private static string Text(IntPtr b) { if (b == IntPtr.Zero) return "(no details)"; string s = Marshal.PtrToStringAnsi(BlobPtr(b), (int)BlobSize(b).ToUInt64()); Com.Release(ref b); return s; }
         public void Dispose()
         {
-            for (int i = 0; i <= Levels; i++) Com.Release(ref _tex[i]);
-            foreach (var x in new[] { _psoTone, _psoDownFirst, _psoDown, _psoUp, _rs, _srvHeap, _rtvHeap }) { var y = x; Com.Release(ref y); }
+            for (int i = 0; i < Count; i++) Com.Release(ref _tex[i]);
+            foreach (var x in new[] { _psoTone, _psoDownFirst, _psoDown, _psoUp, _psoStreak, _psoCopyAdd, _psoCopy, _rs, _srvHeap, _rtvHeap }) { var y = x; Com.Release(ref y); }
         }
     }
 }

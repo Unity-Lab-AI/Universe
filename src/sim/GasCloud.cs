@@ -135,13 +135,16 @@ namespace Universe.Sim
         /// <summary>Carries the cloud on by <paramref name="myr"/>, each sub-step within the Courant limit as it stands at that sub-step (so
         /// gas a blast is speeding up never outruns its step); deterministic, as the limit is the state's. At most 4096 a call: past that the
         /// last ones are longer (coarser, never slower than its frame).</summary>
-        public void Advance(double myr)
+        public void Advance(double myr) { Advance(myr, MostSubsteps); }
+        /// <summary>The same with at most <paramref name="most"/> sub-steps (the world's tick holds each cloud to a few: at a fast time speed the
+        /// gas is stepped coarser, never the frame slower).</summary>
+        public void Advance(double myr, int most)
         {
             if (myr <= 0 || N == 0) return;
-            double left = myr; int taken = 0;
+            double left = myr; int taken = 0; int cap = Math.Max(1, Math.Min(most, MostSubsteps));
             while (left > 1e-15)
             {
-                double dt = taken >= MostSubsteps ? left : Math.Min(left, StepLimit()); left -= dt; taken++;
+                double dt = taken >= cap - 1 ? left : Math.Min(left, StepLimit()); left -= dt; taken++;
                 for (int i = 0; i < N; i++) { Vx[i] += _ax[i] * dt * 0.5; Vy[i] += _ay[i] * dt * 0.5; Vz[i] += _az[i] * dt * 0.5; U[i] = Math.Max(1e-12, U[i] + _du[i] * dt * 0.5); }
                 for (int i = 0; i < N; i++) { X[i] += Vx[i] * dt; Y[i] += Vy[i] * dt; Z[i] += Vz[i] * dt; }
                 Forces(); Smooth();
@@ -160,6 +163,23 @@ namespace Universe.Sim
                 double tk = Math.Max(10, TempK(i)), tcool = CoolTimeAt1e4 * DetMath.Pow(1e4 / tk, 0.7) * (1 / Math.Max(1e-3, Rho[i]));   // (denser gas cools faster)
                 U[i] = ueq + (U[i] - ueq) * DetMath.Exp(-dt / Math.Max(1e-9, tcool));
             }
+        }
+
+        /// <summary>Takes these parcels out of the gas (a star made of them), keeping the rest in their order.</summary>
+        public void Remove(System.Collections.Generic.HashSet<int> gone)
+        {
+            if (gone == null || gone.Count == 0) return;
+            int n = N - gone.Count; var g = new GasCloud(n) { T = T, Steps = Steps, Mu = Mu, Gravity = Gravity, Cooling = Cooling, HeatToK = HeatToK, CoolTimeAt1e4 = CoolTimeAt1e4 }; int k = 0;
+            for (int i = 0; i < N; i++) if (!gone.Contains(i)) { g.X[k] = X[i]; g.Y[k] = Y[i]; g.Z[k] = Z[i]; g.Vx[k] = Vx[i]; g.Vy[k] = Vy[i]; g.Vz[k] = Vz[i]; g.M[k] = M[i]; g.U[k] = U[i]; g.H[k] = H[i]; k++; }
+            N = n; X = g.X; Y = g.Y; Z = g.Z; Vx = g.Vx; Vy = g.Vy; Vz = g.Vz; M = g.M; U = g.U; H = g.H; Rho = g.Rho; P = g.P; _ax = g._ax; _ay = g._ay; _az = g._az; _du = g._du; _cs = g._cs; _vsig = g._vsig;
+            if (N > 0) Forces();
+        }
+        /// <summary>The parcels within <paramref name="r"/> of parcel i (i itself first).</summary>
+        public System.Collections.Generic.List<int> Within(int i, double r)
+        {
+            var l = new System.Collections.Generic.List<int> { i }; int ii = i; double r2 = r * r;
+            Grid(); Near(i, j => { if (j == ii) return; double dx = X[ii] - X[j], dy = Y[ii] - Y[j], dz = Z[ii] - Z[j]; if (dx * dx + dy * dy + dz * dz <= r2) l.Add(j); });
+            return l;
         }
 
         // ── what it holds, for checks and for its stand-in far away ──

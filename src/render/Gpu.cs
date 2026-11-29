@@ -305,6 +305,35 @@ namespace Universe.Render
                 StateBefore = D3D12.RESOURCE_STATE_COPY_SOURCE, StateAfter = D3D12.RESOURCE_STATE_RENDER_TARGET };
             _barrier(_list, 1, ref back);
         }
+        // the picture behind the 2D layer, copied where the card's shaders can read it (a frosted panel blurs it): rows of pitch bytes, four to a pixel
+        private IntPtr _backdrop; private long _backdropBytes; private bool _backdropReadable;
+        [UnmanagedFunctionPointer(CallingConvention.StdCall)] private delegate ulong BackdropAddressFn(IntPtr self); // resource 11
+        /// <summary>Copies the picture now on the screen into a buffer the card's shaders read (RGBA, a byte each, rows of
+        /// <paramref name="pitch"/> bytes), within the frame's own list; its address on the card. For the 2D layer's frosted glass.</summary>
+        public ulong Backdrop(out uint pitch)
+        {
+            pitch = (uint)((Width * 4 + 255) & ~255); long bytes = (long)pitch * Height;
+            if (_backdrop == IntPtr.Zero || _backdropBytes != bytes)
+            {
+                if (_backdrop != IntPtr.Zero) { WaitForGpu(); Com.Release(ref _backdrop); }
+                var heap = new HeapProps { Type = 1, CreateMask = 1, VisibleMask = 1 };
+                var desc = new ResDesc { Dimension = 1, Width = (ulong)bytes, Height = 1, Depth = 1, Mips = 1, SampleCount = 1, Layout = 1 };
+                Guid iid = D3D12.IID_ID3D12Resource;
+                Com.Check(Com.Method<CreateCommittedResourceFn>(_device, 27)(_device, ref heap, 0, ref desc, D3D12.RESOURCE_STATE_COPY_DEST, IntPtr.Zero, ref iid, out _backdrop), "CreateCommittedResource(backdrop)");
+                _backdropBytes = bytes; _backdropReadable = false;
+            }
+            if (_backdropReadable) { var toDest = new D3D12.TransitionBarrier { Resource = _backdrop, Subresource = 0xFFFFFFFF, StateBefore = 0xC0, StateAfter = D3D12.RESOURCE_STATE_COPY_DEST }; _barrier(_list, 1, ref toDest); }
+            var toCopy = new D3D12.TransitionBarrier { Resource = _backBuffers[_frameIndex], Subresource = 0xFFFFFFFF, StateBefore = D3D12.RESOURCE_STATE_RENDER_TARGET, StateAfter = D3D12.RESOURCE_STATE_COPY_SOURCE };
+            _barrier(_list, 1, ref toCopy);
+            var src = new D3D12.TextureCopyLocation { Resource = _backBuffers[_frameIndex], Type = 0, SubresourceIndex = 0 };
+            var dst = new D3D12.TextureCopyLocation { Resource = _backdrop, Type = 1, Offset = 0, Format = D3D12.DXGI_FORMAT_R8G8B8A8_UNORM, Width = (uint)Width, Height = (uint)Height, Depth = 1, RowPitch = pitch };
+            Com.Method<D3D12.CopyTextureRegionFn>(_list, 16)(_list, ref dst, 0, 0, 0, ref src, IntPtr.Zero);
+            var back = new D3D12.TransitionBarrier { Resource = _backBuffers[_frameIndex], Subresource = 0xFFFFFFFF, StateBefore = D3D12.RESOURCE_STATE_COPY_SOURCE, StateAfter = D3D12.RESOURCE_STATE_RENDER_TARGET };
+            _barrier(_list, 1, ref back);
+            var toRead = new D3D12.TransitionBarrier { Resource = _backdrop, Subresource = 0xFFFFFFFF, StateBefore = D3D12.RESOURCE_STATE_COPY_DEST, StateAfter = 0xC0 };   // (read by every shader stage)
+            _barrier(_list, 1, ref toRead); _backdropReadable = true;
+            return Com.Method<BackdropAddressFn>(_backdrop, 11)(_backdrop);
+        }
         /// <summary>Drawn on the screen after the picture is brought to it, each frame (the 2D layer: the widgets): the command list, the
         /// screen's target, its width and height. Not in a clip filmed from the card (that takes the picture before it).</summary>
         public Action<IntPtr, IntPtr, int, int> Overlay;
@@ -489,7 +518,7 @@ namespace Universe.Render
             if (_adapter3 != IntPtr.Zero) Com.Release(ref _adapter3);
             if (_adapter != IntPtr.Zero) Com.Release(ref _adapter);
             for (int i = 0; i < FrameCount; i++) Com.Release(ref _backBuffers[i]);
-            Com.Release(ref _depth); Com.Release(ref _dsvHeap); if (_hdr != null) _hdr.Dispose();
+            Com.Release(ref _backdrop); Com.Release(ref _depth); Com.Release(ref _dsvHeap); if (_hdr != null) _hdr.Dispose();
             Com.Release(ref _fence); Com.Release(ref _list); Com.Release(ref _allocator); Com.Release(ref _rtvHeap);
             Com.Release(ref _swapChain); Com.Release(ref _queue); Com.Release(ref _device); Com.Release(ref _factory);
             if (_fenceEvent != IntPtr.Zero) { CloseHandle(_fenceEvent); _fenceEvent = IntPtr.Zero; }

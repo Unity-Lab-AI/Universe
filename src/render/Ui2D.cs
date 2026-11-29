@@ -32,7 +32,8 @@ namespace Universe.Render
         [StructLayout(LayoutKind.Sequential)] private struct Rect { public int L, T, R, B; }
 
         private const string Hlsl = @"
-cbuffer K : register(b0) { float2 screen; float2 unused; };
+cbuffer K : register(b0) { float2 screen; float pitchU; float unused; };
+StructuredBuffer<uint> backdrop : register(t3);   // the picture behind (a frosted panel blurs it): RGBA a byte each, pitchU to a row
 StructuredBuffer<float4> quads : register(t0);    // eight to a quad: its rect (x y w h, pixels), its colour, its clip rect, (kind, glyph, ...), and for a shape: its own rect or line, (radius, width, spread, form), a second colour, (arc from, arc to)
 StructuredBuffer<float2> images : register(t2);   // the images' pixels, two to a pixel: its colour as one whole number (r 65536 + g 256 + b), its alpha (0 to 255)
 StructuredBuffer<float4> glyphs : register(t1);   // one to a letter: its 35 cells as bits, kept as whole numbers (x the low sixteen, y the next sixteen, z the last three)
@@ -78,6 +79,21 @@ float4 PS(VO i) : SV_Target
         float d = lerp(lerp(d4[0], d4[1], f.x), lerp(d4[2], d4[3], f.x), f.y);
         float upp = max(1e-4, max(fwidth(i.uv.x) * 14, fwidth(i.uv.y) * 16));    // units of the letter in one pixel
         a = saturate(0.5 - (d - i.hw) / upp);
+    }
+    if (i.kind == 5)
+    {
+        // frosted glass: the picture behind, blurred (a 7 x 7 spread of samples over the blur's reach, weighted to the middle), tinted,
+        // in a rounded rectangle with a smooth edge
+        float2 hs = i.sr.zw * 0.5, c = i.sr.xy + hs, e = abs(i.px - c) - hs + i.sp.x; float d = length(max(e, 0)) + min(max(e.x, e.y), 0) - i.sp.x;
+        a = saturate(0.5 - d); if (a <= 0) discard;
+        float blur = max(1, i.sp.y); float3 acc = 0; float wsum = 0;
+        [loop] for (int yy = -3; yy <= 3; yy++) [loop] for (int xx = -3; xx <= 3; xx++)
+        {
+            float2 at = clamp(i.px + float2(xx, yy) * (blur / 3), float2(0, 0), screen - 1); uint v = backdrop[(uint)at.y * (uint)pitchU + (uint)at.x];
+            float w = exp(-(xx * xx + yy * yy) / 8.0); acc += float3(v & 255, (v >> 8) & 255, (v >> 16) & 255) / 255 * w; wsum += w;
+        }
+        float3 col = lerp(acc / wsum, i.col.rgb, i.col.a);
+        return float4(col, a);
     }
     if (i.kind == 4)
     {
@@ -138,7 +154,7 @@ float4 PS(VO i) : SV_Target
         }
 
         // ── each frame: Begin, the things in order (later on top), End ──
-        public void Begin(int w, int h) { _w = w; _h = h; _q.Clear(); _clips.Clear(); _clip = new float[] { 0, 0, w, h }; }
+        public void Begin(int w, int h) { _w = w; _h = h; _q.Clear(); _frosted = false; _clips.Clear(); _clip = new float[] { 0, 0, w, h }; }
         /// <summary>A flat rectangle of colour.</summary>
         public void Quad(float x, float y, float w, float h, float r, float g, float b, float a) { Put(x, y, w, h, r, g, b, a, 0, 0); }
         /// <summary>A line of our own letters, <paramref name="sizePx"/> tall (its letters' box), from its top left; its width back.</summary>
@@ -202,6 +218,19 @@ float4 PS(VO i) : SV_Target
         public void Circle(float cx, float cy, float radius, float r, float g, float b, float a) { RoundRect(cx - radius, cy - radius, 2 * radius, 2 * radius, radius, r, g, b, a); }
         /// <summary>A ring <paramref name="width"/> pixels wide, or an arc of it: from and to are shares of the way round (0 at the top, clockwise; 0 to 1 the whole ring), for meters.</summary>
         public void Ring(float cx, float cy, float radius, float width, float r, float g, float b, float a, float from = 0, float to = 1) { float m = radius + width * 0.5f + 1; Shape(cx - m, cy - m, 2 * m, 2 * m, r, g, b, a, 0, cx - radius, cy - radius, 2 * radius, 2 * radius, radius, Math.Max(0.5f, width), 0, 4, 0, 0, 0, 0, Math.Max(0, Math.Min(1, from)), Math.Max(0, Math.Min(1, to))); }
+        /// <summary>Frosted glass: the picture behind a rounded rectangle blurred over <paramref name="blur"/> pixels, then tinted
+        /// (<paramref name="tintA"/>: how much of the tint, 0 none). Draw it first, the panel's own colour over it.</summary>
+        public void Frost(float x, float y, float w, float h, float radius, float blur, float r, float g, float b, float tintA)
+        {
+            _q.Add(new StarVertex { X = x - 1, Y = y - 1, Z = w + 2, Size = h + 2, R = r, G = g, B = b, A = tintA });
+            _q.Add(new StarVertex { X = _clip[0], Y = _clip[1], Z = _clip[2], Size = _clip[3], R = 5 });
+            _q.Add(new StarVertex { X = x, Y = y, Z = w, Size = h, R = Rad(radius, w, h), G = Math.Max(1, blur) });
+            _q.Add(new StarVertex()); _frosted = true;
+        }
+        /// <summary>Where the picture behind comes from (set by the screen: Gpu.Backdrop): copied once a frame, only when frosted glass is drawn.</summary>
+        public BackdropFn Backdrop;
+        public delegate ulong BackdropFn(out uint pitch);
+        private bool _frosted;
         /// <summary>Keeps what follows within a rectangle (inside the one in force), until PopClip.</summary>
         public void PushClip(float x, float y, float w, float h)
         {
@@ -223,11 +252,12 @@ float4 PS(VO i) : SV_Target
             _slot = (_slot + 1) % Slots;
             if (_bufs[_slot] == null || _caps[_slot] < _q.Count) { if (_bufs[_slot] != null) _bufs[_slot].Dispose(); _caps[_slot] = Math.Max(_q.Count, 2048); _bufs[_slot] = new UploadBuffer(_device, (long)_caps[_slot] * 32); }
             _bufs[_slot].Write(_q.ToArray(), _q.Count);
+            ulong back = 0; uint pitch = 0; if (_frosted && Backdrop != null) back = Backdrop(out pitch);   // (the picture behind copied before anything of the layer is drawn over it)
             Com.Method<SetTargetNoDepthFn>(list, 46)(list, 1, ref rtv, 0, IntPtr.Zero);
             Com.Method<SetRootSigFn>(list, 30)(list, _rs); Com.Method<SetPsoFn>(list, 25)(list, _pso);
-            Com.Method<SetConstantsFn>(list, 36)(list, 0, 4, new float[] { _w, _h, 0, 0 }, 0);
+            Com.Method<SetConstantsFn>(list, 36)(list, 0, 4, new float[] { _w, _h, pitch / 4f, 0 }, 0);
             if (_imgDirty) UploadImages();
-            Com.Method<SetRootSrvFn>(list, 40)(list, 1, _bufs[_slot].GpuAddress); Com.Method<SetRootSrvFn>(list, 40)(list, 2, _glyphBuf.GpuAddress); Com.Method<SetRootSrvFn>(list, 40)(list, 3, _imgBuf.GpuAddress);
+            Com.Method<SetRootSrvFn>(list, 40)(list, 1, _bufs[_slot].GpuAddress); Com.Method<SetRootSrvFn>(list, 40)(list, 2, _glyphBuf.GpuAddress); Com.Method<SetRootSrvFn>(list, 40)(list, 3, _imgBuf.GpuAddress); Com.Method<SetRootSrvFn>(list, 40)(list, 4, back != 0 ? back : _glyphBuf.GpuAddress);
             Com.Method<SetTopologyFn>(list, 20)(list, 4);                                     // triangle list
             var vp = new Viewport { W = _w, H = _h, MaxZ = 1 }; var sc = new Rect { R = _w, B = _h };
             Com.Method<SetViewportsFn>(list, 21)(list, 1, ref vp); Com.Method<SetScissorsFn>(list, 22)(list, 1, ref sc);
@@ -263,15 +293,16 @@ float4 PS(VO i) : SV_Target
         {
             // four parameters for both stages: four constants (b0), the quads (t0), the letters (t1) and the images (t2) as root resources;
             // no table, no sampler (an image is filtered by hand)
-            IntPtr parms = Marshal.AllocHGlobal(128), desc = Marshal.AllocHGlobal(40);
+            IntPtr parms = Marshal.AllocHGlobal(160), desc = Marshal.AllocHGlobal(40);
             try
             {
-                for (int i = 0; i < 128; i++) Marshal.WriteByte(parms, i, 0); for (int i = 0; i < 40; i++) Marshal.WriteByte(desc, i, 0);
+                for (int i = 0; i < 160; i++) Marshal.WriteByte(parms, i, 0); for (int i = 0; i < 40; i++) Marshal.WriteByte(desc, i, 0);
                 Marshal.WriteInt32(parms, 0, 1); Marshal.WriteInt32(parms, 8, 0); Marshal.WriteInt32(parms, 12, 0); Marshal.WriteInt32(parms, 16, 4); Marshal.WriteInt32(parms, 24, 0);   // constants: b0, four, every stage
                 Marshal.WriteInt32(parms, 32, 3); Marshal.WriteInt32(parms, 40, 0); Marshal.WriteInt32(parms, 44, 0); Marshal.WriteInt32(parms, 56, 0);                                  // a resource: t0
                 Marshal.WriteInt32(parms, 64, 3); Marshal.WriteInt32(parms, 72, 1); Marshal.WriteInt32(parms, 76, 0); Marshal.WriteInt32(parms, 88, 0);                                  // a resource: t1
                 Marshal.WriteInt32(parms, 96, 3); Marshal.WriteInt32(parms, 104, 2); Marshal.WriteInt32(parms, 108, 0); Marshal.WriteInt32(parms, 120, 0);                               // a resource: t2 (the images)
-                Marshal.WriteInt32(desc, 0, 4); Marshal.WriteIntPtr(desc, 8, parms); Marshal.WriteInt32(desc, 16, 0); Marshal.WriteIntPtr(desc, 24, IntPtr.Zero);
+                Marshal.WriteInt32(parms, 128, 3); Marshal.WriteInt32(parms, 136, 3); Marshal.WriteInt32(parms, 140, 0); Marshal.WriteInt32(parms, 152, 0);                              // a resource: t3 (the picture behind)
+                Marshal.WriteInt32(desc, 0, 5); Marshal.WriteIntPtr(desc, 8, parms); Marshal.WriteInt32(desc, 16, 0); Marshal.WriteIntPtr(desc, 24, IntPtr.Zero);
                 IntPtr blob, err;
                 if (D3D12SerializeRootSignature(desc, 1, out blob, out err) < 0) throw new InvalidOperationException("2D root signature: " + Text(err));
                 Guid iid = D3D12.IID_ID3D12RootSignature;

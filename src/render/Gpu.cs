@@ -350,7 +350,7 @@ namespace Universe.Render
         public void EndFrame()
         {
             ToScreen();                                                                   // (the whole frame, the REC notice too, to the screen)
-            DrawOverlay();
+            _overlaid = false; DrawOverlay();                                             // (again: bringing the picture to the screen once more covered the 2D layer the clip took)
             UploadBuffer.Collect();
             string capture = CaptureNext; CaptureNext = null; bool grab = GrabNext; GrabNext = false;
             IntPtr readback = IntPtr.Zero; uint pitch = 0;

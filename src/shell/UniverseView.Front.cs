@@ -6,6 +6,9 @@
 using System;
 using Universe.Core;
 using Universe.Platform;
+#if !UNIVERSE
+using DnaAnd.Game;   // (the game's own namespace in its build)
+#endif
 
 namespace Universe.Shell
 {
@@ -23,11 +26,11 @@ namespace Universe.Shell
         {
             try
             {
-                var l = Universe.Game.GameSave.Read(path, _content, w => Engine.Register(w), EngineName, ContentHash(_content), ZoomLog);
+                var l = GameSave.Read(path, _content, w => Engine.Register(w), EngineName, ContentHash(_content), ZoomLog);
                 Load(l.World, v =>
                 {
                     // the saved sims put back by their own chunks' names, then the god's own state
-                    foreach (var s in v.World.Sims) { var ss = s as ISavedSim; if (ss == null) continue; Chunk c; string nm = ss.Save().Name; if (l.Sims.TryGetValue(nm, out c)) { try { ss.Load(c); } catch (Exception ex) { v.ZoomLog("a saved sim (" + nm + ") could not be put back: " + ex.Message); } } }
+                    foreach (var s in v.World.Sims) { var ss = s as ISavedSim; if (ss == null) continue; Chunk c; string nm = ss.Save().Name; if (l.Sims.TryGetValue(nm, out c)) { try { var ld = s.GetType().GetMethod("Load", new[] { typeof(Chunk) }); if (ld != null) ld.Invoke(s, new object[] { c }); } catch (Exception ex) { v.ZoomLog("a saved sim (" + nm + ") could not be put back: " + ex.Message); } } }
                     v.Game = l.Game;
                 });
                 error = null;

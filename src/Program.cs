@@ -586,6 +586,8 @@ namespace Universe
                 string lf = System.IO.Path.Combine(LogDir, "last-run.log");
                 if (!_logStarted) { try { if (System.IO.File.Exists(lf)) System.IO.File.Copy(lf, System.IO.Path.Combine(LogDir, "previous-run.log"), true); } catch { } System.IO.File.WriteAllText(lf, DateTime.Now.ToString("s") + "  " + line + Environment.NewLine); _logStarted = true; }
                 else System.IO.File.AppendAllText(lf, DateTime.Now.ToString("HH:mm:ss") + "  " + line + Environment.NewLine);
+                // a run that lost the graphics card keeps its whole log under its own name (the next two runs would otherwise roll it away)
+                if (line != null && line.IndexOf("device removed", StringComparison.Ordinal) >= 0) try { System.IO.File.Copy(lf, System.IO.Path.Combine(LogDir, "device-removed " + DateTime.Now.ToString("yyyy-MM-dd HH-mm-ss") + ".log"), true); } catch { }
             }
             catch { }
         }

@@ -192,6 +192,7 @@ namespace Universe
                 {
                     if (!window.Pump()) break;
                     watchdog.Beat();
+                    if (window.Resized || gpu.Width != window.RenderWidth || gpu.Height != window.RenderHeight) { window.Resized = false; gpu.Resize(window.RenderWidth, window.RenderHeight); }   // (the window settled at its own size: the picture made to it, so the making is drawn in its middle)
                     try { gpu.BeginFrame(0.005f, 0.006f, 0.012f); gpu.EndFrame(); } catch (Exception ex) { WriteLog("the early screen: " + ex.Message); System.Threading.Thread.Sleep(30); }
                 }
                 setup.Join();
@@ -276,6 +277,7 @@ namespace Universe
                 {
                     if (!window.Pump()) break;
                     watchdog.Beat();
+                    if (window.Resized || gpu.Width != window.RenderWidth || gpu.Height != window.RenderHeight) { window.Resized = false; gpu.Resize(window.RenderWidth, window.RenderHeight); }   // (the window settled at its own size: the picture made to it, so the making is drawn in its middle)
                     double t = making.Elapsed.TotalSeconds, dt = t - lastT; lastT = t;
                     try
                     {
@@ -418,7 +420,7 @@ namespace Universe
                 if (testStall && clock.Total > 0.5) System.Threading.Thread.Sleep(10000);
 
                 _frameT0 = System.Diagnostics.Stopwatch.GetTimestamp(); Universe.Render.GpuLog.Pass = "the frame's update and input";
-                if (window.Resized) { window.Resized = false; gpu.Resize(window.RenderWidth, window.RenderHeight); }
+                if (window.Resized || gpu.Width != window.RenderWidth || gpu.Height != window.RenderHeight) { window.Resized = false; gpu.Resize(window.RenderWidth, window.RenderHeight); }
                 if (deep != null && testDeep >= 0 && frames == 2)
                 {
                     if (testCore) deep.TestCore(); if (testVisit) deep.TestVisit(gpu.Width, gpu.Height);

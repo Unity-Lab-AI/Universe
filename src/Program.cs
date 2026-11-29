@@ -279,7 +279,7 @@ namespace Universe
                 else if (cmd == Window.CmdReadme) DocViewer.Show(window.Handle, PreviewText.Docs(), 2);
                 else if (cmd == Window.CmdHowItWorks) DocViewer.Show(window.Handle, PreviewText.Docs(), 3);
                 else if (cmd == Window.CmdCompared) DocViewer.Show(window.Handle, PreviewText.Docs(), 5);
-                else if (cmd == Window.CmdElements && world != null) { if (elements == null) elements = new ElementView(gpu, meshes, content); showElements = !showElements; }
+                else if (cmd == Window.CmdElements && world != null) { if (elements == null) elements = new ElementView(gpu, meshes, content); if (!showElements) scenes.Push(new Universe.Shell.ElementScene(elements)); else scenes.Pop(); scenes.Settle(); showElements = !showElements; }   // (the periodic table a scene over the universe)
                 else if (cmd == Window.CmdCredits) DocViewer.Show(window.Handle, PreviewText.Docs(), 8);
                 else if (cmd == Window.CmdStats) { Settings.Set("show-stats", !Settings.Get("show-stats", true)); menuDirty = true; }
                 else if (cmd == Window.CmdInvertX) { Settings.Set("invert-left-right", !Settings.Get("invert-left-right", false)); menuDirty = true; }
@@ -324,10 +324,11 @@ namespace Universe
                 if (backFrom >= 0 && clock.Total >= backFrom && clock.Total < backFrom + backFor) window.Input.Notch(-1);
                 if (clickAt >= 0 && clock.Total >= clickAt) { window.Input.MouseX = (int)(clickX * gpu.Width); window.Input.MouseY = (int)(clickY * gpu.Height); window.Input.LeftClicked = true; clickAt = -1; }
                 window.Input.Glide(clock.Delta, window.Input.IsDown(0x11));      // the wheel glides in smoothly; hold Ctrl: eight times as fast, in every view
-                if (showElements && window.Input.WasPressed(0x1B)) showElements = false;   // Escape: back from the periodic table to the universe, where you were
+                if (showElements && window.Input.WasPressed(0x1B)) { scenes.Pop(); scenes.Settle(); showElements = false; }   // Escape: back from the periodic table to the universe, where you were
                 if (world != null && !showElements) { if (clipPlayer != null) { clipPlayer.Before(world, clock.Delta); world.ClipNote = clipPlayer.Note; } world.World.Run(clock.Delta); scenes.Step(new Universe.Platform.InputFrame(window.Input, gpu.Width, gpu.Height), clock.Delta); if (worldScene != null && worldScene.WantsClose) window.Close();   /* (the world stepped by the clock, then the scenes) */ { var uc = rec as Universe.Render.UniverseClipWriter; if (uc != null) { uc.Paused = recForTour && (world.TourPaused || world.Loading); if (!uc.Paused) { uc.Advance(clock.Delta); uc.Point(world); uc.Camera = world.CameraNow(); } } } if (clipPlayer != null) { clipPlayer.After(world); world.ClipNote = clipPlayer.Note; if (clipPlayer.Finished) { WriteLog("universe clip played to its end (" + clipPlayer.Mismatches + " frames whose scene was not the one recorded)"); clipPlayer = null; world.ClipNote = null; } } }   // (the universe clip: the camera's point each frame, no pixels)
                 else if (style != null) style.Update(window.Input, clock.Delta, gpu.Width, gpu.Height);
                 else if (microbes != null) microbes.Update(window.Input, clock.Delta);
+                else if (elements != null && showElements && world != null) { world.World.Run(clock.Delta); scenes.Step(new Universe.Platform.InputFrame(window.Input, gpu.Width, gpu.Height), clock.Delta); }   // (the table on the stack over the universe; the world goes on under it)
                 else if (elements != null) elements.Update(window.Input, clock.Delta);
                 else if (planet != null) { if (!planet.Update(window.Input, clock.Delta))
                     {
@@ -392,6 +393,7 @@ namespace Universe
                 if (world != null && !showElements) scenes.Paint(gpu, clock.Total);
                 else if (style != null) style.Draw(gpu, gpu.Width, gpu.Height, clock.Total);
                 else if (microbes != null) microbes.Draw(gpu, gpu.Width, gpu.Height, clock.Total);
+                else if (elements != null && showElements && world != null) scenes.Paint(gpu, clock.Total);
                 else if (elements != null) elements.Draw(gpu, gpu.Width, gpu.Height, clock.Total);
                 else if (planet != null) planet.Draw(gpu, gpu.Width, gpu.Height);
                 else if (deep == null && universe != null) universe.Draw(gpu.Width, gpu.Height, clock.Total);

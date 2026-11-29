@@ -141,32 +141,64 @@ namespace Universe
                 int def = gpu.AdapterMemoryMB <= 0 ? 40 : gpu.AdapterMemoryMB < 1500 ? 25 : gpu.AdapterMemoryMB < 4000 ? 40 : 60;
                 Window.GpuUse = Math.Max(10, Math.Min(90, Settings.Get("gpu-use", def))) / 100.0;
             }
-            BillboardPipeline pipeline; SampleViewer viewer; MeshPipes meshes = null;
-            try
+            BillboardPipeline pipeline = null; SampleViewer viewer = null; MeshPipes meshes = null;
             {
-                // a new universe every launch: its seed from the clock and a fresh GUID, unless --seed N asks for one again
-                int si = Array.IndexOf(args, "--seed"); ulong given;
-                Seed = si >= 0 && si + 1 < args.Length && ulong.TryParse(args[si + 1], out given) ? given
-                    : (ulong)DateTime.UtcNow.Ticks ^ BitConverter.ToUInt64(Guid.NewGuid().ToByteArray(), 0);
-                WriteLog("universe seed " + Seed + " (play it again with --seed " + Seed + ")");
-                pipeline = new BillboardPipeline(gpu.Device);
-                meshes = new MeshPipes(gpu, pipeline.RootSignature);
-                Universe.Gen.PlanetTerrain.LoadFields(content);
+                // the program's own making (its shaders compiled, the samples set up): on a thread of its own while the window shows
+                // "Making the universe" in our own letters, never a dark frozen window for the seconds the shaders take
+                Exception setupErr = null; Universe.Render.Ui2D earlyUi = null;
+                try { earlyUi = new Universe.Render.Ui2D(gpu.Device); } catch (Exception ex) { WriteLog("the early screen: " + ex.Message); }
+                var setup = new System.Threading.Thread(() =>
                 {
-                    // the stored waveforms onto the card, once: the detail worked out per pixel reads them there
-                    var wd0 = Universe.Core.Waveform.All(); var pal = Universe.Gen.GrainField.Palette(); var wd = new float[wd0.Length + pal.Length]; Array.Copy(wd0, wd, wd0.Length); Array.Copy(pal, 0, wd, wd0.Length, pal.Length);   // and after them every ground mix's minerals, for the grains worked out on the card
-                    var packed = new StarVertex[(wd.Length + 7) / 8];
-                    for (int q = 0; q < packed.Length; q++)
+                    try
                     {
-                        Func<int, float> at = k => q * 8 + k < wd.Length ? wd[q * 8 + k] : 0f;
-                        packed[q] = new StarVertex { X = at(0), Y = at(1), Z = at(2), Size = at(3), R = at(4), G = at(5), B = at(6), A = at(7) };
+                        // a new universe every launch: its seed from the clock and a fresh GUID, unless --seed N asks for one again
+                        int si = Array.IndexOf(args, "--seed"); ulong given;
+                        Seed = si >= 0 && si + 1 < args.Length && ulong.TryParse(args[si + 1], out given) ? given
+                            : (ulong)DateTime.UtcNow.Ticks ^ BitConverter.ToUInt64(Guid.NewGuid().ToByteArray(), 0);
+                        WriteLog("universe seed " + Seed + " (play it again with --seed " + Seed + ")");
+                        pipeline = new BillboardPipeline(gpu.Device);
+                        meshes = new MeshPipes(gpu, pipeline.RootSignature);
+                        Universe.Gen.PlanetTerrain.LoadFields(content);
+                        {
+                            // the stored waveforms onto the card, once: the detail worked out per pixel reads them there
+                            var wd0 = Universe.Core.Waveform.All(); var pal = Universe.Gen.GrainField.Palette(); var wd = new float[wd0.Length + pal.Length]; Array.Copy(wd0, wd, wd0.Length); Array.Copy(pal, 0, wd, wd0.Length, pal.Length);   // and after them every ground mix's minerals, for the grains worked out on the card
+                            var packed = new StarVertex[(wd.Length + 7) / 8];
+                            for (int q = 0; q < packed.Length; q++)
+                            {
+                                Func<int, float> at = k => q * 8 + k < wd.Length ? wd[q * 8 + k] : 0f;
+                                packed[q] = new StarVertex { X = at(0), Y = at(1), Z = at(2), Size = at(3), R = at(4), G = at(5), B = at(6), A = at(7) };
+                            }
+                            _waveBuf = new UploadBuffer(gpu.Device, (long)packed.Length * System.Runtime.InteropServices.Marshal.SizeOf(typeof(StarVertex)));
+                            _waveBuf.Write(packed, packed.Length); MeshDrawer.WaveAddress = _waveBuf.GpuAddress;
+                        }
+                        viewer = new SampleViewer(gpu, pipeline, meshes, content, Seed);
+                        // the showcase film made ready here too (its coder on the card compiled while the screen shows the making), so it films from the first frame after
+                        if (Array.IndexOf(args, "--showcase") >= 0 && recordTour != null) { try { Universe.Render.ClipWriters.Seed = Seed; Universe.Render.ClipWriters.Tour = "grand-tour"; rec = OpenClip = Universe.Render.ClipWriters.Open(recordTour, gpu.Width, gpu.Height); WriteLog("showcase: filming from the making of the universe · " + recordTour); } catch (Exception ex) { WriteLog("record error · " + ex.Message); } recordTour = null; }
                     }
-                    _waveBuf = new UploadBuffer(gpu.Device, (long)packed.Length * System.Runtime.InteropServices.Marshal.SizeOf(typeof(StarVertex)));
-                    _waveBuf.Write(packed, packed.Length); MeshDrawer.WaveAddress = _waveBuf.GpuAddress;
+                    catch (Exception ex) { setupErr = ex; }
+                }, 64 << 20) { IsBackground = true, Name = "the program's making" };
+                var sw0 = System.Diagnostics.Stopwatch.StartNew();
+                if (earlyUi != null) gpu.Overlay = (list, rtv, w, h) =>
+                {
+                    double t = sw0.Elapsed.TotalSeconds; float sz = Math.Max(24, h / 30f);
+                    earlyUi.Begin(w, h); string title = "Making the universe"; float tw = earlyUi.Measure(title, sz, Universe.Render.UiWeight.Light);
+                    earlyUi.Text((w - tw) / 2, h * 0.45f, title, sz, 0.85f, 0.92f, 1f, 1, Universe.Render.UiWeight.Light);
+                    float bw = Math.Min(w * 0.4f, 900), bx = (w - bw) / 2, by = h * 0.45f + sz * 1.6f; float share = (float)Math.Min(0.95, 1 - Math.Exp(-t / 6));
+                    earlyUi.RoundRect(bx, by, bw, 4, 2, 0.2f, 0.3f, 0.4f, 0.6f); earlyUi.RoundRect(bx, by, bw * share, 4, 2, 0.4f, 0.85f, 1f, 1);
+                    earlyUi.End(list, rtv);
+                };
+                setup.Start();
+                while (setup.IsAlive)
+                {
+                    if (!window.Pump()) break;
+                    watchdog.Beat();
+                    try { gpu.BeginFrame(0.005f, 0.006f, 0.012f); gpu.EndFrame(); } catch (Exception ex) { WriteLog("the early screen: " + ex.Message); System.Threading.Thread.Sleep(30); }
                 }
-                viewer = new SampleViewer(gpu, pipeline, meshes, content, Seed);
+                setup.Join();
+                gpu.Overlay = null; if (earlyUi != null) { gpu.WaitIdle(); earlyUi.Dispose(); }
+                if (setupErr != null) { WriteLog("setup error · " + setupErr.Message); gpu.Dispose(); window.Close(); return 2; }
+                WriteLog("the program made in " + sw0.Elapsed.TotalSeconds.ToString("0.0") + " s, its making shown");
             }
-            catch (Exception ex) { WriteLog("setup error · " + ex.Message); gpu.Dispose(); window.Close(); return 2; }
 
             double titleTimer = 0; int frames = 0; bool firstFrame = true;
             double nextAsk = tryEvery > 0 ? tryEvery : double.MaxValue;
@@ -225,7 +257,42 @@ namespace Universe
                 // and those seconds were a black window
                 try { firstHud = new Universe.Shell.ScaleHud(gpu.Device); gpu.BeginFrame(0.005f, 0.006f, 0.012f); firstHud.DrawLoading(meshes, gpu.Width, gpu.Height, 0, new[] { "Making the universe", "the first galaxies, from the seed" }); gpu.EndFrame(); } catch { }
             }
-            UniverseView world = Array.IndexOf(args, "--world") >= 0 || PreviewBuild || openEncoders || journey ? new UniverseView(gpu, pipeline, meshes, content, NewWorld(Seed)) { AutoPath = Array.IndexOf(args, "--autopath") >= 0, AutoNebula = Array.IndexOf(args, "--autonebula") >= 0 } : null;   // the universe: one camera through every scale
+            UniverseView world = null;
+            if (Array.IndexOf(args, "--world") >= 0 || PreviewBuild || openEncoders || journey)
+            {
+                // the universe made on a thread of its own while the window goes on: its making shown (the loading screen, drawn every
+                // frame and filmed when a showcase is filmed), never one frozen frame for the seconds the first galaxies take
+                UniverseView made = null; Exception madeErr = null; var worldNow = NewWorld(Seed);
+                var maker = new System.Threading.Thread(() => { try { made = new UniverseView(gpu, pipeline, meshes, content, worldNow) { AutoPath = Array.IndexOf(args, "--autopath") >= 0, AutoNebula = Array.IndexOf(args, "--autonebula") >= 0 }; } catch (Exception ex) { madeErr = ex; } }, 64 << 20) { IsBackground = true, Name = "the universe's making" };
+                if (Array.IndexOf(args, "--showcase") >= 0 && recordTour != null)
+                {
+                    // the showcase film begins here, with the making
+                    try { Universe.Render.ClipWriters.Seed = Seed; Universe.Render.ClipWriters.Tour = "grand-tour"; rec = OpenClip = Universe.Render.ClipWriters.Open(recordTour, gpu.Width, gpu.Height); WriteLog("showcase: filming from the making of the universe · " + recordTour); } catch (Exception ex) { WriteLog("record error · " + ex.Message); }
+                    recordTour = null;
+                }
+                maker.Start();
+                var making = System.Diagnostics.Stopwatch.StartNew(); double lastT = 0;
+                while (maker.IsAlive)
+                {
+                    if (!window.Pump()) break;
+                    watchdog.Beat();
+                    double t = making.Elapsed.TotalSeconds, dt = t - lastT; lastT = t;
+                    try
+                    {
+                        { var cr = rec as Universe.Render.ICardRecorder; bool onCard = cr != null && ((rec is Universe.Render.Cdf97wWriter && ((Universe.Render.Cdf97wWriter)rec).OnCard) || (rec is Universe.Render.UniverseClipWriter && ((Universe.Render.UniverseClipWriter)rec).OnCard)); gpu.Recorder = onCard ? cr : null; }
+                        { var uc = rec as Universe.Render.UniverseClipWriter; if (uc != null) { uc.Paused = false; uc.Advance(dt); } }
+                        gpu.BeginFrame(0.005f, 0.006f, 0.012f);
+                        if (firstHud == null) firstHud = new Universe.Shell.ScaleHud(gpu.Device);
+                        firstHud.DrawLoading(meshes, gpu.Width, gpu.Height, Math.Min(0.95, 1 - Math.Exp(-t / 12)), new[] { "Making the universe", "the first galaxies, from the seed" });
+                        gpu.CaptureHere(); gpu.EndFrame();
+                    }
+                    catch (Exception ex) { WriteLog("the making's screen: " + ex.Message); System.Threading.Thread.Sleep(30); }
+                }
+                maker.Join();
+                if (madeErr != null) throw madeErr;
+                world = made;
+                WriteLog("the universe made in " + making.Elapsed.TotalSeconds.ToString("0.0") + " s, its making shown");
+            }   // the universe: one camera through every scale
             // the scene stack (docs/SCENES.md): today the universe view is its one scene; the samples and the journey's views follow it there
             var scenes = new Universe.Platform.Scenes(world != null ? world.World : null); Universe.Shell.UniverseScene worldScene = null;
 #if !UNIVERSE

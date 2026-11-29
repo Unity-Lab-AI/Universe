@@ -18,6 +18,12 @@ namespace Universe.Sim
         // disc's edge (the opener gives them, from the galaxy's laws and the star's place)
         private readonly Dictionary<ulong, double[]> _inGalaxy = new Dictionary<ulong, double[]>();
         private readonly SortedDictionary<ulong, Chunk> _waiting = new SortedDictionary<ulong, Chunk>();   // saved, not opened again yet
+        // each system's small bodies (sim/SmallBodySims.cs: its asteroids and comets, the ones that truly hit said), open and saved
+        private readonly SortedDictionary<ulong, SmallBodies> _rocks = new SortedDictionary<ulong, SmallBodies>(), _rocksWaiting = new SortedDictionary<ulong, SmallBodies>();
+        /// <summary>The rocks each system gets.</summary>
+        public const int RocksASystem = 512;
+        /// <summary>An open system's small bodies (null: not open).</summary>
+        public SmallBodies Rocks(ulong sysFrame) { SmallBodies r; return _rocks.TryGetValue(sysFrame, out r) ? r : null; }
 
         /// <summary>Puts an open system's gravity on the world's tick under its System frame (made at the world's time now if it has
         /// none yet; as it was saved, if it was).</summary>
@@ -28,6 +34,8 @@ namespace Universe.Sim
             if (sys.Live == null) sys.Live = new SystemGravity(sys, w.Years);
             Chunk c; if (_waiting.TryGetValue(sysFrame.Id, out c)) { _waiting.Remove(sysFrame.Id); try { sys.Live.Load(c); } catch (System.IO.InvalidDataException) { } }
             sys.Live.OnTick = true; _open[sysFrame.Id] = sys;
+            SmallBodies rk; if (_rocksWaiting.TryGetValue(sysFrame.Id, out rk)) _rocksWaiting.Remove(sysFrame.Id); else rk = SmallBodies.Make0(sysFrame.Id, sys.MassSol, sys.Luminosity, RocksASystem);
+            rk.Frame = sysFrame.Id; _rocks[sysFrame.Id] = rk;
             Place(w, sysFrame, sys);
         }
         /// <summary>Lets a system go (closed): its gravity is the drawing's again until it is opened again.</summary>
@@ -36,7 +44,7 @@ namespace Universe.Sim
             if (sysFrame == null) return; SpaceGen.StarSystem s;
             if (_open.TryGetValue(sysFrame.Id, out s)) { if (s.Live != null) s.Live.OnTick = false; _open.Remove(sysFrame.Id); }
             _inGalaxy.Remove(sysFrame.Id);
-            _waiting.Remove(sysFrame.Id);
+            _waiting.Remove(sysFrame.Id); _rocks.Remove(sysFrame.Id); _rocksWaiting.Remove(sysFrame.Id);
         }
 
         /// <summary>One world tick: each open system on by the tick's years at its frame's rate, and its open bodies' frames placed and timed.</summary>
@@ -46,12 +54,27 @@ namespace Universe.Sim
             foreach (var kv in _open)
             {
                 var f = w.Get(kv.Key); if (f == null) continue; var sys = kv.Value; var g = sys.Live; if (g == null) continue;
-                double rate = f.Rate / 4294967296.0;
+                double rate = f.Rate / 4294967296.0; int nb = sys.Bodies.Count; double au = Units.Au(1);
+                SmallBodies rk; _rocks.TryGetValue(kv.Key, out rk);
+                var p0 = rk != null ? Places(g, nb, au) : null;
                 g.Advance(sys, g.T + years * rate, L.GravityOffYear, L.GravityOnYear);
                 Place(w, f, sys);
+                if (rk != null)
+                {
+                    // the rocks through the same stretch, the worlds between where they were and where they are now
+                    var p1 = Places(g, nb, au); var gm = new double[nb]; var rad = new double[nb];
+                    for (int b = 0; b < nb; b++) { gm[b] = 39.47841760435743 * Math.Max(0, sys.Bodies[b].MassKg) / 1.989e30; rad[b] = sys.Bodies[b].RadiusUnits / au; }
+                    rk.Advance(w, tick, years * rate, g.StarGM, p0, p1, gm, rad, L.Gravity);
+                }
             }
         }
 
+        // every world's place against the star now (AU), three to a world
+        private static double[] Places(SystemGravity g, int nb, double au)
+        {
+            var p = new double[3 * nb]; for (int b = 0; b < nb; b++) { double x, y, z; g.Place(b + 1, out x, out y, out z); p[3 * b] = x / au; p[3 * b + 1] = y / au; p[3 * b + 2] = z / au; }
+            return p;
+        }
         // every open Body frame in the system where its body is, moving as it moves, its clock from the wells it is in and its speed
         private void Place(WorldState w, Frame sysFrame, SpaceGen.StarSystem sys)
         {
@@ -88,17 +111,21 @@ namespace Universe.Sim
             foreach (var kv in _open) if (kv.Value.Live != null) all[kv.Key] = kv.Value.Live.Save();
             var ms = new System.IO.MemoryStream(); var o = new System.IO.BinaryWriter(ms);
             o.Write(all.Count); foreach (var kv in all) { o.Write(kv.Key); o.Write(kv.Value.Version); o.Write(kv.Value.Data.Length); o.Write(kv.Value.Data); }
-            o.Flush(); return new Chunk { Name = "SSYS", Version = 1, Data = ms.ToArray() };
+            var rocks = new SortedDictionary<ulong, SmallBodies>(_rocksWaiting); foreach (var kv in _rocks) rocks[kv.Key] = kv.Value;   // (version 2: the small bodies)
+            o.Write(rocks.Count); foreach (var kv in rocks) { o.Write(kv.Key); kv.Value.Write(o); }
+            o.Flush(); return new Chunk { Name = "SSYS", Version = 2, Data = ms.ToArray() };
         }
         /// <summary>Puts the saved systems back: each waits for whoever opens it to give its system.</summary>
         public void Load(Chunk c)
         {
             _inGalaxy.Clear();
-            if (c.Name != "SSYS" || c.Version > 1) throw new System.IO.InvalidDataException("not a systems chunk this game can read");
+            if (c.Name != "SSYS" || c.Version > 2) throw new System.IO.InvalidDataException("not a systems chunk this game can read");
             var r = new System.IO.BinaryReader(new System.IO.MemoryStream(c.Data));
             foreach (var s in _open.Values) if (s.Live != null) s.Live.OnTick = false;
             _open.Clear(); _waiting.Clear();
             int n = r.ReadInt32(); for (int i = 0; i < n; i++) { ulong id = r.ReadUInt64(); var ch = new Chunk { Name = "GRAV", Version = r.ReadUInt32() }; int len = r.ReadInt32(); ch.Data = r.ReadBytes(len); _waiting[id] = ch; }
+            _rocks.Clear(); _rocksWaiting.Clear();
+            if (c.Version >= 2) { int m = r.ReadInt32(); for (int i = 0; i < m; i++) { ulong id = r.ReadUInt64(); _rocksWaiting[id] = SmallBodies.Read(r); } }
         }
     }
 }

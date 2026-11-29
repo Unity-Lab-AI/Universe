@@ -240,6 +240,7 @@ namespace Universe.Shell
                 if (R <= 0 || d > R * 400) continue;                                   // (out to where it is a few pixels and its kept light all but nothing)
                 near.Add(new KeyValuePair<double, int>(d / R, q)); at[q] = new[] { dx, dy, dz, R, d };
             }
+            int gasQ = GasTarget(near); if (gasQ < 0 && _gasFrame != null) LetGasGo();   // (the nearest glowing one within six of its radii is real gas: UniverseView.Gas.cs)
             if (near.Count == 0) return;
             // render by scale: the 256 biggest on screen (nearest for their size) and no more; the rest are a few pixels each, their light
             // carried by the galaxy's own points, and asking for them all had remade hundreds of clouds every frame past the 512 kept
@@ -261,6 +262,7 @@ namespace Universe.Shell
                 }
                 _nebUsed[key] = _nebFrame; n = _nebNs[key]; if (n == 0) continue;
                 var m = Mat4.Identity; m.M11 = (float)R; m.M22 = (float)R; m.M33 = (float)R; m.M41 = (float)dx; m.M42 = (float)dy; m.M43 = (float)dz;
+                if (q != gasQ || !DrawGasLook(g, q, fk, fq.Length > 5 ? fq[5] : 0.5, key, m * vp, right, up, w, h, time))
                 DrawPoints(buf, n, m * vp, right, up, 1f, 0.0012f, w, h, time, 0, fk == 6 ? 0.07f : 0.15f, 2f, 0, 0, 0, 0, 0, 0, fk == 4 ? 3200 : fk == 5 ? 3700 : fk == 6 ? 1800 : 3000);   // (every point of it grown on the card from its seed: Pipeline.cs code 6)
                 {
                     // the stars in it: a planetary nebula's white dwarf at its middle, the hot young stars lighting an emission or a

@@ -50,13 +50,16 @@ namespace Universe.Sim
         public IEnumerable<ulong> Frames { get { return _clouds.Keys; } }
 
         /// <summary>Opens a cloud of gas under a Region frame: a sphere of this mass (Msun) and radius (pc) at this temperature, its parcels
-        /// placed from the seed; self-gravitating, so it can make stars. Null if it is open already or too many are.</summary>
-        public GasCloud OpenCloud(WorldState w, Frame region, double mass, double radiusPc, double tempK, int parcels)
+        /// placed from the seed; self-gravitating, so it can make stars (or not, for a nebula already blown out: then it expands at
+        /// <paramref name="outKmS"/> at its edge). Its stars light it to <paramref name="litToK"/>; <paramref name="mu"/> its gas's mean
+        /// weight (0.6 ionised). An open one is returned as it is; null if too many are open.</summary>
+        public GasCloud OpenCloud(WorldState w, Frame region, double mass, double radiusPc, double tempK, int parcels, bool selfGravity = true, double litToK = 10, double mu = 1.27, double outKmS = 0)
         {
-            if (region == null || _clouds.ContainsKey(region.Id) || _clouds.Count >= MostClouds) return null;
-            var g = Sphere(region.Id, Math.Max(64, Math.Min(3000, parcels)), mass, radiusPc, tempK, 0);
-            g.Gravity = w.Laws.Gravity; g.Settle(radiusPc * DetMath.Cbrt(40.0 / g.N));
-            _clouds[region.Id] = new Cloud { Frame = region.Id, Kind = "cloud", SelfGravity = true, E0 = g.Energy(), FadesAt = double.PositiveInfinity, Gas = g };
+            if (region == null) return null; Cloud have; if (_clouds.TryGetValue(region.Id, out have)) return have.Gas;
+            if (_clouds.Count >= MostClouds) return null;
+            var g = Sphere(region.Id, Math.Max(64, Math.Min(3000, parcels)), mass, radiusPc, tempK, outKmS * KmS / Math.Max(1e-6, radiusPc));
+            g.Mu = mu; g.HeatToK = litToK; g.Gravity = selfGravity && w.Laws.Gravity; g.Settle(radiusPc * DetMath.Cbrt(40.0 / g.N));
+            _clouds[region.Id] = new Cloud { Frame = region.Id, Kind = "cloud", SelfGravity = selfGravity, E0 = g.Energy(), FadesAt = double.PositiveInfinity, Gas = g };
             return g;
         }
         /// <summary>Lets a cloud go (its region closed).</summary>
@@ -136,7 +139,7 @@ namespace Universe.Sim
                     w.Events.Emit(tick, "gas.faded", WorldValue.OfId(c.Frame), WorldValue.Of(c.Kind), WorldValue.Of(0.0));
                     (gone = gone ?? new List<ulong>()).Add(c.Frame); continue;
                 }
-                c.Gas.Advance(myr, c.SelfGravity ? SubstepsATick : SubstepsATickShort);
+                c.Gas.Advance(myr, double.IsInfinity(c.FadesAt) ? SubstepsATick : SubstepsATickShort);
                 if (c.SelfGravity && c.Gas.Gravity) Births(w, tick, f, c);
                 if (c.Gas.T >= c.FadesAt)
                 {

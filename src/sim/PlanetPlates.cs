@@ -189,5 +189,21 @@ namespace Universe.Sim
             int tot = Math.Max(1, Edges.Count);
             return Plates.Count + " plates (edges " + (c[0] * 100 / tot) + "% spreading, " + (c[1] * 100 / tot) + "% crashing, " + (c[2] * 100 / tot) + "% sliding)";
         }
+        // ── saved (PLAT): everything that changes as it runs; what the seed makes again is not kept ──
+        public Chunk Save()
+        {
+            var ms = new System.IO.MemoryStream(); var o = new System.IO.BinaryWriter(ms);
+            o.Write(_age); o.Write(MovedYears); o.Write(Total); foreach (var u in _rng.State) o.Write(u);
+            o.Write(Recent.Count); foreach (var e in Recent) { o.Write(e.Age); o.Write(e.What ?? ""); o.Write(e.X); o.Write(e.Y); o.Write(e.Z); o.Write(e.Size); }
+            o.Flush(); return new Chunk { Name = "PLAT", Version = 1, Data = ms.ToArray() };
+        }
+        public void Load(Chunk c)
+        {
+            if (c.Name != "PLAT" || c.Version > 1) throw new System.IO.InvalidDataException("not a plates chunk this game can read");
+            var r = new System.IO.BinaryReader(new System.IO.MemoryStream(c.Data));
+            _age = r.ReadDouble(); MovedYears = r.ReadDouble(); Total = r.ReadInt32(); _rng.SetState(new[] { r.ReadUInt64(), r.ReadUInt64(), r.ReadUInt64(), r.ReadUInt64() });
+            Recent.Clear(); int n = r.ReadInt32(); for (int i = 0; i < n; i++) Recent.Add(new Event { Age = r.ReadDouble(), What = r.ReadString(), X = r.ReadDouble(), Y = r.ReadDouble(), Z = r.ReadDouble(), Size = r.ReadDouble() });
+            _centresAt = double.NaN;
+        }
     }
 }

@@ -90,5 +90,21 @@ namespace Universe.Sim
         }
 
         public string Describe() { return Total == 0 ? "no big impacts yet" : Total.ToString("N0") + " impacts of stadium size or more, the biggest a " + Sizes[Biggest]; }
+        // ── saved (IMPC): everything that changes as it runs; what the seed makes again is not kept ──
+        public Chunk Save()
+        {
+            var ms = new System.IO.MemoryStream(); var o = new System.IO.BinaryWriter(ms);
+            o.Write(_age); o.Write(Biggest); o.Write(Total); o.Write(Last ?? ""); o.Write(DarkYearsLeft); foreach (var u in _rng.State) o.Write(u);
+            o.Write(Craters.Count); foreach (var k in Craters) { o.Write(k.Length); foreach (var v in k) o.Write(v); }
+            o.Flush(); return new Chunk { Name = "IMPC", Version = 1, Data = ms.ToArray() };
+        }
+        public void Load(Chunk c)
+        {
+            if (c.Name != "IMPC" || c.Version > 1) throw new System.IO.InvalidDataException("not an impacts chunk this game can read");
+            var r = new System.IO.BinaryReader(new System.IO.MemoryStream(c.Data));
+            _age = r.ReadDouble(); Biggest = r.ReadInt32(); Total = r.ReadInt32(); Last = r.ReadString(); DarkYearsLeft = r.ReadDouble();
+            _rng.SetState(new[] { r.ReadUInt64(), r.ReadUInt64(), r.ReadUInt64(), r.ReadUInt64() });
+            Craters.Clear(); int n = r.ReadInt32(); for (int i = 0; i < n; i++) { var k = new double[r.ReadInt32()]; for (int j = 0; j < k.Length; j++) k[j] = r.ReadDouble(); Craters.Add(k); }
+        }
     }
 }

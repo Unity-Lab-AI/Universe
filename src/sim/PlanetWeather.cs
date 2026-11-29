@@ -85,5 +85,18 @@ namespace Universe.Sim
                    (HurricanesPerYear > 0 ? ", about " + HurricanesPerYear.ToString("0") + " hurricanes a year" : "") +
                    (IceAgeK < -2 ? " (orbit cooling)" : IceAgeK > 2 ? " (orbit warming)" : "");
         }
+        // ── saved (WTHR): everything that changes as it runs; what the seed makes again is not kept ──
+        public Universe.Core.Chunk Save()
+        {
+            var ms = new System.IO.MemoryStream(); var o = new System.IO.BinaryWriter(ms);
+            o.Write(IceShare); o.Write(HurricanesPerYear); o.Write(TiltDeg); o.Write(Events ?? ""); o.Write(_wasGlacial);
+            o.Flush(); return new Universe.Core.Chunk { Name = "WTHR", Version = 1, Data = ms.ToArray() };
+        }
+        public void Load(Universe.Core.Chunk c)
+        {
+            if (c.Name != "WTHR" || c.Version > 1) throw new System.IO.InvalidDataException("not a weather chunk this game can read");
+            var r = new System.IO.BinaryReader(new System.IO.MemoryStream(c.Data));
+            IceShare = r.ReadDouble(); HurricanesPerYear = r.ReadDouble(); TiltDeg = r.ReadDouble(); Events = r.ReadString(); _wasGlacial = r.ReadBoolean();
+        }
     }
 }

@@ -84,5 +84,21 @@ namespace Universe.Sim
             if (land == 0) return "no dry land";
             return "mountains " + (r / land).ToString("0.0") + " km on average, soil " + (s / land * 100).ToString("0") + " cm" + (StoneKm3 > 0 ? ", " + StoneKm3.ToString("0.#e0") + " km³ of new stone" : "");
         }
+        // ── saved (SURF): everything that changes as it runs; what the seed makes again is not kept ──
+        public Universe.Core.Chunk Save()
+        {
+            var ms = new System.IO.MemoryStream(); var o = new System.IO.BinaryWriter(ms);
+            o.Write(_age); o.Write(StoneKm3); o.Write(ReliefKm.Length);
+            for (int i = 0; i < ReliefKm.Length; i++) { o.Write(ReliefKm[i]); o.Write(StartReliefKm[i]); o.Write(SoilM[i]); o.Write(MudM[i]); }
+            o.Flush(); return new Universe.Core.Chunk { Name = "SURF", Version = 1, Data = ms.ToArray() };
+        }
+        public void Load(Universe.Core.Chunk c)
+        {
+            if (c.Name != "SURF" || c.Version > 1) throw new System.IO.InvalidDataException("not a surface chunk this game can read");
+            var r = new System.IO.BinaryReader(new System.IO.MemoryStream(c.Data));
+            _age = r.ReadDouble(); StoneKm3 = r.ReadDouble(); int n = r.ReadInt32();
+            if (n != ReliefKm.Length) throw new System.IO.InvalidDataException("a surface chunk for a different number of regions (" + n + ", not " + ReliefKm.Length + ")");
+            for (int i = 0; i < n; i++) { ReliefKm[i] = r.ReadDouble(); StartReliefKm[i] = r.ReadDouble(); SoilM[i] = r.ReadDouble(); MudM[i] = r.ReadDouble(); }
+        }
     }
 }

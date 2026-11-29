@@ -108,5 +108,23 @@ namespace Universe.Gen
             double vx = _vx[i] - _vx[0], vy = _vy[i] - _vy[0], vz = _vz[i] - _vz[0];
             return Math.Sqrt(vx * vx + vy * vy + vz * vz) * 1.495978707e8 / 31557600.0;
         }
+
+        // ── saved (GRAV): where every body truly is and how it moves after gravity has shaped it, which its Kepler orbit no longer says ──
+        public Universe.Core.Chunk Save()
+        {
+            var ms = new System.IO.MemoryStream(); var o = new System.IO.BinaryWriter(ms);
+            o.Write(_n); o.Write(T); o.Write(_dt); o.Write(StandIn);
+            for (int i = 0; i < _n; i++) { o.Write(_x[i]); o.Write(_y[i]); o.Write(_z[i]); o.Write(_vx[i]); o.Write(_vy[i]); o.Write(_vz[i]); o.Write(_gm[i]); }
+            o.Flush(); return new Universe.Core.Chunk { Name = "GRAV", Version = 1, Data = ms.ToArray() };
+        }
+        public void Load(Universe.Core.Chunk c)
+        {
+            if (c.Name != "GRAV" || c.Version > 1) throw new System.IO.InvalidDataException("not a gravity chunk this game can read");
+            var r = new System.IO.BinaryReader(new System.IO.MemoryStream(c.Data));
+            int n = r.ReadInt32(); if (n != _n) throw new System.IO.InvalidDataException("a gravity chunk for " + n + " bodies, not " + _n);
+            T = r.ReadDouble(); _dt = r.ReadDouble(); StandIn = r.ReadBoolean();
+            for (int i = 0; i < _n; i++) { _x[i] = r.ReadDouble(); _y[i] = r.ReadDouble(); _z[i] = r.ReadDouble(); _vx[i] = r.ReadDouble(); _vy[i] = r.ReadDouble(); _vz[i] = r.ReadDouble(); _gm[i] = r.ReadDouble(); }
+            Accelerations(true);
+        }
     }
 }

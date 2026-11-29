@@ -114,14 +114,16 @@ namespace Universe.Sim
         {
             var ms = new System.IO.MemoryStream(); var o = new System.IO.BinaryWriter(ms);
             o.Write(Pressure); o.Write(CO2); o.Write(O2); o.Write(CH4); o.Write(BaseK); o.Write(Runaway); o.Write(_age); o.Write(_iron);
-            o.Flush(); return new Chunk { Name = "AIR ", Version = 1, Data = ms.ToArray() };
+            o.Write(DarkK); o.Write(Snowball); o.Write(_wasOxygen); o.Write(_wasRunaway); o.Write(_wasSnowball); o.Write(_wasThin); o.Write(Events ?? "");   // (version 2: what version 1 left out)
+            o.Flush(); return new Chunk { Name = "AIR ", Version = 2, Data = ms.ToArray() };
         }
 
         public void Load(Chunk c)
         {
-            if (c.Name != "AIR " || c.Version > 1) throw new System.IO.InvalidDataException("not an air chunk this game can read");
+            if (c.Name != "AIR " || c.Version > 2) throw new System.IO.InvalidDataException("not an air chunk this game can read");
             var r = new System.IO.BinaryReader(new System.IO.MemoryStream(c.Data));
             Pressure = r.ReadDouble(); CO2 = r.ReadDouble(); O2 = r.ReadDouble(); CH4 = r.ReadDouble(); BaseK = r.ReadDouble(); Runaway = r.ReadBoolean(); _age = r.ReadDouble(); _iron = r.ReadDouble();
+            if (c.Version >= 2) { DarkK = r.ReadDouble(); Snowball = r.ReadBoolean(); _wasOxygen = r.ReadBoolean(); _wasRunaway = r.ReadBoolean(); _wasSnowball = r.ReadBoolean(); _wasThin = r.ReadBoolean(); Events = r.ReadString(); }
             Work();
         }
     }

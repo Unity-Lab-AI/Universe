@@ -36,6 +36,9 @@ namespace Universe.Sim
         private sealed class Waiting { public PlanetSpec Spec; public double Lived; public Chunk[] Chunks; public int[] Said; public string SaidWeather; }
         private readonly SortedDictionary<ulong, Waiting> _waiting = new SortedDictionary<ulong, Waiting>();
 
+        /// <summary>Told when a world is opened (made, caught up, before its first tick) and when one is let go (its frame's id): for
+        /// whatever rides on the worlds (the game's life). Null: nobody listens.</summary>
+        public Action<WorldState, PlanetWorld> Opened { get; set; } public Action<ulong> Closed { get; set; }
         public PlanetWorld Get(ulong frame) { PlanetWorld p; return _open.TryGetValue(frame, out p) ? p : null; }
         public IEnumerable<PlanetWorld> Open() { return _open.Values; }
 
@@ -72,6 +75,7 @@ namespace Universe.Sim
             // what happened while nobody was looking is its history, not news: only what happens from now on is said
             p.SaidQuakes = p.Plates.Total; p.SaidImpacts = p.Impacts.Total; p.SaidFlips = p.Core.Flips; p.SaidWeather = p.Weather.Events ?? "";
             _open[body.Id] = p;
+            if (Opened != null) Opened(w, p);
             return p;
         }
         /// <summary>The most steps a world takes catching up, and the longest one (years): 100,000 years a step, as fine as the
@@ -86,7 +90,11 @@ namespace Universe.Sim
             for (int k = 1; k <= n; k++) { p.Lived = from + gap * k / n; Step(p, -1); }
         }
         /// <summary>Lets a world go (its frame closed): opened again, it is made afresh from its seed at that time.</summary>
-        public void Close(Frame body) { if (body != null) { _open.Remove(body.Id); _waiting.Remove(body.Id); } }
+        public void Close(Frame body)
+        {
+            if (body == null) return; bool was = _open.Remove(body.Id) | _waiting.Remove(body.Id);
+            if (was && Closed != null) Closed(body.Id);
+        }
 
         // its simulations to its age, in order (seasonPhase negative: time too fast for seasons)
         private static void Step(PlanetWorld p, double seasonPhase)

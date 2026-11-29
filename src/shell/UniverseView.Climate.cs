@@ -274,8 +274,22 @@ namespace Universe.Shell
                 // its ice line from its climate now: set as its ground is made, and the ground remade when it has moved (its ice sheets
                 // growing and going with its ice ages)
                 double want = Climate.IceLineSin(WorldMeanK(_planet));
+                if (_wWorld != null)
+                {
+                    // from its weather on the world's tick: the regions' mean ice, as the latitude with that share of the sphere poleward of it
+                    var wx = _wWorld.Weather; double ice = 0; for (int i = 0; i < wx.Ice.Length; i++) ice += wx.Ice[i];
+                    want = Math.Max(0, Math.Min(0.995, 1 - ice / Math.Max(1, wx.Ice.Length)));
+                }
                 if (!ReferenceEquals(_iceFor, _ground)) { _iceFor = _ground; if (Math.Abs(_ground.IceSin - want) > 1e-3) { _ground.IceSin = want; System.Threading.Interlocked.Increment(ref _ground.Generation); } }
                 else if (Math.Abs(_ground.IceSin - want) > 1e-3 && GroundMayChange(_ground.Radius * Math.Abs(Math.Asin(Math.Min(1, want)) - Math.Asin(Math.Min(1, _ground.IceSin))), _iceAt)) { _ground.IceSin = want; _iceAt = _lastDrawTime; System.Threading.Interlocked.Increment(ref _ground.Generation); }   // (its line moved enough to see from where you are, with time slower than a thousand years a second: at the fastest times the ice comes and goes faster than the ground can be remade)
+            }
+            if (_wWorld != null)
+            {
+                // its seas' level from its weather (water locked in the ice sheets lowers them, 130 m at a full glacial) and its mountains
+                // as its surface has worn and raised them, region by region: the ground remade when the change shows, as the ice is
+                var pw = _wWorld; double drop = pw.Spec.Wet ? -pw.Weather.SeaLevelM / 1000 : 0;
+                if (!ReferenceEquals(_seaFor, _ground)) { _seaFor = _ground; _ground.SeaDropKm = drop; _ground.MountainScale = (x, y, z) => pw.Surface.Scale(Universe.Sim.PlanetRegions.RegionAt(x, y, z)); _seaAt = _lastDrawTime; System.Threading.Interlocked.Increment(ref _ground.Generation); }
+                else if (Math.Abs(_ground.SeaDropKm - drop) > 1e-3 && GroundMayChange(Math.Abs(_ground.SeaDropKm - drop) * 50, _seaAt)) { _ground.SeaDropKm = drop; _seaAt = _lastDrawTime; System.Threading.Interlocked.Increment(ref _ground.Generation); }   // (a few metres of sea moves a low coast by hundreds: seen as fifty times its height)
             }
             if (_wCore.Plates)
             {
@@ -298,11 +312,12 @@ namespace Universe.Shell
                 }
             }
         }
-        private Frame _wBody; private Universe.Sim.PlanetWorld _wWorld;
+        private Frame _wBody; private Universe.Sim.PlanetWorld _wWorld; private object _seaFor; private double _seaAt;
         // lets the world go back to being made from its seed (you left it): closed on the world state, opened afresh when you come back
         private void LetWorldGo()
         {
             if (_wBody != null) { Planets.Close(_wBody); World.Close(_wBody); }
+            if (_seaFor is PlanetTerrain) { var t = (PlanetTerrain)_seaFor; t.SeaDropKm = 0; t.MountainScale = null; } _seaFor = null;   // (its ground as it was made, for whoever draws it next)
             _wBody = null; _wWorld = null; _wCore = null; _wPlates = null; _wImpacts = null; _wFor = int.MinValue;
         }
         // when the world's ground may be remade for a change (its ice, its plates, its craters): only when time runs slower than a thousand

@@ -42,11 +42,16 @@ namespace Universe.Platform
         public Actions Actions { get { if (_actions == null) _actions = new Actions(this); return _actions; } }
         private Actions _actions;
 
+        private readonly System.Text.StringBuilder _typed = new System.Text.StringBuilder();
+        /// <summary>The characters typed this frame (printable only), in order; a text box takes them.</summary>
+        public string Typed { get { return _typed.ToString(); } }
+        /// <summary>Takes the typed characters away (a text box used them: nothing after it sees them).</summary>
+        public void ConsumeTyped() { _typed.Clear(); }
         /// <summary>Call once at the start of each frame, after messages are pumped.</summary>
         public void EndFrame()
         {
             Array.Clear(_pressed, 0, 256);
-            MouseDX = MouseDY = 0; Wheel = 0; LeftClicked = false; RightClicked = false;
+            MouseDX = MouseDY = 0; Wheel = 0; LeftClicked = false; RightClicked = false; _typed.Clear();
         }
 
         /// <summary>Feeds one window message. Returns true if it was an input message.</summary>
@@ -94,6 +99,8 @@ namespace Universe.Platform
                     if (_haveLast) { MouseDX += x - _lastX; MouseDY += y - _lastY; }
                     _lastX = MouseX = x; _lastY = MouseY = y; _haveLast = true; return true;
                 }
+                case 0x0102:                                                              // WM_CHAR: a character typed (the keyboard's own layout, shift and all)
+                { int ch = (int)wParam.ToInt64(); if (ch >= 32 && ch != 127) _typed.Append((char)ch); return true; }
                 case Win32.WM_LBUTTONDOWN: LeftDown = true; LeftClicked = true; return true;
                 case Win32.WM_LBUTTONUP: LeftDown = false; return true;
                 case Win32.WM_RBUTTONDOWN: RightDown = true; RightClicked = true; return true;

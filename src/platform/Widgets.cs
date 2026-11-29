@@ -134,6 +134,48 @@ namespace Universe.Platform
         protected override bool HitsSelf { get { return true; } }
     }
 
+    /// <summary>A line the player types into (a seed, a name): clicked, it takes the keyboard (a caret blinks at its end); typed characters
+    /// go into it, Backspace takes the last away, Enter hands its text to <see cref="Submitted"/>, Escape lets the keyboard go; while it
+    /// has the focus no key reaches the world. <see cref="Allowed"/> keeps it to the characters it takes (digits only for a seed).</summary>
+    internal sealed class TextBoxWidget : Widget
+    {
+        public string Text = ""; public int MaxLength = 64; public Func<char, bool> Allowed { get; set; }
+        public float SizePx = 22; public float R = 1, G = 1, B = 1; public string Placeholder = "";
+        public float BackR = 0.02f, BackG = 0.04f, BackB = 0.08f, BackA = 0.7f, EdgeR = 0.3f, EdgeG = 0.85f, EdgeB = 1f;
+        /// <summary>Enter pressed: the text as it is.</summary>
+        public Action<string> Submitted { get; set; }
+        /// <summary>The text changed (each character, each Backspace).</summary>
+        public Action<string> Changed { get; set; }
+        internal double Blink;
+        protected override void Measure(Ui2D ui) { if (Height <= 0) Height = SizePx + 12; if (Width <= 0) Width = 240; }
+        protected override void Draw(Ui2D ui, float alpha)
+        {
+            float rad = Math.Min(8, Height / 2);
+            ui.RoundRect(X, Y, Width, Height, rad, BackR, BackG, BackB, BackA * alpha);
+            ui.RoundRectLine(X, Y, Width, Height, rad, Focused ? 2 : 1, EdgeR, EdgeG, EdgeB, (Focused ? 0.95f : 0.5f) * alpha);
+            float ty = Y + (Height - SizePx * 1.25f) / 2 + 2, tx = X + 10;
+            ui.PushClip(X + 4, Y, Width - 8, Height);
+            if (Text.Length == 0 && !Focused) ui.Text(tx, ty, Placeholder, SizePx, R, G, B, 0.45f * alpha);
+            float w = ui.Text(tx, ty, Text, SizePx, R, G, B, alpha);
+            if (Focused && ((int)(Blink * 2) & 1) == 0) ui.Quad(tx + w + 2, ty + SizePx * 0.15f, Math.Max(1.5f, SizePx / 14), SizePx * 1.0f, EdgeR, EdgeG, EdgeB, alpha);   // the caret
+            ui.PopClip();
+        }
+        protected override bool HitsSelf { get { return true; } }
+        // its keys, each frame it has the focus: what was typed, Backspace, Enter, Escape; every key taken from the world
+        internal void TakeKeys(Input input, double dt)
+        {
+            Blink += dt; bool changed = false;
+            foreach (char c in input.Typed) { if (Text.Length >= MaxLength) break; if (Allowed != null && !Allowed(c)) continue; Text += c; changed = true; Blink = 0; }
+            input.ConsumeTyped();
+            if (input.WasPressed(0x08) && Text.Length > 0) { Text = Text.Substring(0, Text.Length - 1); changed = true; Blink = 0; }
+            if (input.WasPressed(0x0D) && Submitted != null) Submitted(Text);
+            bool letGo = input.WasPressed(0x1B);
+            for (int k = 1; k < 256; k++) if (input.WasPressed(k)) input.Consume(k);   // (typing never steers the world)
+            if (changed && Changed != null) Changed(Text);
+            if (letGo) Focused = false;
+        }
+    }
+
     /// <summary>The whole screen's tree: its root holds every widget, laid out to the screen and drawn on the 2D layer each frame.</summary>
     internal sealed class WidgetRoot
     {
@@ -198,6 +240,8 @@ namespace Universe.Platform
             }
             if (!took && over != null && input.LeftClicked) { if (over.Clicked != null) over.Clicked(over); took = true; }   // (a click with no press seen: still the widget's, never the world's)
             if (!took && over != null && input.Wheel != 0 && over.Wheeled != null) { over.Wheeled(over, input.Wheel); took = true; input.Wheel = 0; }
+            // a text box with the focus takes every key and every typed character (the world never sees them)
+            { var tb = _focus as TextBoxWidget; if (tb != null && tb.Visible) { tb.TakeKeys(input, 1 / 60.0); if (!tb.Focused) _focus = null; _wasDown = down; if (took) { input.LeftClicked = false; input.RightClicked = false; input.MouseDX = 0; input.MouseDY = 0; input.Wheel = 0; if (_held != null) input.LeftDown = false; } return true; } }
             // keys to the widget with the focus first: one it uses is taken from the input
             if (_focus != null && _focus.Visible && _focus.KeyPressed != null)
                 for (int k = 1; k < 256; k++) if (input.WasPressed(k) && input.Deliberate(k) && _focus.KeyPressed(_focus, k)) input.Consume(k);

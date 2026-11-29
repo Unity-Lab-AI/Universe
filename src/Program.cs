@@ -205,7 +205,7 @@ namespace Universe
             if (handed != null && Universe.Platform.Launcher.ReplayClip == null) { Universe.Platform.ClipPlayer.Play(window.Handle, handed, () => watchdog.Beat()); waveHanded = true; }
             bool landing = args.Length == 0 || waveHanded; landing = landing && PreviewBuild;
 #if !UNIVERSE
-            bool attract = args.Length == 0 || Array.IndexOf(args, "--showcase") >= 0; landing = landing && !attract; if (attract) Window.Plain = true;   // (and as a player sees it: no menu bar, a plain title)   // (the game's plain launch: its own landing page over the drifting universe, never the start window)
+            bool attract = args.Length == 0 || Array.IndexOf(args, "--showcase") >= 0; landing = landing && !attract; Window.Plain = true;   // (every launch of the game as a player sees it: no menu bar, a plain title)   // (and as a player sees it: no menu bar, a plain title)   // (the game's plain launch: its own landing page over the drifting universe, never the start window)
 #else
             bool attract = false;
 #endif                            // a plain launch: the landing page first

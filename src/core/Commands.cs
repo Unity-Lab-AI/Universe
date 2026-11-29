@@ -118,6 +118,18 @@ namespace Universe.Core
             return null;
         }
 
+        /// <summary>The commands handed in for ticks still to come, in their order (a save keeps them, so a scheduled one still happens).</summary>
+        public List<Command> Waiting() { List<Command> l; lock (_waiting) l = new List<Command>(_waiting); l.Sort(Command.Order); return l; }
+        /// <summary>Puts the world's command history and its waiting commands back as a save had them (only when opening a save).</summary>
+        public void Restore(long now, IList<Command> history, IList<Command> waiting, IDictionary<int, long> lastSeq)
+        {
+            _history.Clear(); _lastSeq.Clear(); lock (_waiting) _waiting.Clear(); Now = now;
+            _history.AddRange(history); foreach (var kv in lastSeq) _lastSeq[kv.Key] = kv.Value;
+            foreach (var c in waiting) Add(c);
+        }
+        /// <summary>Each player's last applied command number, for a save (a refused one never moves it, so it is kept, not worked out).</summary>
+        public Dictionary<int, long> LastSeqs() { return new Dictionary<int, long>(_lastSeq); }
+
         /// <summary>Every command handed to the world so far, applied or refused, in the order they were taken: with the seed, the
         /// whole world. A replay hands these in again and gets the same world.</summary>
         public IList<Command> History { get { return _history.AsReadOnly(); } }

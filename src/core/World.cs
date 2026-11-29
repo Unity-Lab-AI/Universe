@@ -143,6 +143,47 @@ namespace Universe.Core
             }
         }
 
+        // ── the world saved: its seed, tick, time, laws and every open frame (WRLD), with its commands still to come; its history goes in
+        // the replay chunk (RPLY) beside it. Typed and versioned: a newer chunk is refused, an older one read as far as it goes ──
+        public const uint SaveVersion = 1;
+        public Chunk ToChunk()
+        {
+            var ms = new MemoryStream(); var o = new BinaryWriter(ms);
+            o.Write(Seed); o.Write(Tick); o.Write(Years); o.Write(_realLeft); Laws.Write(o);
+            var all = new List<Frame>(All()); o.Write(all.Count);
+            foreach (var f in all)
+            {
+                o.Write(f.Id); o.Write((byte)f.Kind); o.Write(f.Index); o.Write(f.Parent != null ? f.Parent.Id : 0UL);
+                o.Write(f.X); o.Write(f.Y); o.Write(f.Z); o.Write(f.Vx); o.Write(f.Vy); o.Write(f.Vz); o.Write(f.ProperTime); o.Write(f.Rate);
+            }
+            var wait = Commands.Waiting(); o.Write(wait.Count); foreach (var c in wait) c.Write(o);
+            var seqs = new List<KeyValuePair<int, long>>(Commands.LastSeqs()); seqs.Sort((a, b) => a.Key.CompareTo(b.Key)); o.Write(seqs.Count); foreach (var kv in seqs) { o.Write(kv.Key); o.Write(kv.Value); }
+            o.Flush(); return new Chunk { Name = "WRLD", Version = SaveVersion, Data = ms.ToArray() };
+        }
+        /// <summary>A world as a save had it (WRLD), with its history (from the replay chunk, may be empty). Its command kinds are
+        /// registered by whoever opens it, as for a new world.</summary>
+        public static WorldState FromChunk(Chunk c, IList<Command> history)
+        {
+            if (c == null || c.Name != "WRLD") throw new InvalidDataException("not a world");
+            if (c.Version > SaveVersion) throw new InvalidDataException("this world is from a newer program (world version " + c.Version + ")");
+            var r = new BinaryReader(new MemoryStream(c.Data));
+            var w = new WorldState(r.ReadUInt64()); long tick = r.ReadInt64(); w.Years = r.ReadDouble(); w._realLeft = r.ReadDouble(); w.Laws.Read(r);
+            int n = r.ReadInt32();
+            for (int i = 0; i < n; i++)
+            {
+                ulong id = r.ReadUInt64(); var kind = (FrameKind)r.ReadByte(); long index = r.ReadInt64(); ulong parent = r.ReadUInt64();
+                Frame f;
+                if (kind == FrameKind.Universe) f = w.Root;
+                else { var p = w.Get(parent); if (p == null) throw new InvalidDataException("a damaged world: frame " + id.ToString("X16") + " without its parent"); f = w.Open(p, kind, index); }
+                if (f.Id != id) throw new InvalidDataException("a damaged world: frame " + id.ToString("X16") + " does not match its place");
+                f.X = r.ReadDouble(); f.Y = r.ReadDouble(); f.Z = r.ReadDouble(); f.Vx = r.ReadDouble(); f.Vy = r.ReadDouble(); f.Vz = r.ReadDouble(); f.ProperTime = r.ReadInt64(); f.Rate = r.ReadInt64();
+            }
+            var wait = new List<Command>(); int m = r.ReadInt32(); for (int i = 0; i < m; i++) wait.Add(Command.Read(r));
+            var seqs = new Dictionary<int, long>(); int ns = r.ReadInt32(); for (int i = 0; i < ns; i++) { int p = r.ReadInt32(); seqs[p] = r.ReadInt64(); }
+            w.Tick = tick; w.Commands.Restore(tick, history ?? new List<Command>(), wait, seqs);
+            return w;
+        }
+
         /// <summary>One world tick: its commands applied in order, each open frame's own time carried on at its rate, then its events
         /// handed out. (The simulations step inside it: the tick of S1 piece 4.)</summary>
         public List<WorldEvent> Step()

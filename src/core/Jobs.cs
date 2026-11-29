@@ -42,7 +42,11 @@ namespace Universe.Core
                     while (_queue.Count == 0) Monitor.Wait(_lock);
                     job = _queue.Dequeue();
                 }
-                job();
+                // a job that fails is written to the log and the worker goes on: one error never ends the program, and the pool
+                // never loses a worker for good (Jobs.For catches its own and hands the first back to its caller)
+                try { job(); }
+                catch (ThreadAbortException) { throw; }
+                catch (Exception e) { try { Universe.Program.WriteLog("a background job failed (" + Thread.CurrentThread.Name + ") · " + e); } catch { } }
             }
         }
 

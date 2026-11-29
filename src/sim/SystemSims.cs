@@ -1,0 +1,94 @@
+// Universe · simulation · the open star systems on the world's tick (S2): each one's gravity (gen/SystemGravity.cs: the star and
+// every planet and moon pulling on each other) carried on each tick by the tick's years at its System frame's rate, so the orbits
+// are the world's, saved with it and the same in every replay; drawing only reads where the bodies are. Each tick every open Body
+// frame inside it is put where its body is and moving as it moves, and its clock set by relativity: the depth of the wells it sits
+// in (the star's and every other body's, G M / r c^2, summed) and its speed against the star (WorldState.RateFor). Saved as SSYS.
+using System;
+using System.Collections.Generic;
+using Universe.Core;
+using Universe.Gen;
+
+namespace Universe.Sim
+{
+    internal sealed class SystemSims : ISavedSim
+    {
+        private const double CAuYr = 63241.077;                // light's speed in AU a year
+        private readonly SortedDictionary<ulong, SpaceGen.StarSystem> _open = new SortedDictionary<ulong, SpaceGen.StarSystem>();   // by frame id
+        private readonly SortedDictionary<ulong, Chunk> _waiting = new SortedDictionary<ulong, Chunk>();   // saved, not opened again yet
+
+        /// <summary>Puts an open system's gravity on the world's tick under its System frame (made at the world's time now if it has
+        /// none yet; as it was saved, if it was).</summary>
+        public void Open(WorldState w, Frame sysFrame, SpaceGen.StarSystem sys)
+        {
+            if (sysFrame == null || sys == null) return;
+            if (sys.Live == null) sys.Live = new SystemGravity(sys, w.Years);
+            Chunk c; if (_waiting.TryGetValue(sysFrame.Id, out c)) { _waiting.Remove(sysFrame.Id); try { sys.Live.Load(c); } catch (System.IO.InvalidDataException) { } }
+            sys.Live.OnTick = true; _open[sysFrame.Id] = sys;
+            Place(w, sysFrame, sys);
+        }
+        /// <summary>Lets a system go (closed): its gravity is the drawing's again until it is opened again.</summary>
+        public void Close(Frame sysFrame)
+        {
+            if (sysFrame == null) return; SpaceGen.StarSystem s;
+            if (_open.TryGetValue(sysFrame.Id, out s)) { if (s.Live != null) s.Live.OnTick = false; _open.Remove(sysFrame.Id); }
+            _waiting.Remove(sysFrame.Id);
+        }
+
+        /// <summary>One world tick: each open system on by the tick's years at its frame's rate, and its open bodies' frames placed and timed.</summary>
+        public void Tick(WorldState w, long tick, double years)
+        {
+            if (years <= 0) return; var L = w.Laws;
+            foreach (var kv in _open)
+            {
+                var f = w.Get(kv.Key); if (f == null) continue; var sys = kv.Value; var g = sys.Live; if (g == null) continue;
+                double rate = f.Rate / 4294967296.0;
+                g.Advance(sys, g.T + years * rate, L.GravityOffYear, L.GravityOnYear);
+                Place(w, f, sys);
+            }
+        }
+
+        // every open Body frame in the system where its body is, moving as it moves, its clock from the wells it is in and its speed
+        private static void Place(WorldState w, Frame sysFrame, SpaceGen.StarSystem sys)
+        {
+            var g = sys.Live; if (g == null || sysFrame.ChildCount == 0) return;
+            int n = sys.Bodies.Count; double au = Units.Au(1), c2 = CAuYr * CAuYr;
+            foreach (var f in sysFrame.Children)
+            {
+                if (f.Kind != FrameKind.Body || f.Index < 0 || f.Index >= n) continue;
+                int i = (int)f.Index + 1; double x, y, z, vx, vy, vz;
+                g.Place(i, out x, out y, out z); g.Velocity(i, out vx, out vy, out vz);
+                f.X = x; f.Y = y; f.Z = z; f.Vx = vx; f.Vy = vy; f.Vz = vz;
+                // the wells it sits in: the star's and every other body's (a moon's planet the most of those)
+                double depth = 0, xa = x / au, ya = y / au, za = z / au;
+                depth += g.StarGM / Math.Max(1e-9, Math.Sqrt(xa * xa + ya * ya + za * za));
+                for (int j = 1; j <= n; j++)
+                {
+                    if (j == i) continue; double bx, by, bz; g.Place(j, out bx, out by, out bz);
+                    double dx = xa - bx / au, dy = ya - by / au, dz = za - bz / au, gm = 39.47841760435743 * Math.Max(0, sys.Bodies[j - 1].MassKg) / 1.989e30;
+                    if (gm > 0) depth += gm / Math.Max(1e-9, Math.Sqrt(dx * dx + dy * dy + dz * dz));
+                }
+                double v = Math.Sqrt(vx * vx + vy * vy + vz * vz) / au / CAuYr;
+                f.Rate = WorldState.RateFor(depth / c2, v);
+            }
+        }
+
+        // ── saved with the world (SSYS): every system's gravity, open or waiting ──
+        public Chunk Save()
+        {
+            var all = new SortedDictionary<ulong, Chunk>(_waiting);
+            foreach (var kv in _open) if (kv.Value.Live != null) all[kv.Key] = kv.Value.Live.Save();
+            var ms = new System.IO.MemoryStream(); var o = new System.IO.BinaryWriter(ms);
+            o.Write(all.Count); foreach (var kv in all) { o.Write(kv.Key); o.Write(kv.Value.Version); o.Write(kv.Value.Data.Length); o.Write(kv.Value.Data); }
+            o.Flush(); return new Chunk { Name = "SSYS", Version = 1, Data = ms.ToArray() };
+        }
+        /// <summary>Puts the saved systems back: each waits for whoever opens it to give its system.</summary>
+        public void Load(Chunk c)
+        {
+            if (c.Name != "SSYS" || c.Version > 1) throw new System.IO.InvalidDataException("not a systems chunk this game can read");
+            var r = new System.IO.BinaryReader(new System.IO.MemoryStream(c.Data));
+            foreach (var s in _open.Values) if (s.Live != null) s.Live.OnTick = false;
+            _open.Clear(); _waiting.Clear();
+            int n = r.ReadInt32(); for (int i = 0; i < n; i++) { ulong id = r.ReadUInt64(); var ch = new Chunk { Name = "GRAV", Version = r.ReadUInt32() }; int len = r.ReadInt32(); ch.Data = r.ReadBytes(len); _waiting[id] = ch; }
+        }
+    }
+}

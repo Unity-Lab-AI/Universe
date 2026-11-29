@@ -19,6 +19,8 @@ namespace Universe.Gen
         public double T { get; private set; }
         /// <summary>True when time ran too fast to follow step by step and the bodies were set back on their Kepler orbits.</summary>
         public bool StandIn { get; private set; }
+        /// <summary>True when the world's tick carries it (sim/SystemSims.cs): then drawing only reads it, never steps it.</summary>
+        public bool OnTick { get; set; }
         /// <summary>How many steps the last frame took.</summary>
         public int LastSteps { get; private set; }
         // a frame's gravity held to a fixed count of steps (the same on every machine, so a replay gets the same orbits); past it
@@ -102,6 +104,13 @@ namespace Universe.Gen
         {
             double au = Units.Au(1); x = (_x[i] - _x[0]) * au; y = (_y[i] - _y[0]) * au; z = (_z[i] - _z[0]) * au;
         }
+        /// <summary>Body i's velocity against the star now, in universe units a year.</summary>
+        public void Velocity(int i, out double vx, out double vy, out double vz)
+        {
+            double au = Units.Au(1); vx = (_vx[i] - _vx[0]) * au; vy = (_vy[i] - _vy[0]) * au; vz = (_vz[i] - _vz[0]) * au;
+        }
+        /// <summary>The star's G M, in AU^3 a year^2.</summary>
+        public double StarGM { get { return _gm[0]; } }
         /// <summary>Body i's speed against the star now, km/s.</summary>
         public double SpeedKmS(int i)
         {

@@ -192,6 +192,7 @@ namespace Universe.Shell
                     double life = 1e10 * DetMath.Pow(Math.Max(0.08, _system.MassSol), -2.5), born = Math.Min(1.2e10, 0.9 * life * DetMath.Hash01(_galaxies[_near].Seed * 31UL + StarSeed(k), 0xA6EUL));
                     Stars.Open(World, _sysFrame, _system.MassSol, 0.02, born); Stars.Catalogue(World, _sysFrame, _system.MassSol, 0.02, born);   // (its worlds now known: its death will be heard whoever is looking)
                 }
+                Systems.Open(World, _sysFrame, _system);                                  // (its orbits on the world's tick: sim/SystemSims.cs)
                 LightFromStar();
                 _bodyVerts = new StarVertex[_system.Bodies.Count + 1];
                 _sysBodies = new UploadBuffer(_gpu.Device, (long)_bodyVerts.Length * Stride);
@@ -228,7 +229,7 @@ namespace Universe.Shell
         private void CloseSystem()
         {
             DropPlanet(); _hadPos = false; _followBody = -1;                       // a new system's bodies are new: ride along afresh
-            if (_sysFrame != null) { Stars.Close(_sysFrame); World.Close(_sysFrame); _sysFrame = null; }   // (its star a stand-in again: opened again, worked out afresh to that time)
+            if (_sysFrame != null) { Stars.Close(_sysFrame); Systems.Close(_sysFrame); World.Close(_sysFrame); _sysFrame = null; }   // (its star a stand-in again: opened again, worked out afresh to that time)
             _system = null; _sysStar = -1;
             if (_sysStatic != null) { _sysStatic.Dispose(); _sysStatic = null; }
             if (_sysBodies != null) { _sysBodies.Dispose(); _sysBodies = null; }

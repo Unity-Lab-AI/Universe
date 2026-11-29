@@ -1,5 +1,5 @@
 // Universe · shell · the live sample viewer: each sample set shown moving, with keepers marked from the menu.
-// Sample sets, each opened on its own: 1 galaxies, 2 solar systems, 3 stars, 4 planets. All in the game's style (Populous-like).
+// Sample sets, each opened on its own: 1 galaxies, 2 solar systems, 3 stars, 4 planets. All in the Universe style.
 using System;
 using System.Runtime.InteropServices;
 using System.Collections.Generic;
@@ -20,7 +20,7 @@ namespace Universe.Shell
         private float _yaw, _zoom = 1f;
         public int Set { get; private set; }
         private readonly bool[,] _marks = new bool[18, 9];   // [set, row*3+col]: the samples marked good
-        private static readonly string[] StyleNames = { "", "Populous-like", "" };   // only the middle place is used: the earlier picks were made there
+        private static readonly string[] StyleNames = { "", "Universe style", "" };   // only the middle place is used: the earlier picks were made there
         private const int FrameDots = 48;
         private UploadBuffer _frameBuf;
         private readonly StarVertex[] _frameVerts = new StarVertex[9 * 4 * FrameDots];
@@ -36,7 +36,7 @@ namespace Universe.Shell
         private readonly StarVertex[][] _sysStaticShifted = new StarVertex[3][];
         private readonly Mat4[] _tileVp = new Mat4[3];
         private float _sysZoom = 1f;
-        // set 3: nine kinds of star up close, all in the locked Populous-like style
+        // set 3: nine kinds of star up close, all in the locked Universe style
         private static readonly string[] StarIds = { "g-type", "m-type", "o-type", "red-giant", "red-supergiant", "blue-supergiant", "white-dwarf", "pulsar", "brown-dwarf" };
         private readonly string[] _starNames = new string[9];
         private readonly UploadBuffer[] _starBufs = new UploadBuffer[9];
@@ -65,17 +65,17 @@ namespace Universe.Shell
             get
             {
                 if (Set == 6)
-                    return Universe.Shell.PreviewText.AppName + " samples · Set 6: Dyson structures (Populous-like) · click a shell or ring to fly to it, then I goes inside · Legend for which is which · right-click marks a keeper";
+                    return Universe.Shell.PreviewText.AppName + " samples · Set 6: Dyson structures (Universe style) · click a shell or ring to fly to it, then I goes inside · Legend for which is which · right-click marks a keeper";
                 if (Set == 5)
                     return Universe.Shell.PreviewText.AppName + " samples · Set 5: Resource fields (every field lit in its own colour) · click or roll the wheel on a world to fly down · Legend for colours · right-click marks a keeper";
                 if (Set == 4)
-                    return Universe.Shell.PreviewText.AppName + " samples · Set 4: Planets and gas giants (Populous-like) · see the Legend menu for which is which · right-click marks a keeper";
+                    return Universe.Shell.PreviewText.AppName + " samples · Set 4: Planets and gas giants (Universe style) · see the Legend menu for which is which · right-click marks a keeper";
                 if (Set == 3)
-                    return Universe.Shell.PreviewText.AppName + " samples · Set 3: Stars (Populous-like) · see the Legend menu for which star is which · right-click marks a keeper";
+                    return Universe.Shell.PreviewText.AppName + " samples · Set 3: Stars (Universe style) · see the Legend menu for which star is which · right-click marks a keeper";
                 if (Set == 2)
-                    return Universe.Shell.PreviewText.AppName + " samples · Set 2: Solar systems (Populous-like) · rows: " + string.Join(", ", _systemNames) +
+                    return Universe.Shell.PreviewText.AppName + " samples · Set 2: Solar systems (Universe style) · rows: " + string.Join(", ", _systemNames) +
                            " · click a planet to follow it, wheel to zoom · right-click marks a keeper";
-                return Universe.Shell.PreviewText.AppName + " samples · Set 1: Galaxies (Populous-like) · rows: " + string.Join(", ", _typeNames) +
+                return Universe.Shell.PreviewText.AppName + " samples · Set 1: Galaxies (Universe style) · rows: " + string.Join(", ", _typeNames) +
                        " · click a galaxy to zoom deep into it · right-click marks a keeper";
             }
         }
@@ -402,7 +402,7 @@ namespace Universe.Shell
             }
             if (Set >= 3)
             {
-                var st = new System.Text.StringBuilder(Set == 3 ? "Set 3 of 17: stars, all in the game's style (Populous-like)\n\n" : "Set 4 of 17: planets and gas giants, all in the game's style (Populous-like)\n\n");
+                var st = new System.Text.StringBuilder(Set == 3 ? "Set 3 of 17: stars, all in the Universe style\n\n" : "Set 4 of 17: planets and gas giants, all in the Universe style\n\n");
                 for (int i = 0; i < 9; i++) st.Append("  Row " + (i / 3 + 1) + ", column " + (i % 3 + 1) + ": " + (Set == 3 ? _starNames[i] : _planetNames[i]) + "\n");
                 if (Set == 4) st.Append("\n  Left-click a planet, or roll the mouse wheel over it: fly down to it, all the way to the ground (Esc comes back here)\n");
                 st.Append("\nControls:\n  Right-click a sample: mark or unmark it as a keeper (green frame)\n  Keepers menu: the same, with tick boxes\n  Mouse wheel: zoom\n  Exit menu or Esc: close the game\n\nKeepers are saved in picks.txt in the game folder.");
@@ -411,7 +411,7 @@ namespace Universe.Shell
             string what = Set == 2 ? "Set 2 of 17: solar systems" : "Set 1 of 17: galaxies";
             var sb = new System.Text.StringBuilder(what + "\n\nRows (top to bottom):\n");
             for (int r = 0; r < 3; r++) sb.Append("  " + (r + 1) + ". " + RowName(Set, r) + "\n");
-            sb.Append("\nAll in the game's style (Populous-like).\n");
+            sb.Append("\nAll in the Universe style.\n");
             sb.Append("\nControls:\n  Right-click a sample: mark or unmark it as a keeper (green frame)\n  Keepers menu: the same, with tick boxes\n");
             if (Set == 1) sb.Append("  Left-click a galaxy: zoom deep into it (Esc or right-click to come back)\n");
             if (Set == 2) sb.Append("  Left-click a planet: the camera follows it; then the mouse wheel zooms all the way in to it\n  Left-click empty space: back to the star\n");
@@ -425,10 +425,10 @@ namespace Universe.Shell
 
         private string SampleName(int set, int i)
         {
-            if (set == 3) return _starNames[i] + " | Populous-like";
-            if (set == 4) return _planetNames[i] + " | Populous-like";
-            if (set == 5) return _planetNames[i] + " fields | Populous-like";
-            if (set == 6) return _dyson[i].Name + " | Populous-like";
+            if (set == 3) return _starNames[i] + " | Universe style";
+            if (set == 4) return _planetNames[i] + " | Universe style";
+            if (set == 5) return _planetNames[i] + " fields | Universe style";
+            if (set == 6) return _dyson[i].Name + " | Universe style";
             return RowName(set, i / 3) + " | " + StyleNames[i % 3];
         }
 

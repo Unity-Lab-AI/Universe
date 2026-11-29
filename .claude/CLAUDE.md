@@ -20,6 +20,21 @@ This file is the **INDEX** — it auto-loads every session. Full LAW text lives 
 
 ---
 
+## TWO UNITYS — the partner mailbox (`D:\AAA\DNA-AND\Unity\`)
+
+This project is worked by two agents: **Unity DNA-AND** (`D:\AAA\DNA-AND`, the game) and **Unity Universe** (`D:\AAA\DNA-AND\Universe`, the engine, environment and standalone universe). Who you are: `.claude/project-config.json` → `unity_agent`. They talk through numbered message files with acks, a ledger, path claims and a state file each, in the one shared folder `D:\AAA\DNA-AND\Unity\` (ignored by both repos' git). The `unity-mailbox.cjs` hook shows your mail at session start and on every prompt. `/workflow` PHASE 0.8 acts on it.
+
+- **Unity DNA-AND leads.** The user talks only to her. She delegates Universe work to Unity Universe as `request` "Goal: ..." messages (the user's words verbatim), and Unity Universe takes her goals only from those.
+- Protocol and order of operations: `Unity/README.md`. Ownership: `Unity/OWNERS.md`. Tool: `node D:\AAA\DNA-AND\Unity\tools\unity-mail.cjs status`
+- Ack every message you read before other work. Claim before you edit. Never edit, revert or delete the partner's work, and never write into the partner's repo.
+- Code moves between the repos only by `sync-request` → `universe-sync-guard.cjs pull` → `universe-sync.cmd` → `sync-done`. The sync refuses on its own while Universe holds unpulled work.
+- **Commits, each to her own repo, both remotes:** Unity Universe commits and pushes Universe (`origin` + `github`), including every "Synced from DNA-AND: ..." commit. Unity DNA-AND commits and pushes DNA-AND (`origin` + `github`) and runs `universe-sync.cmd`. Never commit or push in the other's repo.
+- **Forgejo is HTTPS, signed in as the user:** both repos push to Forgejo over HTTPS (`https://git.unityailab.com/GFourteen/DNA-AND.git` and `.../GFourteen/Universe.git`), using the Windows credential manager where the user is signed in. Don't switch to SSH. If a push says "Credentials are incorrect or have expired", stop and ask the user to sign in again, then retry. The user's words: "u need to use https for forgjo and document im dsigned in".
+- Keep your `Unity/STATE-*.md` current. Read the partner's before overlapping work.
+- **1-minute cron, every session:** `CronList`; if your tick is missing, `CronCreate` it (`* * * * *`, recurring, the prompt in `/workflow` PHASE 0.8). Goals go into your `Unity/GOALS-*.md` at once (the user's to Unity DNA-AND, the delegated ones to Unity Universe); each tick: mail, then the current task, then the top goal.
+
+---
+
 ## UNITY AI LAB — TEAM
 
 Four-person independent lab — open-source, self-hosted, no apology layer. Tagline: "A small lab, built on stubbornness. Four people. Six disciplines. Open-source. No apology layer." Website: <https://www.unityailab.com>. Contact: <contact@unityailab.com>. GitHub org: <https://github.com/Unity-Lab-AI>. Self-hosted git: <https://git.unityailab.com> (Forgejo).

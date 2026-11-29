@@ -1,5 +1,5 @@
 // Universe · generators · a single star seen up close, built from content/stars.unt.
-// The star is a ball of faceted points (Populous-like) with surface detail that depends on the kind:
+// The star is a ball of faceted points (Universe style) with surface detail that depends on the kind:
 // granulation and spots, giant convection cells, bands on brown dwarfs, beams on pulsars.
 using System;
 using System.Collections.Generic;

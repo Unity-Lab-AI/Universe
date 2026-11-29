@@ -444,11 +444,14 @@ namespace Universe.Gen
             if (firstGiant > 0 && rng.NextDouble() < Orbit(content, "oort-share", 0.8))
             {
                 bool ring = rng.NextDouble() < Orbit(content, "oort-ring-share", 0.25);
-                sys.OortShape = ring ? "ring" : "shell"; sys.OortInAu = 2000 * scale; sys.OortOutAu = 50000 * scale;
-                double hills = Units.Au(Orbit(content, "oort-hills-au", 20000) * scale), htl = Orbit(content, "oort-hills-tilt", 30), rtl = Orbit(content, "oort-ring-tilt", 15);
+                // its size by where the star's pull outlasts the galaxy's tide, which strips the comets away beyond it: that grows with the
+                // cube root of the star's mass, not with its light (by its light, an O star's cloud came out 250 light-years across)
+                double oortScale = DetMath.Cbrt(Math.Max(0.08, sys.MassSol));
+                sys.OortShape = ring ? "ring" : "shell"; sys.OortInAu = 2000 * oortScale; sys.OortOutAu = 50000 * oortScale;
+                double hills = Units.Au(Orbit(content, "oort-hills-au", 20000) * oortScale), htl = Orbit(content, "oort-hills-tilt", 30), rtl = Orbit(content, "oort-ring-tilt", 15);
                 for (int i = 0; i < 6000; i++)
                 {
-                    double aa = Units.Au(rng.Range(2000, 50000) * scale);
+                    double aa = Units.Au(rng.Range(2000, 50000) * oortScale);
                     double tilt = ring ? Rayleigh(rng, rtl) : aa < hills ? Rayleigh(rng, htl) : Math.Acos(1 - 2 * rng.NextDouble()) * 180 / Math.PI;   // (beyond the Hills cloud: any tilt, backwards too)
                     Small(stat, rates, els, rng, aa, rng.NextDouble() * 0.6, tilt, 0.55f, 0.7f, 0.85f, 0.06f, ms);
                 }

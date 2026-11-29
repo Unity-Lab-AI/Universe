@@ -43,7 +43,7 @@ namespace Universe.Render
         public byte[] Finish() { for (int i = 0; i < 32; i++) Put(0, 128); if (_b.Count == 0 || (_b[_b.Count - 1] & 0xE0) == 0xC0) _b.Add(0); return _b.ToArray(); }
     }
 
-    internal sealed class Vp9Writer : IDisposable
+    internal sealed partial class Vp9Writer : IDisposable
     {
         // ── plain bits, most significant first (the uncompressed header) ──
         private sealed class Raw { public readonly List<byte> B = new List<byte>(); int _c, _n; public void U(int n, long v) { for (int i = n - 1; i >= 0; i--) { _c = (_c << 1) | (int)((v >> i) & 1); if (++_n == 8) { B.Add((byte)_c); _c = 0; _n = 0; } } } public void Align() { while (_n != 0) U(1, 0); } }

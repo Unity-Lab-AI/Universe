@@ -135,6 +135,8 @@ namespace Universe.Platform
         /// is skipped that a later frame's change depends on.</summary>
         public static int SaveFrames(string path, string outDir, double everySeconds, Action<string> log)
         {
+            // a clip of the universe itself carries no equations: its pictures are its VP9 track, read here from its key frames
+            { bool eq; using (var fs0 = System.IO.File.OpenRead(path)) { var b4 = new byte[4]; fs0.Read(b4, 0, 4); long n0; eq = !(b4[0] == 0x1A && b4[1] == 0x45 && b4[2] == 0xDF && b4[3] == 0xA3) || WebmFile.FindAttachment(fs0, Cdf97wWriter.AttachName, out n0) >= 0; } if (!eq) return SaveVp9Frames(path, outDir, everySeconds, log); }
             int w, h, pw, ph; float[] steps; var frames = new System.Collections.Generic.List<Frame>();
             using (var r = new System.IO.BinaryReader(System.IO.File.OpenRead(path)))
             {
@@ -180,6 +182,29 @@ namespace Universe.Platform
                 PngWriter.Save(file, rgb, w, h); saved++;
                 if (log != null) log("clip frame at " + secs.ToString("0.0") + " s: " + file);
                 while (next <= frames[j].Ms) next += every;
+            }
+            return saved;
+        }
+
+        // the key frame showing at each time (one every so many seconds): its picture read from our own VP9, saved as a PNG
+        static int SaveVp9Frames(string path, string outDir, double everySeconds, Action<string> log)
+        {
+            var times = new System.Collections.Generic.List<uint>(); var keys = new System.Collections.Generic.List<bool>(); var frames = new System.Collections.Generic.List<byte[]>();
+            Vp9Writer.ReadWebm(path, times, keys, frames);
+            if (frames.Count == 0) throw new InvalidOperationException("the clip has no pictures");
+            System.IO.Directory.CreateDirectory(outDir);
+            double every = Math.Max(0.05, everySeconds) * 1000, t0 = times[0]; int saved = 0, lastKey = -1;
+            for (double t = t0; t <= times[times.Count - 1]; t += every)
+            {
+                int k = -1; for (int i = 0; i < frames.Count && times[i] <= t; i++) if (keys[i]) k = i;   // (the last key frame at or before it)
+                if (k < 0 || k == lastKey) continue; lastKey = k;
+                int w, h; byte[] rgb;
+                try { rgb = Vp9Writer.DecodeKey(frames[k], out w, out h); }
+                catch (Exception ex) { if (log != null) log("clip frame at " + ((times[k] - t0) / 1000.0).ToString("0.0") + " s: " + ex.Message); continue; }
+                double secs = (times[k] - t0) / 1000.0;
+                string file = System.IO.Path.Combine(outDir, "clip_" + ((long)Math.Round(secs)).ToString("0000000") + "s.png");
+                PngWriter.Save(file, rgb, w, h); saved++;
+                if (log != null) log("clip frame at " + secs.ToString("0.0") + " s (key frame): " + file);
             }
             return saved;
         }

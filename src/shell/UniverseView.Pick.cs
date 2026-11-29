@@ -363,6 +363,7 @@ namespace Universe.Shell
 
         public bool Update(Input input, double dt, int w, int h)
         {
+            LightFromStar();                                                                // (the star as it burns: stepped by the world's tick in Main)
             Mark();
             LoadProgress(dt);
             if (Loading) input.Hold();                                                  // (the controls wait while the universe is made)

@@ -46,6 +46,10 @@ namespace Universe.Core
         public void Read(BinaryReader r) { Gravity = r.ReadBoolean(); GravityOffYear = r.ReadDouble(); GravityOnYear = r.ReadDouble(); StarSwell = r.ReadDouble(); TimeStep = r.ReadInt32(); }
     }
 
+    /// <summary>A simulation that runs on the world's tick (the stars, and each sim as it comes onto the world): stepped once a tick, in
+    /// the order it was added, after the tick's commands, by the tick's years.</summary>
+    internal interface ITickSim { void Tick(WorldState w, long tick, double years); }
+
     /// <summary>The world: its seed, its laws, its tick, its frames, its commands and its events.</summary>
     internal sealed class WorldState
     {
@@ -87,6 +91,9 @@ namespace Universe.Core
         /// <summary>Sets the world's time outright: only for opening a save or a bookmark of a moment (never during play).</summary>
         public void LoadYears(double years) { Years = years; _realLeft = 0; Between = 0; }
         private readonly Dictionary<ulong, Frame> _byId = new Dictionary<ulong, Frame>();
+        private readonly List<ITickSim> _sims = new List<ITickSim>();
+        /// <summary>Adds a simulation to the tick (each world makes the same ones in the same order, so a replay steps them alike).</summary>
+        public void AddSim(ITickSim s) { if (s != null && !_sims.Contains(s)) _sims.Add(s); }
 
         public WorldState(ulong seed)
         {
@@ -189,7 +196,8 @@ namespace Universe.Core
         public List<WorldEvent> Step()
         {
             Commands.Apply(Tick, Events);
-            Years += YearsPerTick;                                                          // (the time control as it stands after this tick's commands)
+            double ypt = YearsPerTick; Years += ypt;                                        // (the time control as it stands after this tick's commands)
+            foreach (var sim in _sims) sim.Tick(this, Tick, ypt);                           // (the world's simulations, by the tick: never by frame time)
             foreach (var f in All()) f.ProperTime += f.Rate;
             var done = Events.EndTick();
             Tick++;

@@ -1,0 +1,54 @@
+# Universe content · the ice ground: a test flight to an ice world (a snowball) and down to its ground, to see its colours.
+# A galaxy, a star round you whose system holds a snowball world, that world, a spot of its land, down to 300 m, held.
+# Run it: Universe.exe --world --ground (or --tour ground), with --shot S file.bmp and --smoke ms.
+
+@stop start
+do: pick
+target: start-galaxy
+caption: A galaxy
+
+@stop open
+do: shot
+to-radii: 3
+seconds: 3
+caption: Closing in on a galaxy
+
+@stop star
+do: pick
+target: star-with:snowball
+caption: A star
+
+@stop to-star
+do: shot
+to-radii: 40
+seconds: 4
+caption: Its system
+
+@stop choose-planet
+do: pick
+target: kind:snowball
+caption: A world with seas and land
+
+@stop to-planet
+do: shot
+to-radii: 3
+seconds: 4
+caption: Down to it
+
+@stop choose-land
+do: pick
+target: land
+caption: Dry land
+
+@stop to-land
+do: zoom
+rate: 1
+until-km: 0.3
+caption: Down to a few hundred metres
+
+@stop hold
+do: glide
+rate: 0
+turn: 0
+seconds: 100000
+caption: Held over the ground

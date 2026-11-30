@@ -518,6 +518,26 @@ namespace Universe.Shell
         // what a stop picks, as a click would
         private void TourPick(string what, TourStop st = null)
         {
+            // a star round you whose system holds a world of a kind (star-with:snowball), and that world (kind:snowball): for looking at
+            // one kind's ground on purpose (each system made from its seed, as opening it makes it, the first one with such a world)
+            if (what.StartsWith("star-with:"))
+            {
+                string want = what.Substring(10);
+                for (int k = 0; k < _localCount && k < 400; k++)
+                {
+                    var sys = SpaceGen.System(_content, _kinds[StarKindOf(1000000 + k)], _galaxies[_near].Seed * 31UL + StarSeed(1000000 + k));
+                    if (sys == null || !sys.Bodies.Exists(b => b.Parent < 0 && b.Terrain == want)) continue;
+                    double ux, uy, uz; StarPos(1000000 + k, out ux, out uy, out uz);
+                    _tKind = 1; _tx = ux; _ty = uy; _tz = uz; _tRadius = Units.Km(696000); _tName = "a star with " + want; ZoomLog("TOUR a star with a " + want + " world: star " + k); return;
+                }
+                ZoomLog("TOUR no star round you with a " + want + " world"); return;
+            }
+            if (what.StartsWith("kind:"))
+            {
+                string want = what.Substring(5);
+                if (_system != null) for (int i = 0; i < _system.Bodies.Count; i++) if (_system.Bodies[i].Parent < 0 && _system.Bodies[i].Terrain == want) { _tKind = 2; _tIndex = i; _tName = _system.Bodies[i].Kind; return; }
+                ZoomLog("TOUR no " + want + " world in this system"); return;
+            }
             switch (what)
             {
                 case "none": _tKind = -1; _tName = ""; _matter.Unpick(); break;

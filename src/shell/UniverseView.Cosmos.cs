@@ -188,6 +188,7 @@ namespace Universe.Shell
                                 int me = pi;
                                 workers[pi] = new System.Threading.Thread(() =>
                                 {
+                                    try {   // (a worker's failure ends only its share, said in the log, never the program)
                                     var rng = new Rng(sd ^ 0x6107UL ^ ((ulong)(me + 1) * 0x9E3779B97F4A7C15UL)); var list = new List<StarVertex>(each); long tries = 0;
                                     while (list.Count < each && tries++ < (long)each * 60)
                                     {
@@ -200,10 +201,11 @@ namespace Universe.Shell
                                         if ((list.Count & 1023) == 0) System.Threading.Interlocked.Add(ref _glowMade, 1024);   // (how far along, for the start's loading bar)
                                     }
                                     lists[me] = list;
+                                    } catch (Exception ex) { lists[me] = new List<StarVertex>(); Universe.Program.WriteLog("the web's light, a worker: " + ex.GetType().Name + ": " + ex.Message + " · at " + Universe.Platform.Scenes.FirstFrame(ex)); }
                                 }) { IsBackground = true, Priority = System.Threading.ThreadPriority.BelowNormal };
                                 workers[pi].Start();
                             }
-                            var all = new List<StarVertex>(want); for (int pi = 0; pi < parts; pi++) { workers[pi].Join(); all.AddRange(lists[pi]); }
+                            var all = new List<StarVertex>(want); for (int pi = 0; pi < parts; pi++) { workers[pi].Join(); if (lists[pi] != null) all.AddRange(lists[pi]); }
                             _glowReady = all.ToArray();
                         }) { IsBackground = true, Priority = System.Threading.ThreadPriority.BelowNormal };
                         _glowMaker.Start();

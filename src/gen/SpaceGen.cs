@@ -362,6 +362,14 @@ namespace Universe.Gen
                     mo.Kind = mkd.Label; mo.Terrain = mkd.Id; mo.MakeUp = mkd.MakeUp; mo.MakeUpDry = mkd.MakeUpDry; mo.Interest = mkd.Interest * 0.5;
                     mo.R = mkd.Dot[0]; mo.G = mkd.Dot[1]; mo.B = mkd.Dot[2]; mo.MassKg = MassOf(mo.RadiusUnits, mkd.Density);
                     { rng.Range(0.002f, 0.08f); double am = mo.OrbitUnits / Units.Au(1), mm = Math.Max(1e-30, (b.MassKg + mo.MassKg) / 1.989e30); mo.Period = Math.Sqrt(am * am * am / mm); }   // its period from Kepler's third law (years, AU, solar masses), its planet's and its own mass (the draw kept, so the system's other numbers stay as they were)
+                    // kept within its planet's Hill sphere (where the planet's pull outweighs its star's): a moon stays only inside about half of
+                    // it; a planet so close to its star that half its Hill sphere is within three of its own radii keeps none (hot Jupiters' moons
+                    // are torn away)
+                    {
+                        double hill = Units.Au(a) * Math.Pow(Math.Max(1e-30, b.MassKg / 1.989e30) / (3 * Math.Max(0.08, mass)), 1.0 / 3), keep = hill * 0.5;
+                        if (keep < b.RadiusUnits * 3) continue;
+                        if (mo.OrbitUnits > keep) { mo.OrbitUnits = b.RadiusUnits * 3 + (keep - b.RadiusUnits * 3) * (mo.OrbitUnits / (b.RadiusUnits * 40)); double am = mo.OrbitUnits / Units.Au(1), mm = Math.Max(1e-30, (b.MassKg + mo.MassKg) / 1.989e30); mo.Period = Math.Sqrt(am * am * am / mm); }
+                    }
                     sys.Bodies.Add(mo);
                 }
             }

@@ -395,7 +395,7 @@ namespace Universe.Shell
                 for (int k = 0; k < PlanetTerrain.Fields.Count; k++)
                 {
                     var f = PlanetTerrain.Fields[k];
-                    fs.Append("  [" + (k < cn.Length ? cn[k] : "?") + "] " + f.Name + (f.Buried ? " (buried)" : "") + (f.Id == "coal" || f.Id == "oil-gas" ? " (made from buried life: none until life has lived here)" : "") + (f.Where.Length > 0 ? ": " + f.Where : "") + "\n");
+                    fs.Append("  [" + (k < cn.Length ? cn[k] : "?") + "] " + f.Name + (f.Buried ? " (buried)" : "") + (f.Id == "coal" || f.Id == "oil-gas" ? " (made from buried life: none until life has lived here)" : "") + (f.Where.Length > 0 ? ": " + f.Where : "") + (f.DepthKm > 0 ? " (lies about " + (f.DepthKm < 1 ? (f.DepthKm * 1000).ToString("0") + " m" : f.DepthKm.ToString("0.#") + " km") + " down)" : "") + "\n");
                 }
                 fs.Append("\nDim grey: no field.\n\nControls:\n  Left-click a world, or roll the wheel over it: fly down to it (Esc comes back here)\n  In the fly-down: R switches the resource view, N flies to the next kind of field\n  Right-click a sample: mark or unmark it as a keeper\n  Exit menu or Esc: close the game");
                 return fs.ToString();

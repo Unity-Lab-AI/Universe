@@ -267,6 +267,8 @@ namespace Universe.Gen
             /// those a third, on wide orbits (tens to a thousand AU, where the planets' orbits stay stable round the main star). Each:
             /// its kind words, mass (solar), distance (AU), period (years), colour.</summary>
             public readonly List<Companion> Companions = new List<Companion>();
+            /// <summary>Its age in millions of years; a young system (under 50) still has the dusty disk its worlds form in (DiskOutAu out).</summary>
+            public double AgeMyr; public double DiskOutAu;
         }
         public sealed class Companion { public string Kind; public double MassSol, Au, PeriodYears; public float R, G, B; }
 
@@ -478,6 +480,22 @@ namespace Universe.Gen
                     sys.Companions.Add(cp);
                     double ph = cr.NextDouble() * Math.PI * 2, d = Units.Au(au);
                     stat.Add(Star(new Vec3((float)(Math.Cos(ph) * d), (float)(d * 0.05 * (cr.NextDouble() - 0.5)), (float)(Math.Sin(ph) * d)), 0, cp.R, cp.G, cp.B, 1.2f)); rates.Add(0); for (int k = 0; k < 6; k++) els.Add(0);
+                }
+            }
+            // its age: most systems billions of years old (spread evenly over the galaxy's ten billion), about one in fifty under 50 million
+            // years, still wrapped in the disk of dust and gas its worlds form in: thick and warm-brown, out to about a hundred AU by the star's
+            // mass, the forming worlds in it (from the seed itself, so the rest of the system stays as it was)
+            {
+                var ar = new Rng(seed ^ 0xA6E5UL);
+                sys.AgeMyr = ar.NextDouble() < 0.02 ? 1 + ar.NextDouble() * 49 : 50 + ar.NextDouble() * 9950;
+                if (sys.AgeMyr < 50)
+                {
+                    double ms2 = sys.MassSol; sys.DiskOutAu = 100 * Math.Sqrt(Math.Max(0.1, ms2)) * (1 - sys.AgeMyr / 60);
+                    for (int i = 0; i < 5000; i++)
+                    {
+                        double aa = Units.Au(0.1 + sys.DiskOutAu * Math.Pow(ar.NextDouble(), 1.6));
+                        Small(stat, rates, els, ar, aa, ar.NextDouble() * 0.05, Rayleigh(ar, 3), 0.75f, 0.55f, 0.4f, 0.18f, ms2);
+                    }
                 }
             }
             sys.StaticEl = els.ToArray();

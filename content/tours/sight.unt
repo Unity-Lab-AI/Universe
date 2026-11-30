@@ -1,0 +1,70 @@
+# Universe content · the sight test: one flight past the things built and waiting for a look: the galaxy you begin in with its
+# satellites, a system's names, companions, age and heavy elements in the readout, a wet world's clouds by its weather and the card's
+# weather line, its ground, a feeding black hole's card naming it by your angle to its jets, and a nebula.
+# Run it: Universe.exe --world --tour sight --shots N --smoke ms.
+
+@stop start
+do: pick
+target: start-galaxy
+caption: Your galaxy and its satellites
+
+@stop wide
+do: shot
+to-radii: 8
+seconds: 4
+caption: Its dwarf satellites round it
+
+@stop star
+do: pick
+target: star
+caption: A star, its name
+
+@stop to-star
+do: shot
+to-radii: 40
+seconds: 4
+caption: Its system: name, companions, age, heavy elements
+
+@stop choose-planet
+do: pick
+target: wet-planet
+caption: A world with seas
+
+@stop to-planet
+do: shot
+to-radii: 3
+seconds: 4
+caption: Its clouds by its weather
+
+@stop choose-land
+do: pick
+target: land
+caption: Its land
+
+@stop to-land
+do: zoom
+rate: 1
+until-km: 3
+caption: The weather here on the card
+
+@stop hole
+do: pick
+target: black-hole
+caption: A black hole
+
+@stop to-hole
+do: shot
+to-radii: 30
+seconds: 5
+caption: Seen from here: blazar, quasar or Seyfert
+
+@stop neb
+do: pick
+target: nebula
+caption: A nebula
+
+@stop to-neb
+do: shot
+to-radii: 4
+seconds: 5
+caption: Its gas

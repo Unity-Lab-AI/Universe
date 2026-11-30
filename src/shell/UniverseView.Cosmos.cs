@@ -43,8 +43,9 @@ namespace Universe.Shell
                 Jobs.Run(() => { var fk = new int[FarStars]; var st = GalaxyGen.Generate(gg.Type, gg.Seed, FarStars, kinds, fk); gg.PendingKinds = fk; gg.Pending = st; });
             }
             _galaxies.Add(g);
-            if (!_addingSatellite && !g.Type.StartsWith("dwarf") && g.Type != "ultra-diffuse" && g.Type != "green-pea" && g.Type != "blue-compact-dwarf") AddSatellites(g);
+            if (!_addingSatellite && _galaxies.Count > 1 && !g.Type.StartsWith("dwarf") && g.Type != "ultra-diffuse" && g.Type != "green-pea" && g.Type != "blue-compact-dwarf") AddSatellites(g);
         }
+        // (not round the galaxy you begin in: its satellites sat nearer the start than its own heart, so the view took you to be in a dwarf)
         // a big galaxy's satellites: the dwarf galaxies bound to it (ours has the Magellanic Clouds and some sixty dwarfs, most too faint
         // to draw): two to five of the brightest, each a dwarf elliptical, spheroidal or irregular or a small Magellanic spiral, a tenth to
         // a third its size, 1.5 to 3.5 of its widths out (150,000 to 350,000 light-years from a galaxy like ours), from its own seed

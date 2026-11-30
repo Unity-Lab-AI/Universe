@@ -356,6 +356,12 @@ namespace Universe.Gen
             x = ox; y = oy; z = oz;
             h = Reshaped(x, y, z, h);                                                // craters and sea level are where they are now
             h = Grains(x, y, z, h, layers, ref r, ref g, ref b, glow);
+            if (Cover != null && h > -0.2 && glow <= 0)
+            {
+                // life's own colour where it covers the ground (land, and shallow sea where it can grow), by how much it covers
+                float cr, cg, cb, cv = Cover(x, y, z, out cr, out cg, out cb);
+                if (cv > 0) { cv = Math.Min(1, cv); r += (cr - r) * cv; g += (cg - g) * cv; b += (cb - b) * cv; }
+            }
             if (ResourceView) ViewColour(LastField, h, ref r, ref g, ref b, ref glow);
             return h;
         }
@@ -434,7 +440,11 @@ namespace Universe.Gen
         /// <summary>How far the seas have fallen (km; ice ages lock water in ice), so the ground stands that much higher against them.</summary>
         public double SeaDropKm = 0;   // (set by the planet view of life, the game's; 0 where none does)
         /// <summary>How tall each place's mountains now stand against how they began (from erosion and uplift); null: unchanged.</summary>
-        public Func<double, double, double, double> MountainScale = null;   // (the same: null, the mountains as they were made)
+        public Func<double, double, double, double> MountainScale = null;
+        /// <summary>Life's cover on the ground (the game's, through IWorldLife.CoverAt): how much of a spot it covers and its colour;
+        /// null, none (the sterile universe). The ground's colour is blended toward it by that much on land and shallow sea.</summary>
+        public delegate float CoverFn(double x, double y, double z, out float r, out float g, out float b);
+        public CoverFn Cover;   // (the same: null, the mountains as they were made)
         /// <summary>Where the ground at a spot came from, as its plate carried it, and where the neighbouring plate's would have
         /// come from (both unit vectors), how much of the spot is its own plate's ground (1 well inside, a half on the edge), how near a plate edge the
         /// spot is (0 on the edge, 1 or more well inside) and what kind of edge (0 spreading, 1 crashing, 2 sliding).</summary>

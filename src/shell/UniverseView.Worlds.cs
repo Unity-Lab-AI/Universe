@@ -130,7 +130,9 @@ namespace Universe.Shell
                 m.M41 = (float)dx; m.M42 = (float)dy; m.M43 = (float)dz;
                 // a comet's coma first: thin gas, bright from afar, only a faint haze once you are inside it (its points stacked
                 // into a white blaze that hid the nucleus); its dark nucleus is drawn over it
-                if (ex.Shape == "comet")
+                // (only a comet falling through its inner system has a coma and tails: far out in its Kuiper belt or Oort cloud, beyond about
+                // five AU where its ices begin to boil off in its star's light, it is a bare dark nucleus)
+                if (ex.Shape == "comet" && (ex.Pl == null || ex.Pl.Where == "inner"))
                 {
                     // the coma and the tails, each scaled to its own real size round the nucleus, the same frame (the tails straight
                     // away from the star); the coma thins to a faint haze as you come into it
@@ -204,7 +206,8 @@ namespace Universe.Shell
                 // thousand km to over a million, their tails tens of millions of km
                 double uc = DetMath.Hash01(DetMath.Bits(x * 1.7 + y * 2.9 + z * 4.3), 0x1B0CUL), ut = DetMath.Hash01(DetMath.Bits(x * 3.3 + y * 1.1 + z * 2.7), 0x1B0DUL);
                 ex.ComaKm = pl.ComaLo > 0 ? pl.ComaLo + (pl.ComaHi - pl.ComaLo) * uc : 1e4; ex.TailKm = pl.TailLo > 0 ? pl.TailLo + (pl.TailHi - pl.TailLo) * ut : 3e5;
-                ex.Lines.Add("coma about " + ex.ComaKm.ToString("N0") + " km across, tail about " + (ex.TailKm / 1e6).ToString("0.#") + " million km");
+                if (pl.Where == "inner") ex.Lines.Add("coma about " + ex.ComaKm.ToString("N0") + " km across, tail about " + (ex.TailKm / 1e6).ToString("0.#") + " million km");
+                else ex.Lines.Add("a bare frozen nucleus: too far from its star for its ices to boil off (no coma, no tail until it falls within about five AU)");
             }
             // what it is made of: an asteroid of the belt draws its kind (content/small-bodies.unt @asteroid) by the kinds' belt-share at
             // its place in the belt (stony inside, carbon-rich outside, metal and basalt rare, dark icy ones at the outer edge); any

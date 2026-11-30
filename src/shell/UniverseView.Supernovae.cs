@@ -538,7 +538,7 @@ namespace Universe.Shell
         private bool ShapeShown(Extra ex, int h)
         {
             double dx = RelX(ex) - _ox, dy = RelY(ex) - _oy, dz = RelZ(ex) - _oz, d = Math.Sqrt(dx * dx + dy * dy + dz * dz);
-            double reach = ex.Shape == "comet" ? Units.Km(ex.TailKm) / Math.Max(1e-30, ex.R) : 1;   // (a comet shows by its tail, millions of km long: across its whole system)
+            double reach = ex.Shape == "comet" && (ex.Pl == null || ex.Pl.Where == "inner") ? Units.Km(ex.TailKm) / Math.Max(1e-30, ex.R) : 1;   // (a comet shows by its tail, millions of km long: across its whole system)
             return ex.R * reach / Math.Max(1e-30, d) * h > 3;
         }
         private static void RockPoints(List<StarVertex> l, Rng rng, int n, float r0, float g0, float b0, double albedo, double lump = 1)

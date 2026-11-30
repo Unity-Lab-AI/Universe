@@ -335,6 +335,31 @@ day-hours: 9..17
 makeup: hydrogen and helium, swollen by heat; clouds: silicates and iron; core: rock
 density-g-cc: 1.0
 
+@terrain hot-neptune
+# an ice giant that wandered inward from past the frost line to a close orbit (as GJ 436 b, LTT 9779 b): rarer than hot Jupiters
+#   (the 'hot Neptune desert': close in, most lose their air), its air puffed and hazy, its ices turned to a hot steamy deep
+albedo: 0.2
+name: A hot Neptune
+radius-km: 25000
+solid: no
+cloud-km: 60
+air-km: 2500
+air-colour: 0.75 0.7 0.65
+cloud-colour: 0.55 0.5 0.48
+band-dark: 0.42 0.4 0.42
+band-light: 0.72 0.68 0.62
+forms: hot-jupiter
+label: Hot Neptune
+weight: 0.3
+size-km: 25000
+size-spread: 0.8..1.3
+moons: 0..2
+dot-colour: 0.8 0.75 0.7
+interest: 1
+day-hours: 9..17
+makeup: water, ammonia and methane turned to a hot supercritical deep; air: hydrogen, helium, steam; core: rock
+density-g-cc: 1.6
+
 @terrain dyson-hull
 name: A Dyson shell's outer hull
 solid: no

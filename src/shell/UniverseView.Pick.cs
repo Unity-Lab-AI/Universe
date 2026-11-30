@@ -11,7 +11,7 @@ namespace Universe.Shell
 {
     internal sealed partial class UniverseView
     {
-        private bool _topDown;
+        private bool _topDown; private double _singAt = -1;
         // the time block, once (it had been pasted in three places, and its last two statements had slipped into a comment: the star's
         // swelling with gravity off never reached the world's laws, nor the time the matter view's clock): the years to draw from the
         // world (stepped once a frame by the program's loop, never by a view), the swelling into the laws, the clock to the matter view
@@ -390,6 +390,16 @@ namespace Universe.Shell
             // V: the god's view, looking straight down (on a world: at its middle, the ground under you; in a system: down onto the plane its
             // worlds go round in), held as you move until V is pressed again
             if (!Loading && !gameKeys && input.WasPressed('V')) _topDown = !_topDown;
+            // N: the sound on or off; and what the place sings (src/platform/Sound.cs): its waveform's octaves where you are, over a root by your
+            // scale (the universe deep, a world's ground in the middle, matter high), five times a second
+            if (!Loading && !gameKeys && input.WasPressed('N')) Sound.Toggle();
+            if (Sound.On && _lastDrawTime - _singAt > 0.2)
+            {
+                _singAt = _lastDrawTime; Sound.Start();
+                double sx = _ox * 0.01, sy = _oy * 0.01, sz = _oz * 0.01; var co = new double[8];
+                for (int k = 0; k < 8; k++) co[k] = Waveform.Layer(sx * (1 << k), sy * (1 << k), sz * (1 << k), (long)_seed, k, 8);
+                Sound.Sing(co, _matterScale > 0 || _spaceScale > 0 ? 330 : _ground != null ? 110 : _system != null ? 73 : 41);
+            }
             if (_topDown)
             {
                 if (_ground != null) { double tx, ty, tz; CamFromPlanet(out tx, out ty, out tz); SetLook(-tx, -ty, -tz); }

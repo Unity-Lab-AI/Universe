@@ -138,9 +138,9 @@ namespace Universe.Platform
     internal sealed class HudMenu : Widget
     {
         /// <summary>The items now (asked afresh each time the menu opens, so its ticks are as they are).</summary>
-        public Func<List<Window.MenuItem>> Items;
+        public Func<List<Window.MenuItem>> Items = null;
         /// <summary>An item picked: its command.</summary>
-        public Action<int> Picked;
+        public Action<int> Picked = null;
         private readonly List<List<Window.MenuItem>> _cols = new List<List<Window.MenuItem>>();
         private readonly List<int> _open = new List<int>();
         public bool Open { get { return Visible; } }
@@ -183,7 +183,7 @@ namespace Universe.Platform
     /// <summary>Nothing on screen: its owner's work done each frame before the rest is laid out (the HUD's places for the screen's size).</summary>
     internal sealed class HudTick : Widget
     {
-        public Action Tick;
+        public Action Tick = null;
         protected override void Measure(Ui2D ui) { Width = Height = 0; if (Tick != null) Tick(); }
     }
 

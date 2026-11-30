@@ -87,6 +87,20 @@ namespace Universe.Sim
                 }
                 T += dt;
             }
+            // new comets falling in from the far cold over time (passing stars and the galaxy's tide nudging the Oort cloud's comets onto
+            // orbits that dive into the inner system): one every twenty years of the system's own time here, each on a near-parabolic
+            // orbit from 2,000 to 50,000 AU, any tilt, into a slot the rocks that hit freed (so the count never grows past what was made)
+            for (long due = (long)Math.Floor(T / 20) - (long)Math.Floor((T - years) / 20); due > 0 && N < X.Length; due--)
+            {
+                ulong h = DetMath.Hash((ulong)(long)Math.Floor(T / 20) * 7919UL + (ulong)due, Frame, 0xC0E7UL);
+                double q = 0.3 + 4 * DetMath.Hash01(h, 1), aa = 2000 + 48000 * DetMath.Hash01(h, 2), r = 40 + 20 * DetMath.Hash01(h, 3);   // (its nearest pass q AU, its orbit's size, where it is now: falling through 40 to 60 AU)
+                double u = 2 * DetMath.Hash01(h, 4) - 1, ph = 2 * Math.PI * DetMath.Hash01(h, 5), sq = Math.Sqrt(1 - u * u);
+                double ux = sq * DetMath.Cos(ph), uy = u, uz = sq * DetMath.Sin(ph);   // (its direction from the star)
+                double v = Math.Sqrt(starGm * (2 / r - 1 / aa)), vt = Math.Sqrt(starGm * q * (2 - q / aa)) / r, vr = -Math.Sqrt(Math.Max(0, v * v - vt * vt));   // (its speed by vis-viva; its sideways part keeping its nearest pass q; the rest inward)
+                double tx = -uz, tz = ux, tl = Math.Sqrt(tx * tx + tz * tz); if (tl < 1e-9) { tx = 1; tz = 0; tl = 1; } tx /= tl; tz /= tl;
+                int i = N++; X[i] = ux * r; Y[i] = uy * r; Z[i] = uz * r; Vx[i] = ux * vr + tx * vt; Vy[i] = uy * vr; Vz[i] = uz * vr + tz * vt;
+                Km[i] = DetMath.Pow(Math.Max(1e-9, 1 - DetMath.Hash01(h, 6)), -1 / 2.5); Make[i] = 2; Id[i] = 1000000 + (long)Math.Floor(T / 20) * 16 + due;
+            }
         }
         private void Remove(int i) { N--; for (int k = i; k < N; k++) { X[k] = X[k + 1]; Y[k] = Y[k + 1]; Z[k] = Z[k + 1]; Vx[k] = Vx[k + 1]; Vy[k] = Vy[k + 1]; Vz[k] = Vz[k + 1]; Km[k] = Km[k + 1]; Make[k] = Make[k + 1]; Id[k] = Id[k + 1]; } }
 

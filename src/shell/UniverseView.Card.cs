@@ -201,6 +201,7 @@ namespace Universe.Shell
                 foreach (var m in MakeUp(b, here ? _ground.HasWater : PlanetTerrain.TerrainKind(b.Terrain).Water)) L.Add(m);
                 WorldGravityLines(L, b, here ? _ground.HasWater : PlanetTerrain.TerrainKind(b.Terrain).Water);
                 SpaceFieldLine(L, b.Giant ? "giant-atmosphere" : (b.Terrain ?? "").Contains("ice") || (b.Terrain ?? "").Contains("snow") ? "ice-field" : !PlanetTerrain.TerrainKind(b.Terrain).Water && b.Parent >= 0 ? "regolith" : null);   // (what it gives, by what it is made of)
+                if (b.Rings) SpaceFieldLine(L, "ring-ice");                                   // (its rings: ice to be gathered)
                 if (b.Giant && _system != null)
                 {
                     // its clouds by its temperature (Sudarsky's classes): ammonia below about 150 K, water to about 350 K, none clear above

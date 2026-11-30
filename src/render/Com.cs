@@ -11,8 +11,13 @@ namespace Universe.Render
         {
             IntPtr vtable = Marshal.ReadIntPtr(obj);
             IntPtr fn = Marshal.ReadIntPtr(vtable, slot * IntPtr.Size);
-            return (T)(object)Marshal.GetDelegateForFunctionPointer(fn, typeof(T));
+            // made once for each function and kind of call, then kept (it had been made afresh on every call, thousands a frame); the
+            // address and the type together are always the same function, called the same way
+            var key = new System.Collections.Generic.KeyValuePair<IntPtr, Type>(fn, typeof(T)); Delegate d;
+            if (!_made.TryGetValue(key, out d)) { d = Marshal.GetDelegateForFunctionPointer(fn, typeof(T)); _made[key] = d; }
+            return (T)(object)d;
         }
+        private static readonly System.Collections.Concurrent.ConcurrentDictionary<System.Collections.Generic.KeyValuePair<IntPtr, Type>, Delegate> _made = new System.Collections.Concurrent.ConcurrentDictionary<System.Collections.Generic.KeyValuePair<IntPtr, Type>, Delegate>();
 
         public static void Check(int hr, string what)
         {

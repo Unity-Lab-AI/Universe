@@ -267,6 +267,8 @@ namespace Universe.Gen
             /// those a third, on wide orbits (tens to a thousand AU, where the planets' orbits stay stable round the main star). Each:
             /// its kind words, mass (solar), distance (AU), period (years), colour.</summary>
             public readonly List<Companion> Companions = new List<Companion>();
+            /// <summary>Whether its worlds lie in a resonant chain (whole-number period ratios), as TRAPPIST-1's.</summary>
+            public bool Resonant;
             /// <summary>Its age in millions of years; a young system (under 50) still has the dusty disk its worlds form in (DiskOutAu out).</summary>
             public double AgeMyr; public double DiskOutAu;
             /// <summary>Its star's heavy elements against the Sun's, [Fe/H] in dex (0 the Sun's, -1 a tenth, +0.3 twice): stars make the
@@ -329,8 +331,13 @@ namespace Universe.Gen
             double[] ts = sysT(tiltKind, "tilt-spread", 0, 0) ?? sysT("usual", "tilt-spread", 0, 0), ws = sysT(tiltKind, "wild-tilt-share", 0, 0) ?? sysT("usual", "wild-tilt-share", 0, 0), wt = sysT(tiltKind, "wild-tilt", 0, 0) ?? sysT("usual", "wild-tilt", 0, 0);
             double tiltSpread = ts != null ? ts[0] : 1.5, wildShare = ws != null ? ws[0] : 0.06, wildLo = wt != null ? wt[0] : 8, wildHi = wt != null ? wt[1] : 33;
             double lastRocky = 0, firstGiant = 0, outer = 0;
+            bool resonant = sys.Resonant = layout == "resonant" || (layout == null && DetMath.Hash01(seed, 0x2E50AUL) < 0.14);
             for (int i = 0; i < count; i++, a *= step)
             {
+                // a resonant chain (about one system in seven, as TRAPPIST-1 and Kepler-223): its worlds migrated in together through their
+                // young disk and locked into whole-number period ratios, each next one's period 3/2, 4/3 or 5/3 of the last (from the seed
+                // itself, so every other system stays as it was)
+                if (resonant) { var ratios = new[] { 1.5, 4.0 / 3, 5.0 / 3 }; step = Math.Pow(ratios[(int)(DetMath.Hash01(seed, (ulong)i + 0x2E50UL) * 2.999)], 2.0 / 3); }
                 var b = new Body { OrbitUnits = Units.Au(a), Phase = rng.NextDouble() * Math.PI * 2, Period = Math.Sqrt(a * a * a / mass) };
                 bool giant = a > sys.FrostLineAu || (hotJupiter && i == 0);
                 // which kind of world forms here: every kind in content/terrain.unt whose rules fit this orbit (where it lies

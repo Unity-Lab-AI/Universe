@@ -76,6 +76,9 @@ namespace Universe.Shell
         /// <summary>Where whatever rides the world (the game's state and life) hears it, made once with the world (the world is never
         /// made again in a view). Universe has no body for it.</summary>
         partial void GameAttach();
+        /// <summary>The game's keys, each frame before the view's own (its toolbar's hotkeys, 1 to 0, - and =): set handled and the view
+        /// leaves its own keys (the bookmarks' 1 to 9, the paused tour's R and Backspace) for that frame. The game's body; none in Universe.</summary>
+        partial void GameKeys(Universe.Platform.Input input, ref bool handled);
         /// <summary>On the drawing thread, just before the widgets are laid out each frame (Universe's HUD is made there, never on the
         /// thread making the universe while the screen draws).</summary>
         partial void BeforeUi();

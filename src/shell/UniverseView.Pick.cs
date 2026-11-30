@@ -377,14 +377,15 @@ namespace Universe.Shell
             if (QuitRequested) return false;                                            // (the game's Quit)
             if (Loading) input.Hold();
             if (_attract) AttractStep(input, dt);                                      // (behind a landing page: a slow drift, the controls held)                                                  // (the controls wait while the universe is made)
-            if (_pausedTour != null)
+            bool gameKeys = false; GameKeys(input, ref gameKeys);   // (the game's keys first: its toolbar's hotkeys; when it takes them, the view's own keys wait this frame)
+            if (_pausedTour != null && !gameKeys)
             {
                 // a paused tour: T carries it on (the T key and the menu, as they start it), R starts it again, Backspace lets it go
                 if (input.WasPressed('R')) StartTour(_tourName);
                 else if (input.WasPressed(0x08)) { _pausedTour = null; _pausedWhy = null; MenuChanged = true; }
             }
             if (_tour != null && !Loading) TourStep(input, dt, w, h);   // (the tour begins once the universe is made)
-            _markDt = dt; if (!Loading) { if (_fly != null) FlyStep(input, dt, w, h); MarkKeys(input); }   // (bookmarks: UniverseView.Bookmarks.cs)
+            _markDt = dt; if (!Loading) { if (_fly != null) FlyStep(input, dt, w, h); if (!gameKeys) MarkKeys(input); }   // (bookmarks: UniverseView.Bookmarks.cs)
             _matter.Glide = _tour != null ? 1.2 : 4;                                     // on the tour the matter glides as a film camera would                                  // a tour gives the controls what each stop asks
             // a click (pressed and let go without dragging) picks what is under the mouse
             if (input.LeftClicked) { _pressed = true; _dragged = false; _pressX = input.MouseX; _pressY = input.MouseY; }   // (the click that brings the window to the front picks too: it stops the tour first, so it never sets a spot off to the side as the tour's target)

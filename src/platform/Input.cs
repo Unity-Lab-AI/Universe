@@ -27,6 +27,8 @@ namespace Universe.Platform
             _pending -= take; Wheel = take * (fast ? 8 : 1);
         }
         public bool LeftDown, RightDown, LeftClicked, RightClicked;
+        /// <summary>Every mouse button taken as let go (the window lost the mouse: a dialog, Alt+Tab), so no drag is left stuck.</summary>
+        public void ReleaseButtons() { LeftDown = false; RightDown = false; }
         private int _lastX, _lastY; private bool _haveLast;
 
         /// <summary>For test runs: act as if the key was just pressed.</summary>

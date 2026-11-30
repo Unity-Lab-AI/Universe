@@ -2,8 +2,10 @@
 // graphics card), read back into their picture exactly as a player rebuilds them, every line ours, from the published VP9
 // bitstream specification: the uncompressed header, the tiles, the boolean decoder (section 9.2), each superblock's partition, each
 // block's skip, transform size and DC prediction, the coefficients in the token tree with the default odds, the inverse transforms
-// and the loop filter (the writer's own, run as the decoder runs it). Only what our writer writes is read: a frame using anything
-// else (another prediction mode, a horizontal or vertical partition, a change frame) is said to be beyond it. And the frames of a
+// and the loop filter (the writer's own, run as the decoder runs it); and the change frames between: each block the frame before
+// moved by its motion (ZEROMV, NEARESTMV, NEARMV or NEWMV against the candidates round it, found as the writer finds them), plus
+// its coefficients. Only what our writer writes is read: a frame using anything else (another prediction mode, a horizontal or
+// vertical partition) is said to be beyond it. And the frames of a
 // WebM our WebmFile wrote: each SimpleBlock's time, whether it is a key frame, and its bytes.
 using System;
 using System.Collections.Generic;
@@ -36,35 +38,72 @@ namespace Universe.Render
 
         /// <summary>A key frame our writer made, read into its picture: RGB, three bytes a pixel, top row first, at its shown size
         /// (<paramref name="w"/> x <paramref name="h"/>). Throws for a change frame or anything our writer never writes.</summary>
-        public static byte[] DecodeKey(byte[] f, out int w, out int h)
+        public static byte[] DecodeKey(byte[] f, out int w, out int h) { Vp9Writer none = null; return Read(f, ref none, out w, out h); }
+
+        /// <summary>A clip's frames read in their order, each kept as the next one's reference: key frames and the change frames
+        /// between them.</summary>
+        internal sealed class Reader
+        {
+            private Vp9Writer _v;
+            /// <summary>The next frame of the clip, read into its picture (RGB, three bytes a pixel, top row first, its shown size).
+            /// A change frame needs the frames before it read first (from its key frame on).</summary>
+            public byte[] Next(byte[] f, out int w, out int h) { return Read(f, ref _v, out w, out h); }
+        }
+        private static byte[] Read(byte[] f, ref Vp9Writer prev, out int w, out int h)
         {
             var u = new RawR(f);
             if (u.U(2) != 2) throw new InvalidOperationException("not a VP9 frame");
             int prof = u.U(1) | (u.U(1) << 1); if (prof != 0) throw new InvalidOperationException("VP9 profile " + prof + " is beyond our reading");
             if (u.U(1) != 0) throw new InvalidOperationException("a frame shown again");
-            if (u.U(1) != 0) throw new InvalidOperationException("a change frame (only key frames are read)");
-            u.U(1); u.U(1);                                                                 // shown; error resilient
-            if (u.U(8) != 0x49 || u.U(8) != 0x83 || u.U(8) != 0x42) throw new InvalidOperationException("no sync code");
-            if (u.U(3) == 7) throw new InvalidOperationException("an RGB frame"); u.U(1);   // colour space; its range
-            int fw = u.U(16) + 1, fh = u.U(16) + 1; w = fw; h = fh;
-            if (u.U(1) != 0) { w = u.U(16) + 1; h = u.U(16) + 1; }
-            u.U(1); u.U(1); u.U(2);                                                          // keep the odds; frame-parallel; context
+            bool key = u.U(1) == 0;
+            if (u.U(1) == 0) throw new InvalidOperationException("a frame not shown"); bool resilient = u.U(1) != 0;   // shown; error resilient
+            if (key)
+            {
+                if (u.U(8) != 0x49 || u.U(8) != 0x83 || u.U(8) != 0x42) throw new InvalidOperationException("no sync code");
+                if (u.U(3) == 7) throw new InvalidOperationException("an RGB frame"); u.U(1);   // colour space; its range
+                int fw = u.U(16) + 1, fh = u.U(16) + 1; w = fw; h = fh;
+                if (u.U(1) != 0) { w = u.U(16) + 1; h = u.U(16) + 1; }
+            }
+            else
+            {
+                // a change frame: of the frame before, the same size (its references all that one, as our writer writes them)
+                if (prev == null) throw new InvalidOperationException("a change frame with no frame before it read");
+                if (!resilient) u.U(2);                                                     // (reset the context)
+                u.U(8); for (int i = 0; i < 3; i++) { u.U(3); u.U(1); }                     // which references it refreshes; its three references
+                if (u.U(1) == 0) throw new InvalidOperationException("a change frame of another size is beyond our reading");
+                w = prev._w; h = prev._h;
+                if (u.U(1) != 0) { w = u.U(16) + 1; h = u.U(16) + 1; }
+                if (u.U(1) != 0) throw new InvalidOperationException("eighth-pixel motion is beyond our reading");
+                if (u.U(1) != 0 || u.U(2) != 1) throw new InvalidOperationException("an interpolation filter other than EIGHTTAP is beyond our reading");
+            }
+            if (!resilient) { u.U(1); u.U(1); } u.U(2);                                      // keep the odds; frame-parallel; context
             int lvl = u.U(6); u.U(3); if (u.U(1) != 0) { if (u.U(1) != 0) { for (int i = 0; i < 4; i++) if (u.U(1) != 0) u.U(7); for (int i = 0; i < 2; i++) if (u.U(1) != 0) u.U(7); } }
             int q = u.U(8); for (int i = 0; i < 3; i++) if (u.U(1) != 0) throw new InvalidOperationException("quantiser deltas are beyond our reading");
             if (u.U(1) != 0) throw new InvalidOperationException("segmentation is beyond our reading");
-            var v = new Vp9Writer(null, w, h, q);
+            Vp9Writer v;
+            if (key || prev == null || prev._w != (w & ~1) || prev._h != (h & ~1)) v = new Vp9Writer(null, w, h, q);
+            else { v = prev; v.Quality = q; for (int p = 0; p < 3; p++) Buffer.BlockCopy(p == 0 ? v.Y : p == 1 ? v.Cb : v.Cr, 0, v._prev[p], 0, v._prev[p].Length); }   // (the reference: the frame before, as shown)
+            prev = v;
+            Array.Clear(v._mvR, 0, v._mvR.Length); Array.Clear(v._mvC, 0, v._mvC.Length); Array.Clear(v._mode, 0, v._mode.Length); Array.Clear(v._skips, 0, v._skips.Length);   // (as the writer starts each frame)
             int tl = v._minLog2; while (tl < v._maxLog2) { if (u.U(1) != 0) tl++; else break; }
             if (u.U(1) != 0) throw new InvalidOperationException("tile rows are beyond our reading");
             int compLen = u.U(16), at = u.Bytes + compLen;                                  // (the compressed header: every odds kept, the transforms each block's own; nothing in it to read)
-            v._key = true; v._lvl = lvl; v._rec[0] = v.Y; v._rec[1] = v.Cb; v._rec[2] = v.Cr;
+            v._key = key; v._lvl = lvl; v._rec[0] = v.Y; v._rec[1] = v.Cb; v._rec[2] = v.Cr;
             v._aboveNz[0] = new byte[v._sbCols * 16]; v._aboveNz[1] = new byte[v._sbCols * 8]; v._aboveNz[2] = new byte[v._sbCols * 8]; v._abovePart = new byte[v._sbCols * 8];
             int nt = 1 << tl;
+            // the tiles: where each begins, then each read on a core of its own (each its own columns, as the writer coded them)
+            var tAt = new int[nt]; var tLen = new int[nt];
             for (int k = 0; k < nt; k++)
             {
                 int n = f.Length - at; if (k < nt - 1) { n = (f[at] << 24) | (f[at + 1] << 16) | (f[at + 2] << 8) | f[at + 3]; at += 4; }
-                int c0 = Math.Min(((k * v._sbCols) >> tl) << 3, v._miCols), c1 = Math.Min((((k + 1) * v._sbCols) >> tl) << 3, v._miCols);
-                new TileR(v, c0, c1, new BoolR(f, at, n)).Read(); at += n;
+                tAt[k] = at; tLen[k] = n; at += n;
             }
+            var vv = v; int tl2 = tl;
+            Universe.Core.Jobs.For(nt, k =>
+            {
+                int c0 = Math.Min(((k * vv._sbCols) >> tl2) << 3, vv._miCols), c1 = Math.Min((((k + 1) * vv._sbCols) >> tl2) << 3, vv._miCols);
+                new TileR(vv, c0, c1, new BoolR(f, tAt[k], tLen[k])).Read();
+            });
             v.LoopFilter();
             // the picture: studio-range BT.601 Y, Cb, Cr (4:2:0) to RGB
             var rgb = new byte[w * h * 3]; int S = v.Stride, CS = S / 2; int ww = w;
@@ -86,7 +125,7 @@ namespace Universe.Render
         {
             private readonly Vp9Writer _v; private readonly int _c0, _c1; private readonly BoolR _b;
             private readonly byte[][] _leftNz = { new byte[16], new byte[8], new byte[8] }; private readonly byte[] _leftPart = new byte[8];
-            private readonly int[] _coef = new int[1024], _dq = new int[1024], _cache = new int[1024], _it = new int[32];
+            private readonly int[] _coef = new int[1024], _dq = new int[1024], _cache = new int[1024], _it = new int[32], _pred = new int[1024]; private int _dy, _dx;   // (the block's motion, whole pixels of luma)
             public TileR(Vp9Writer v, int c0, int c1, BoolR b) { _v = v; _c0 = c0; _c1 = c1; _b = b; }
             public void Read()
             {
@@ -101,7 +140,7 @@ namespace Universe.Render
                 var v = _v; if (r >= v._miRows || c >= v._miCols) return;
                 int num8 = 1 << bsl, half = num8 >> 1; bool hasRows = r + half < v._miRows, hasCols = c + half < v._miCols;
                 int above = 0, left = 0; for (int i = 0; i < num8; i++) { above |= v._abovePart[c + i]; left |= _leftPart[((r & 7) + i) & 7]; }
-                int boff = 3 - bsl, ctx = bsl * 4 + (((left & (1 << boff)) > 0) ? 2 : 0) + (((above & (1 << boff)) > 0) ? 1 : 0), pb = ctx * 3; var probs = Vp9Tables.KfPartitionProbs;
+                int boff = 3 - bsl, ctx = bsl * 4 + (((left & (1 << boff)) > 0) ? 2 : 0) + (((above & (1 << boff)) > 0) ? 1 : 0), pb = ctx * 3; var probs = v._key ? Vp9Tables.KfPartitionProbs : Vp9Tables.DefaultPartitionProbs;
                 bool split;
                 if (hasRows && hasCols)
                 {
@@ -121,12 +160,37 @@ namespace Universe.Render
             {
                 var v = _v; bool availU = r > 0, availL = c > _c0; int maxT = Math.Min(bsl + 1, 3);
                 int sctx = (availU ? v._skips[(r - 1) * v._miCols + c] : 0) + (availL ? v._skips[r * v._miCols + c - 1] : 0);
-                int skip = _b.Read(Vp9Tables.DefaultSkipProb[sctx]);
-                int ytx = TxSize(r, c, maxT, availU, availL);
-                if (_b.Read(Vp9Tables.KfYModeProbs[0]) != 0) throw new InvalidOperationException("a luma prediction other than DC is beyond our reading");
-                if (_b.Read(Vp9Tables.KfUvModeProbs[0]) != 0) throw new InvalidOperationException("a chroma prediction other than DC is beyond our reading");
+                int skip = _b.Read(Vp9Tables.DefaultSkipProb[sctx]), ytx, mode = ZeroMv; _dy = _dx = 0;
+                if (v._key)
+                {
+                    ytx = TxSize(r, c, maxT, availU, availL);
+                    if (_b.Read(Vp9Tables.KfYModeProbs[0]) != 0) throw new InvalidOperationException("a luma prediction other than DC is beyond our reading");
+                    if (_b.Read(Vp9Tables.KfUvModeProbs[0]) != 0) throw new InvalidOperationException("a chroma prediction other than DC is beyond our reading");
+                }
+                else
+                {
+                    // a change frame's block: inter, of the last frame, its mode and motion against the candidates round it
+                    if (_b.Read(Vp9Tables.DefaultIsInterProb[0]) == 0) throw new InvalidOperationException("an intra block in a change frame is beyond our reading");
+                    ytx = skip == 0 ? TxSize(r, c, maxT, availU, availL) : maxT;          // (a skipped inter block's the largest, not written)
+                    if (_b.Read(Vp9Tables.DefaultSingleRefProb[(availU || availL ? 4 : 2) * 2]) != 0) throw new InvalidOperationException("a reference other than the last frame is beyond our reading");
+                    int nr0, nc0, nr1, nc1, mctx; Tile.FindRefsIn(v, _c0, _c1, r, c, bsl, out nr0, out nc0, out nr1, out nc1, out mctx);
+                    int mp = mctx * 3; var imp = Vp9Tables.DefaultInterModeProbs;
+                    if (_b.Read(imp[mp]) == 0) mode = ZeroMv;
+                    else if (_b.Read(imp[mp + 1]) == 0) mode = NearestMv;
+                    else mode = _b.Read(imp[mp + 2]) != 0 ? NewMv : NearMv;
+                    int mr = 0, mc = 0;
+                    if (mode == NearestMv) { mr = nr0; mc = nc0; }
+                    else if (mode == NearMv) { mr = nr1; mc = nc1; }
+                    else if (mode == NewMv) { int dr, dc; ReadMv(out dr, out dc); mr = nr0 + dr; mc = nc0 + dc; }
+                    if ((mr & 7) != 0 || (mc & 7) != 0) throw new InvalidOperationException("motion in parts of a pixel is beyond our reading");
+                    _dy = mr / 8; _dx = mc / 8;
+                }
                 int n8 = 1 << bsl;
-                for (int y = 0; y < n8; y++) for (int x = 0; x < n8; x++) if (r + y < v._miRows && c + x < v._miCols) { int g = (r + y) * v._miCols + c + x; v._skips[g] = (byte)skip; v._txs[g] = (byte)ytx; v._msz[g] = (byte)bsl; }
+                for (int y = 0; y < n8; y++) for (int x = 0; x < n8; x++) if (r + y < v._miRows && c + x < v._miCols)
+                {
+                    int g = (r + y) * v._miCols + c + x; v._skips[g] = (byte)skip; v._txs[g] = (byte)ytx; v._msz[g] = (byte)bsl;
+                    v._mvR[g] = (short)(_dy * 8); v._mvC[g] = (short)(_dx * 8); v._mode[g] = (byte)mode;
+                }
                 for (int p = 0; p < 3; p++)
                 {
                     int sub = p > 0 ? 1 : 0, tsz = p == 0 ? ytx : Math.Min(ytx, bsl), step = 1 << tsz;
@@ -158,7 +222,7 @@ namespace Universe.Render
                 var v = _v; int N = 4 << tsz, NN = N * N, pl = p > 0 ? 1 : 0, sub = pl; var scan = Scans[tsz]; Array.Clear(_coef, 0, NN);
                 int maxX4 = (2 * v._miCols) >> sub, maxY4 = (2 * v._miRows) >> sub, x4 = x0 >> 2, y4 = y0 >> 2, lm = (16 >> sub) - 1, above = 0, left = 0;
                 for (int i = 0; i < (1 << tsz); i++) { if (x4 + i < maxX4) above |= v._aboveNz[p][x4 + i]; if (y4 + i < maxY4) left |= _leftNz[p][(y4 + i) & lm]; }
-                int ctx0 = above + left, pbase0 = ((tsz * 2 + pl) * 2 + 0) * 6, eob = 0; bool checkEob = true; var cache = _cache;
+                int ctx0 = above + left, pbase0 = ((tsz * 2 + pl) * 2 + (v._key ? 0 : 1)) * 6, eob = 0; bool checkEob = true; var cache = _cache;
                 for (int c = 0; c < NN; c++)
                 {
                     int pos = scan[c], band = tsz == 0 ? Vp9Tables.Coefband4x4[c] : (c == 0 ? 0 : c < 3 ? 1 : c < 6 ? 2 : c < 10 ? 3 : c < 21 ? 4 : 5), ctx;
@@ -185,6 +249,23 @@ namespace Universe.Render
                 }
                 return eob;
             }
+            // read_mv, as our writer writes it: the joint, then each part not 0 (its sign, class, bits and fraction; the high precision
+            // bit not sent, taken as 1), in eighths of a pixel
+            void ReadMv(out int dr, out int dc)
+            {
+                int joint = _b.Read(32) == 0 ? 0 : _b.Read(64) == 0 ? 1 : _b.Read(96) == 0 ? 2 : 3;
+                dr = (joint & 2) != 0 ? MvPart(0) : 0; dc = (joint & 1) != 0 ? MvPart(1) : 0;
+            }
+            int MvPart(int comp)
+            {
+                bool neg = _b.Read(128) != 0; var cp = Tile.MvClassProbs[comp]; var tree = Tile.MvClassTree; int n = 0, cls;
+                while (true) { int ch = tree[n + _b.Read(cp[n >> 1])]; if (ch <= 0) { cls = -ch; break; } n = ch; }
+                int ip; byte[] frp;
+                if (cls == 0) { ip = _b.Read(Tile.MvClass0Bit[comp]); frp = Tile.MvClass0Fr[comp][ip]; }
+                else { int d = 0; for (int i = 0; i < cls; i++) d |= _b.Read(Tile.MvBitsP[i]) << i; ip = (1 << cls) + d; frp = Tile.MvFr[comp]; }
+                int fr = _b.Read(frp[0]) == 0 ? 0 : _b.Read(frp[1]) == 0 ? 1 : _b.Read(frp[2]) == 0 ? 2 : 3;
+                int mag = ((ip << 3) | (fr << 1) | 1) + 1; return neg ? -mag : mag;
+            }
             int Token(int p1, int p2)
             {
                 int n = 0;
@@ -201,13 +282,28 @@ namespace Universe.Render
             {
                 var v = _v; int N = 4 << tsz, NN = N * N, S = p == 0 ? v.Stride : v.Stride / 2; var rec = v._rec[p];
                 int maxX = (p == 0 ? v._miCols * 8 : (v._miCols * 8) >> 1) - 1, maxY = (p == 0 ? v._miRows * 8 : (v._miRows * 8) >> 1) - 1;
-                int sa = 0, sl = 0, dc, lg = tsz + 2;
-                if (haveAbove) for (int i = 0; i < N; i++) sa += rec[(y0 - 1) * S + Math.Min(maxX, x0 + i)];
-                if (haveLeft) for (int i = 0; i < N; i++) sl += rec[Math.Min(maxY, y0 + i) * S + x0 - 1];
-                if (haveAbove && haveLeft) dc = (sa + sl + N) >> (lg + 1); else if (haveLeft) dc = (sl + (N >> 1)) >> lg; else if (haveAbove) dc = (sa + (N >> 1)) >> lg; else dc = 128;
+                var pred = _pred;
+                if (v._key)
+                {
+                    int sa = 0, sl = 0, dc, lg = tsz + 2;
+                    if (haveAbove) for (int i = 0; i < N; i++) sa += rec[(y0 - 1) * S + Math.Min(maxX, x0 + i)];
+                    if (haveLeft) for (int i = 0; i < N; i++) sl += rec[Math.Min(maxY, y0 + i) * S + x0 - 1];
+                    if (haveAbove && haveLeft) dc = (sa + sl + N) >> (lg + 1); else if (haveLeft) dc = (sl + (N >> 1)) >> lg; else if (haveAbove) dc = (sa + (N >> 1)) >> lg; else dc = 128;
+                    for (int i = 0; i < NN; i++) pred[i] = dc;
+                }
+                else
+                {
+                    // the frame before, moved by the block's motion (whole pixels: a plain copy), each sample taken from inside the frame
+                    // (clamped to its last row and column), as the writer predicts it
+                    var pv = v._prev[p]; int my = p == 0 ? _dy : _dy / 2, mx = p == 0 ? _dx : _dx / 2;
+                    int lastX = p == 0 ? v._fw - 1 : ((v._fw + 1) >> 1) - 1, lastY = p == 0 ? v._fh - 1 : ((v._fh + 1) >> 1) - 1;
+                    int ry = y0 + my, rx = x0 + mx;
+                    if (ry >= 0 && rx >= 0 && ry + N - 1 <= lastY && rx + N - 1 <= lastX) for (int i = 0; i < N; i++) { int o = (ry + i) * S + rx, q = i * N; for (int j = 0; j < N; j++) pred[q + j] = pv[o + j]; }
+                    else for (int i = 0; i < N; i++) for (int j = 0; j < N; j++) { int yy = Math.Max(0, Math.Min(lastY, ry + i)), xx = Math.Max(0, Math.Min(lastX, rx + j)); pred[i * N + j] = pv[yy * S + xx]; }
+                }
                 var dq = _dq;
                 if (eob > 0) { int den = tsz == 3 ? 2 : 1; for (int i = 0; i < NN; i++) dq[i] = _coef[i] * (i == 0 ? v._dcq : v._acq) / den; Inverse(dq, tsz + 2, _it); }
-                for (int i = 0; i < N; i++) { int o = (y0 + i) * S + x0, q = i * N; for (int j = 0; j < N; j++) { int val = dc + (eob > 0 ? dq[q + j] : 0); rec[o + j] = (byte)(val < 0 ? 0 : val > 255 ? 255 : val); } }
+                for (int i = 0; i < N; i++) { int o = (y0 + i) * S + x0, q = i * N; for (int j = 0; j < N; j++) { int val = pred[q + j] + (eob > 0 ? dq[q + j] : 0); rec[o + j] = (byte)(val < 0 ? 0 : val > 255 ? 255 : val); } }
             }
         }
 

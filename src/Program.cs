@@ -117,6 +117,7 @@ namespace Universe
             { int ci = Array.IndexOf(args, "--clip-frames"); if (ci >= 0)
             {
                 // --clip-frames <clip> <folder> [every seconds]: pictures from a .cdf97w(.webm) clip, no window, then out (checking a recording without taking the screen)
+                watchdog.Stop();                                                       // (no window and no main loop to answer it: a long clip takes as long as it takes)
                 double ev = 30; if (ci + 3 < args.Length) double.TryParse(args[ci + 3], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out ev);
                 try { int n = ci + 2 < args.Length ? Universe.Platform.ClipPlayer.SaveFrames(args[ci + 1], args[ci + 2], ev, WriteLog) : 0; WriteLog("clip frames: " + n + " saved"); }
                 catch (Exception ex) { WriteLog("clip frames: " + ex.Message); }

@@ -27,7 +27,7 @@ Where Universe stands today (2026-11-29): the engine, its environment and the st
 
 - `--record` films a tour as a clip (our own VP9 picture track, coded on the graphics card, with the universe's records attached). Frames are spooled to disk while filming, so a long film does not grow memory.
 - `--showcase` with `--record` films from the start: the making, the landing page, a seed typed in, the new universe, and the god's tour. The grand tour holds a minute over the land so the god's powers are seen.
-- `--clip-frames <clip> <folder> [seconds]` saves pictures from a clip with no window, using our own VP9 reading of its key frames.
+- `--clip-frames <clip> <folder> [seconds]` saves pictures from a clip with no window, using our own VP9 reading of every frame (the key frames and the change frames between them, each block the frame before moved by its motion), so a picture comes from the exact moment asked; about 8 frames a second of 4K film read.
 - Timed checks, `--shot` and `--shots` open full size; `--small` for a small window. `--world --ground` is a test flight down to a world's ground.
 
 ## How it was checked
@@ -37,6 +37,5 @@ Each change was run and looked at: on screen at 4K, in pictures taken by the pro
 ## Open
 
 - Auroras have only been seen with the night-side limit lifted (from orbit); not yet on a real night side, and they may need their colour tuned. `--world --tour aurora` (content/tours/aurora.unt) now flies to the spot under the ring deepest in the night, from orbit height and then from the ground looking up, to see them.
-- `--clip-frames` reads key frames only (about one every 1 to 2 seconds); change frames are not yet read.
 - Frosted glass has been seen over the dark galaxy view, not yet over a bright world's ground.
 - No new binary or deploy with this wrap-up: the last release was stable.

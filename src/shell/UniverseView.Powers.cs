@@ -91,6 +91,17 @@ namespace Universe.Shell
             else if (p.Contains("rain") || p.Contains("water") || p.Contains("storm") || p.Contains("hurricane") || p.Contains("lake") || p.Contains("river")) rain = 0.5 * s;
             else if (p.Contains("climate-nudge")) heat = 3 * s;
             if (p.Contains("sea-level")) wx.SeaNudgeM += 20 * s;                         // (the sea raised by tens of metres)
+            // the air powers: the world's whole air changed (it carries the change forward as it runs: CO2 settling back toward the balance
+            // rain on rock keeps, over hundreds of thousands of years)
+            var air = _wWorld.Air;
+            if (air != null)
+            {
+                if (p.Contains("greenhouse")) { air.CO2 *= 1 + 0.5 * s; air.CH4 *= 1 + 1.0 * s; }
+                else if (p.Contains("more-oxygen")) air.O2 = Math.Min(0.35, air.O2 + 0.03 * s);   // (at most 35%: past that, fires everywhere)
+                else if (p.Contains("less-oxygen")) air.O2 = Math.Max(0, air.O2 - 0.03 * s);
+                else if (p.Contains("clear-air")) air.DarkK = 0;                          // (the dust and soot of a great impact cleared)
+                else if (p.Contains("acid-rain")) air.CO2 = Math.Max(0.1, air.CO2 * (1 - 0.2 * s));   // (the acid washing CO2 out into the rock)
+            }
             if (heat == 0 && rain == 0 && ice == 0) return;
             wx.Nudge(_wWorld.Regions, x, y, z, reach, heat, rain, ice);
         }

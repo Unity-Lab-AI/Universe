@@ -541,7 +541,7 @@ namespace Universe.Shell
                 }
             }
             Jumped("dragging");
-            SpawnRegions(); TakeGalaxies(); HoldInside();                                   // the galaxies round you (their stars made in the background, a few taken to the card each frame), and the edge of the visible universe
+            SpawnRegions(); TakeGalaxies(); HoldInside(); HolesFeedInTurn();                                   // the galaxies round you (their stars made in the background, a few taken to the card each frame), and the edge of the visible universe
             double reach = NearestDistance();
             if (_matterScale <= 0 && _depthKm > 0) { _depthKm = 0; _matterSpot = ulong.MaxValue; _matter.Enclosed = false; }   // (out of the matter: back at the ground)
             if (_matterScale <= 0)
@@ -914,5 +914,18 @@ namespace Universe.Shell
         // in the matter, how far over what is picked the view is: the tour slows as it lines up (to a quarter, never stopped,
         // so it never looks frozen) and speeds again once over it
         // below a giant's cloud tops (it has no ground: inside, only its gas)
+        // a black hole feeds in episodes, then starves dark: its gas comes in bursts (a merger, a cloud falling in) that it eats in some
+        // hundred thousand to ten million years, then goes quiet; each its feeding share of a cycle of a million years by the world's own
+        // clock, from where it began, so at a fast time speed holes flare up and go dark as the ages pass (its disc and jets with them)
+        private void HolesFeedInTurn()
+        {
+            if (_extras == null) return; double y = Math.Max(0, _simYears);
+            foreach (var ex in _extras)
+            {
+                if (!ex.Hole || ex.Pl == null || ex.Pl.FeedShare <= 0 || ex.Pl.FeedShare >= 1) continue;
+                double ph = (ex.DutyPhase * ex.Pl.FeedShare + y / 1e6) % 1;
+                ex.Feeding = ph < ex.Pl.FeedShare ? (ex.JetsIfFeeding ? 2 : 1) : 0;
+            }
+        }
     }
 }

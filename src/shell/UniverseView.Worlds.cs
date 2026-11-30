@@ -268,6 +268,7 @@ namespace Universe.Shell
                     // feeding or quiet, by its kind's shares (content/bodies.unt), from its place
                     double u2 = DetMath.Hash01(DetMath.Bits(x * 3.7 + y * 91.1 + z * 13.3), 0x1B11UL), u3 = DetMath.Hash01(DetMath.Bits(x * 17.9 + y * 5.3 + z * 47.1), 0x1B12UL);
                     ex.Feeding = u2 < pl.FeedShare ? (u3 < pl.JetShare ? 2 : 1) : 0; ex.Pl = pl;
+                    ex.DutyPhase = u2 / Math.Max(1e-9, pl.FeedShare); ex.JetsIfFeeding = u3 < pl.JetShare;   // (where in its feeding cycle it stands, and whether it fires jets when it feeds)
                     { double u4 = DetMath.Hash01(DetMath.Bits(x * 7.3 + y * 29.7 + z * 61.1), 0x1B13UL), u5 = DetMath.Hash01(DetMath.Bits(x * 11.3 + y * 3.7 + z * 41.9), 0x1B14UL); ex.Eating = ex.Feeding > 0 && u4 < pl.EatShare; ex.EatN = ex.Eating ? (int)Math.Round(pl.EatLo + (pl.EatHi - pl.EatLo) * u5) : 0; }   // (a star being torn apart and eaten now, by its kind's share, from its place; a supermassive one may have several in its disc at once)
                     ex.Tilt = (float)(u3 * Math.PI); ex.Turn = (float)(u2 * 37 % (Math.PI * 2));
                     {

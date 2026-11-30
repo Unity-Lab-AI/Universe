@@ -239,6 +239,21 @@ namespace Universe.Shell
             else if (_tKind == 6 && _tIndex >= 0 && _tIndex < _extras.Count)
             {
                 var exk = _extras[_tIndex]; foreach (var ln in exk.Lines) L.Add(ln);
+                if (exk.Hole && exk.Feeding > 0)
+                {
+                    // what it looks like from here, by the angle between your line of sight and its jets (its spin axis): the unified model of
+                    // active nuclei: looking down a jet, a blazar (a BL Lac if its disc is faint); at a slant, a quasar or a type 1 Seyfert with its
+                    // fast broad lines seen; side on, through its dusty torus, a type 2 Seyfert or a radio galaxy with its two lobes
+                    double vx = _ox - RelX(exk), vy = _oy - RelY(exk), vz = _oz - RelZ(exk), vl = Math.Sqrt(vx * vx + vy * vy + vz * vz);
+                    if (vl > 0)
+                    {
+                        double c = Math.Abs((vy * Math.Cos(exk.Tilt) + vz * Math.Sin(exk.Tilt)) / vl), ang = Math.Acos(Math.Min(1, c)) * 180 / Math.PI; bool big = exk.Mass > 1e5, jets = exk.Feeding == 2;
+                        string seen = ang < 10 && jets ? (big ? "a blazar: you look straight down its jet, its light beamed at you" : "a microblazar: you look straight down its jet")
+                            : ang < 45 ? (big ? (jets ? "a radio-loud quasar" : "a quasar or a type 1 Seyfert") + ": its bright disc and fast broad lines seen at a slant" : "an X-ray binary seen at a slant, its hot inner disc in view")
+                            : (big ? (jets ? "a radio galaxy: its two jets and lobes side on" : "a type 2 Seyfert: its disc hidden behind its dusty torus, only narrow lines seen") : "an X-ray binary seen edge on, its disc's inner part hidden");
+                        L.Add("seen from here (" + ang.ToString("0") + " degrees off its jets' axis): " + seen);
+                    }
+                }
                 L.Add("distance: " + Units.Describe(dist));
                 double massSol = exk.Mass > 0 ? exk.Mass : exk.Density > 0 && exk.R > 0 ? SpaceGen.MassOf(exk.R, exk.Density) / 1.989e30 : 0;   // (a small body's mass from its size and its density)
                 if (massSol > 0)

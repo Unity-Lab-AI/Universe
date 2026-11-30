@@ -127,6 +127,7 @@ namespace Universe
             var window = native ? new Window(Universe.Shell.PreviewText.AppName, 0, 0, false, true) : new Window(Universe.Shell.PreviewText.AppName, 1600, 900, small && !big);   // (--small: a timed check small and out of the way)
             { int sci = Array.IndexOf(args, "--scale"); int pct; if (sci >= 0 && sci + 1 < args.Length && int.TryParse(args[sci + 1], out pct)) { window.RenderScale = pct / 100.0; window.Resized = false; } }   // --scale <percent>: render scale
             window.Input.IgnoreReal = smokeMs >= 0;          // timed checks never take the person's keyboard or mouse
+            Universe.Platform.Sound.Muted = Array.IndexOf(args, "--smoke") >= 0 || Array.IndexOf(args, "--shot") >= 0 || Array.IndexOf(args, "--shots") >= 0 || Array.IndexOf(args, "--clip-frames") >= 0;   // (test runs are silent)
             double chosenScale = double.NaN;   // (the sharpness chosen: the 30 fps floor goes below it only while it must)
             Gpu gpu;
             try { gpu = new Gpu(window.Handle, window.RenderWidth, window.RenderHeight); if (shotPath != null || shotsEvery > 0) gpu.OverlayInShots = true;   /* (test pictures show the widgets too) */ Universe.Render.ClipWriters.Device = gpu.Device; var g0 = gpu; Universe.Render.ClipWriters.BeforeCardRelease = () => { g0.Recorder = null; g0.WaitIdle(); }; }   // (the .cdf97w's wavelet runs on the same card)

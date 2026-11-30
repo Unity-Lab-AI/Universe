@@ -27,7 +27,9 @@ namespace Universe.Platform
         private static double _root = 55, _rootTarget = 55; private static readonly double[] _phase = new double[Partials];
         private static readonly object _lock = new object();
 
-        public static bool On { get { return Settings.Get("sound", true); } }
+        /// <summary>Test runs (--smoke, --shot, --shots, --clip-frames) never make a sound.</summary>
+        public static bool Muted;
+        public static bool On { get { return !Muted && Settings.Get("sound", true); } }
 
         /// <summary>What the place sings: its coefficients (one an octave, -1..1, the largest first) and the root note (Hz) by your scale.</summary>
         public static void Sing(double[] coefficients, double rootHz)

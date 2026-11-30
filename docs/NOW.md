@@ -7,6 +7,7 @@ Where Universe stands today (2026-11-29): the engine, its environment and the st
 - One seed makes one universe, the same every time: the cosmic web, its galaxies (spirals with their arms, ellipticals, dwarfs and the rest), their stars, star systems, worlds, moons, rings, belts and comets, down through a world's air and ground to its grains, crystals, atoms and quarks. One camera goes through every scale.
 - The world's own simulations run on its tick and are saved and replayed exactly: stars, gas, systems and their rocks, regions and their gravity, the web, black holes and the stars round them, small bodies and their impacts, and each open world's inside, plates, air, weather and surface.
 - Auroras ring the magnetic poles of worlds with a field, on their night side.
+- Every spot on a world's ground has its climate zone on its card (Koppen's groups: tropical, dry, temperate, continental, tundra, ice cap, highland), from its warmest and coldest months and the rain belts of its three circulation cells; none on a world with no air, all desert on one with no seas.
 - Starting is shown from the first moment: "Making the universe" in our own letters while the program sets itself up (about 5 seconds, about 19 when filming), then the universe itself (about 0.2 seconds) with its loading screen; never a dark, frozen window.
 - Frame rate: 30 fps or better while the universe is being made, about 60 once made (checked at 4K); the start-up stalls that had held frames for up to 822 ms are gone.
 

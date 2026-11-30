@@ -11,6 +11,7 @@ namespace Universe.Shell
 {
     internal sealed partial class UniverseView
     {
+        private bool _topDown;
         // the time block, once (it had been pasted in three places, and its last two statements had slipped into a comment: the star's
         // swelling with gravity off never reached the world's laws, nor the time the matter view's clock): the years to draw from the
         // world (stepped once a frame by the program's loop, never by a view), the swelling into the laws, the clock to the matter view
@@ -385,7 +386,15 @@ namespace Universe.Shell
                 else if (input.WasPressed(0x08)) { _pausedTour = null; _pausedWhy = null; MenuChanged = true; }
             }
             if (_tour != null && !Loading) TourStep(input, dt, w, h);   // (the tour begins once the universe is made)
-            _markDt = dt; if (!Loading) { if (_fly != null) FlyStep(input, dt, w, h); if (!gameKeys) MarkKeys(input); }   // (bookmarks: UniverseView.Bookmarks.cs)
+            _markDt = dt; if (!Loading) { if (_fly != null) FlyStep(input, dt, w, h); if (!gameKeys) MarkKeys(input); }
+            // T: the god's view, looking straight down (on a world: at its middle, the ground under you; in a system: down onto the plane its
+            // worlds go round in), held as you move until T is pressed again
+            if (!Loading && !gameKeys && input.WasPressed('T')) _topDown = !_topDown;
+            if (_topDown)
+            {
+                if (_ground != null) { double tx, ty, tz; CamFromPlanet(out tx, out ty, out tz); SetLook(-tx, -ty, -tz); }
+                else SetLook(1e-4, -1, 0);
+            }   // (bookmarks: UniverseView.Bookmarks.cs)
             _matter.Glide = _tour != null ? 1.2 : 4;                                     // on the tour the matter glides as a film camera would                                  // a tour gives the controls what each stop asks
             // a click (pressed and let go without dragging) picks what is under the mouse
             if (input.LeftClicked) { _pressed = true; _dragged = false; _pressX = input.MouseX; _pressY = input.MouseY; }   // (the click that brings the window to the front picks too: it stops the tour first, so it never sets a spot off to the side as the tour's target)

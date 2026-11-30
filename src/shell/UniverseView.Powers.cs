@@ -108,6 +108,20 @@ namespace Universe.Shell
                     rain = -0.1 * s;
                 }
             }
+            // the radiation powers: a stellar flare (a burst from its star: radiation, some of the ozone torn away, the day side warmed), cosmic
+            // rays (a rain of radiation), a supernova nearby (radiation far past either, most of the ozone gone, the world warmed a little)
+            {
+                double rad = 0, o3Lost = 0, warm = 0;
+                if (p.Contains("stellar-flare") || p.Contains("flare")) { rad = 3 * s; o3Lost = 0.3 * s; warm = 2 * s; }
+                else if (p.Contains("cosmic-ray")) rad = 5 * s;
+                else if (p.Contains("supernova")) { rad = 50 * s; o3Lost = 0.7 * Math.Min(1, s); warm = 1 * s; }
+                if (rad > 0)
+                {
+                    wx.Radiation += rad;
+                    if (_wWorld.Air != null) _wWorld.Air.O3 *= Math.Max(0, 1 - o3Lost);
+                    if (warm > 0) wx.Nudge(_wWorld.Regions, x, y, z, Math.PI / 2, warm, 0, 0);   // (the side facing the burst)
+                }
+            }
             if (_wWorld.Air != null && p.Contains("ozone")) _wWorld.Air.O3 = Math.Min(3, _wWorld.Air.O3 + 0.5 * s);   // (the ultraviolet shield thickened)
             if (p.Contains("sea-level")) wx.SeaNudgeM += 20 * s;                         // (the sea raised by tens of metres)
             // the air powers: the world's whole air changed (it carries the change forward as it runs: CO2 settling back toward the balance

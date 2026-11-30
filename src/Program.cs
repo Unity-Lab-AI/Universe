@@ -241,7 +241,7 @@ namespace Universe
 #if !UNIVERSE
             bool attract = args.Length == 0 || Array.IndexOf(args, "--showcase") >= 0; landing = landing && !attract; Window.Plain = true;   // (every launch of the game as a player sees it: no menu bar, a plain title)   // (and as a player sees it: no menu bar, a plain title)   // (the game's plain launch: its own landing page over the drifting universe, never the start window)
 #else
-            bool attract = false;
+            bool attract = false; Window.Plain = true;   // (Universe's own HUD holds the menu: no Windows menu bar, a plain title)
 #endif                            // a plain launch: the landing page first
             Universe.Shell.FrontmanCompare frontman = null; bool frontWanted = false; Universe.Render.UniverseClipPlayer clipPlayer = null;   // (a clip of the universe itself, played through the universe made again)
             Universe.Platform.Launcher.Choice landed = Universe.Platform.Launcher.Choice.Begin;
@@ -327,7 +327,12 @@ namespace Universe
                 if (clock.Delta > 2) WriteLog("a frame took " + clock.Delta.ToString("0.0") + " s" + (rec != null ? " (a clip filming)" : "") + (world != null && world.Touring ? " (the tour on)" : "") + (world != null && world.Loading ? " (the universe still being made)" : ""));   // (a breadcrumb for a run that closes on its own)
                 watchdog.Beat();
 
+#if UNIVERSE
+                if (deep == null && planet == null && world == null && window.Input.WasPressed(Win32.VK_ESCAPE)) window.Close();   // (with the universe up, Escape opens the HUD's menu: Exit is in it)
+                if (world != null) world.MenuItems = () => window.WorldMenu(world.ScaleOn);
+#else
                 if (deep == null && planet == null && window.Input.WasPressed(Win32.VK_ESCAPE)) window.Close();
+#endif
                 // the review menu: rebuilt whenever the set or the keepers change
                 if (world != null) { if (menuDirty || world.MenuChanged) { Window.TimeNames = UniverseView.TimeNames; Window.TimeStep = world.TimeStep; Window.Bookmarks = world.BookmarkNames; Window.Waypoints = world.WaypointsOn; window.SetWorldMenu(world.ScaleOn); menuDirty = false; world.MenuChanged = false; } }
                 else if (viewer.Set != menuSet || menuDirty) { window.SetReviewMenu(viewer.KeeperLabels(), viewer.KeeperTicks()); menuSet = viewer.Set; menuDirty = false; }
@@ -349,6 +354,9 @@ namespace Universe
                     menuDirty = true;
                 }
                 int cmd = window.MenuCommand; window.MenuCommand = 0;
+#if UNIVERSE
+                if (cmd == 0 && world != null) cmd = world.TakeHudCommand();   // (picked in the HUD's menu, as the menu bar's were)
+#endif
                 bool askNow = false;
                 if (cmd == Window.CmdExit) { endReason = "closed with the Exit button"; window.Close(); }
                 else if (cmd == Window.CmdLanding)

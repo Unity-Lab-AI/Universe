@@ -17,6 +17,7 @@ Where Universe stands today (2026-11-29): the engine, its environment and the st
 - Widgets: one tree with anchors, layout, fading, hit-testing, mouse capture, focus, drag and drop, hover, text boxes the player types into, and actions with keys the player can rebind. Widgets take the mouse and keys first, so the world never sees what they use.
 - The view's own words (stats, scale, where you are, the tour's captions, the making, the picked thing's card) are live readouts, so the game shows them in its own panels; with the view's own texts off, nothing is drawn twice.
 - The 2D layer is on the live screen, in screenshots and in recordings.
+- Universe has its own HUD: every on-screen text a frosted panel of its own (what you picked, the frame's numbers, where you are, the scale, the tour, the making, a bookmark's note), dragged by any part, hidden by its x, kept where you left it between runs; the Windows menu bar gone, its items in the HUD's own menu (the Menu button top left, or Escape), with a Panels menu to show, hide or put back each panel. The game keeps its own screen.
 
 ## For the game (seams)
 

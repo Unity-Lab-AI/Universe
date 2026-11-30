@@ -80,75 +80,100 @@ namespace Universe.Platform
         public static List<string> Bookmarks = new List<string>(); public static bool Waypoints = true;
         /// <summary>The game as a player sees it: no menu bar and a plain title (its own screen does all of it).</summary>
         public static bool Plain { get; set; }
+        /// <summary>One item of the world's menu: a label, its command (0: none, a note or a heading), ticked or not, greyed, a line
+        /// between groups, or a menu of its own. The one list both the Windows menu bar and the HUD's own menu are made from.</summary>
+        public sealed class MenuItem
+        {
+            public string Label = ""; public int Cmd; public bool Checked, Disabled, Separator; public List<MenuItem> Children;
+            public static MenuItem Sep() { return new MenuItem { Separator = true }; }
+            public static MenuItem Of(string label, List<MenuItem> children) { return new MenuItem { Label = label, Children = children }; }
+            public static MenuItem Do(string label, int cmd, bool ticked = false) { return new MenuItem { Label = label, Cmd = cmd, Checked = ticked }; }
+            public static MenuItem Note(string label) { return new MenuItem { Label = label, Disabled = true }; }
+        }
+        /// <summary>The world's menu as items: Exit, Start page, View, Time, Bookmarks, Help (ticks as they are now).</summary>
+        public List<MenuItem> WorldMenu(bool scaleOn)
+        {
+            var view = new List<MenuItem>(); var help = new List<MenuItem>(); var scale = new List<MenuItem>();
+            view.Add(MenuItem.Do("Scale on screen\tH", CmdScaleHud, scaleOn));
+            for (int i = 0; i < ScalePercents.Length; i++)
+                scale.Add(MenuItem.Do(ScalePercents[i] + "%" + (ScalePercents[i] < 100 ? " (faster, softer)" : ScalePercents[i] > 100 ? " (sharper, slower)" : " (the window's own size)"), CmdScaleBase + i, Math.Abs(ScalePercents[i] - Input.Scale * 100) < 1));
+            view.Add(MenuItem.Of("Render scale", scale));
+            var gpuMenu = new List<MenuItem>();
+            if (GpuName.Length > 0) { gpuMenu.Add(MenuItem.Note(GpuName + (GpuMB > 0 ? ", " + GpuMB + " MB" : ""))); gpuMenu.Add(MenuItem.Sep()); }
+            for (int i = 0; i < GpuPercents.Length; i++)
+                gpuMenu.Add(MenuItem.Do(GpuPercents[i] + "%" + (GpuPercents[i] <= 25 ? " (light)" : GpuPercents[i] <= 50 ? " (balanced)" : GpuPercents[i] < 90 ? " (high)" : " (the most: never more than 90%)"), CmdGpuBase + i, Math.Abs(GpuPercents[i] - GpuUse * 100) < 1));
+            gpuMenu.Add(MenuItem.Sep());
+            gpuMenu.Add(MenuItem.Note("now: card " + (int)Math.Round(GpuBusy * 100) + "% busy, detail " + (int)Math.Round(Detail * 100) + "%"));
+            view.Add(MenuItem.Of("GPU use", gpuMenu));
+            var timeMenu = new List<MenuItem>();
+            timeMenu.Add(MenuItem.Do("Always day (no night on the worlds)", CmdAlwaysDay, Settings.Get("always-day", true)));
+            timeMenu.Add(MenuItem.Do("Gravity (off: every body straight on at its speed, every star blown apart by its own pressure, a galaxy's stars flung off)", CmdGravity, GravityOn));
+            timeMenu.Add(MenuItem.Do("Pause\tSpace", CmdPause, TimeStep == 0));
+            timeMenu.Add(MenuItem.Sep());
+            for (int i = 1; i < TimeNames.Length; i++) timeMenu.Add(MenuItem.Do(TimeNames[i], CmdTimeBase + i, TimeStep == i));
+            timeMenu.Add(MenuItem.Sep());
+            timeMenu.Add(MenuItem.Note("slower: ,   faster: ."));
+            view.Add(MenuItem.Sep());
+            view.Add(MenuItem.Do("Show FPS (frames a second)", CmdFps, Settings.Get("show-fps", true)));
+            view.Add(MenuItem.Do("Show GPU and CPU stats (time a frame, cores, memory)", CmdStats, Settings.Get("show-stats", true)));
+            view.Add(MenuItem.Sep());
+            view.Add(MenuItem.Do("Panoramic tour (galaxies down to the quarks)\tT", CmdTour, Touring));
+            view.Add(MenuItem.Do("The periodic table (all 118 elements, each as it really is; Escape comes back)", CmdElements));
+            view.Add(MenuItem.Do("Screenshot (PNG, in captures)\tF12", CmdShot));
+            view.Add(MenuItem.Do("Record a clip (a .cdf97w in captures: its front man plays in any video player, its equations inside)\tF9", CmdRecord, Recording));
+            {
+                // the clip's size against the screen: full (4K on a 4K screen), half or a quarter (a quarter of the pixels, about a quarter of the file)
+                var clipMenu = new List<MenuItem>(); int cd = Universe.Render.ClipWriters.Down;
+                int[] downs = { 1, 2, 4 }; string[] names = new[] { "Full: the screen's size (4K on a 4K screen)", "Half: half the width and height (about a quarter of the pixels)", "Quarter: a quarter each way (about a sixteenth)" };
+                for (int i = 0; i < downs.Length; i++) clipMenu.Add(MenuItem.Do(names[i], CmdClipBase + downs[i], cd == downs[i]));
+                view.Add(MenuItem.Of("Clip size", clipMenu));
+            }
+            var dragMenu = new List<MenuItem>();
+            for (int i = 1; i <= 10; i++) dragMenu.Add(MenuItem.Do(i + "x" + (i == 1 ? " (the view moves with the mouse exactly)" : i == 4 ? " (the usual)" : ""), CmdDragBase + i, DragSpeed == i));
+            view.Add(MenuItem.Of("Drag speed (look and turn)", dragMenu));
+            view.Add(MenuItem.Do("Invert left-right drag", CmdInvertX, Settings.Get("invert-left-right", false)));
+            view.Add(MenuItem.Do("Invert up-down drag", CmdInvertY, Settings.Get("invert-up-down", false)));
+            help.Add(MenuItem.Do("Documents: what's here", CmdDocs));
+            help.Add(MenuItem.Sep());
+            help.Add(MenuItem.Do("Readme", CmdReadme));
+            help.Add(MenuItem.Do("How it works (waveform, infinite zoom)", CmdHowItWorks));
+            help.Add(MenuItem.Do("Against the field (size, scope, performance)", CmdCompared));
+            help.Add(MenuItem.Do("Credits", CmdCredits));
+            help.Add(MenuItem.Sep());
+            help.Add(MenuItem.Do("About " + Universe.Shell.PreviewText.AppName, CmdAbout));
+            // the bookmarks: keep the view, fly to any kept one, let one go, the waypoints on screen
+            var marks = new List<MenuItem>(); var letGo = new List<MenuItem>();
+            marks.Add(MenuItem.Do("Keep this view as a bookmark\tM", CmdMark));
+            marks.Add(MenuItem.Do("Show waypoints (every bookmark ringed where it lies)", CmdWaypoints, Waypoints));
+            if (Bookmarks.Count > 0) marks.Add(MenuItem.Sep());
+            for (int i = 0; i < Bookmarks.Count && i < 200; i++)
+            {
+                marks.Add(MenuItem.Do("Fly to " + (i + 1) + ". " + Bookmarks[i] + (i < 9 ? "\t" + (i + 1) : ""), CmdFlyBase + i));
+                letGo.Add(MenuItem.Do((i + 1) + ". " + Bookmarks[i], CmdUnmarkBase + i));
+            }
+            if (Bookmarks.Count > 0) marks.Add(MenuItem.Of("Let a bookmark go", letGo));
+            return new List<MenuItem>
+            {
+                MenuItem.Do("Exit", CmdExit), MenuItem.Do("Start page", CmdLanding),   // back to the landing page: a new seed, the tour, the clips
+                MenuItem.Of("View", view), MenuItem.Of("Time", timeMenu), MenuItem.Of("Bookmarks", marks), MenuItem.Of("Help", help),
+            };
+        }
+        // the items as a Windows menu (a bar, or a pop-up of a bar)
+        private static IntPtr ToWin32(List<MenuItem> items, bool bar)
+        {
+            IntPtr m = bar ? Win32.CreateMenu() : Win32.CreatePopupMenu();
+            foreach (var it in items)
+            {
+                if (it.Separator) Win32.AppendMenu(m, Win32.MF_SEPARATOR, IntPtr.Zero, null);
+                else if (it.Children != null) Win32.AppendMenu(m, Win32.MF_POPUP, ToWin32(it.Children, false), it.Label);
+                else Win32.AppendMenu(m, Win32.MF_STRING | (it.Checked ? Win32.MF_CHECKED : 0) | (it.Disabled ? 0x1u : 0), (IntPtr)it.Cmd, it.Label);
+            }
+            return m;
+        }
         public void SetWorldMenu(bool scaleOn)
         {
             if (Plain) { Win32.SetMenu(Handle, IntPtr.Zero); return; }
-            IntPtr bar = Win32.CreateMenu(), view = Win32.CreatePopupMenu(), help = Win32.CreatePopupMenu(), scale = Win32.CreatePopupMenu();
-            Win32.AppendMenu(view, Win32.MF_STRING | (scaleOn ? Win32.MF_CHECKED : 0), (IntPtr)CmdScaleHud, "Scale on screen	H");
-            for (int i = 0; i < ScalePercents.Length; i++)
-                Win32.AppendMenu(scale, Win32.MF_STRING | (Math.Abs(ScalePercents[i] - Input.Scale * 100) < 1 ? Win32.MF_CHECKED : 0), (IntPtr)(CmdScaleBase + i), ScalePercents[i] + "%" + (ScalePercents[i] < 100 ? " (faster, softer)" : ScalePercents[i] > 100 ? " (sharper, slower)" : " (the window's own size)"));
-            Win32.AppendMenu(view, Win32.MF_POPUP, scale, "Render scale");
-            IntPtr gpuMenu = Win32.CreatePopupMenu();
-            if (GpuName.Length > 0) { Win32.AppendMenu(gpuMenu, Win32.MF_STRING | 0x1u, IntPtr.Zero, GpuName + (GpuMB > 0 ? ", " + GpuMB + " MB" : "")); Win32.AppendMenu(gpuMenu, Win32.MF_SEPARATOR, IntPtr.Zero, null); }
-            for (int i = 0; i < GpuPercents.Length; i++)
-                Win32.AppendMenu(gpuMenu, Win32.MF_STRING | (Math.Abs(GpuPercents[i] - GpuUse * 100) < 1 ? Win32.MF_CHECKED : 0), (IntPtr)(CmdGpuBase + i),
-                    GpuPercents[i] + "%" + (GpuPercents[i] <= 25 ? " (light)" : GpuPercents[i] <= 50 ? " (balanced)" : GpuPercents[i] < 90 ? " (high)" : " (the most: never more than 90%)"));
-            Win32.AppendMenu(gpuMenu, Win32.MF_SEPARATOR, IntPtr.Zero, null);
-            Win32.AppendMenu(gpuMenu, Win32.MF_STRING | 0x1u, IntPtr.Zero, "now: card " + (int)Math.Round(GpuBusy * 100) + "% busy, detail " + (int)Math.Round(Detail * 100) + "%");
-            Win32.AppendMenu(view, Win32.MF_POPUP, gpuMenu, "GPU use");
-            IntPtr timeMenu = Win32.CreatePopupMenu();
-            Win32.AppendMenu(timeMenu, Win32.MF_STRING | (Settings.Get("always-day", true) ? Win32.MF_CHECKED : 0), (IntPtr)CmdAlwaysDay, "Always day (no night on the worlds)");
-            Win32.AppendMenu(timeMenu, Win32.MF_STRING | (GravityOn ? Win32.MF_CHECKED : 0), (IntPtr)CmdGravity, "Gravity (off: every body straight on at its speed, every star blown apart by its own pressure, a galaxy's stars flung off)");
-            Win32.AppendMenu(timeMenu, Win32.MF_STRING | (TimeStep == 0 ? Win32.MF_CHECKED : 0), (IntPtr)CmdPause, "Pause\tSpace");
-            Win32.AppendMenu(timeMenu, Win32.MF_SEPARATOR, IntPtr.Zero, null);
-            for (int i = 1; i < TimeNames.Length; i++) Win32.AppendMenu(timeMenu, Win32.MF_STRING | (TimeStep == i ? Win32.MF_CHECKED : 0), (IntPtr)(CmdTimeBase + i), TimeNames[i]);
-            Win32.AppendMenu(timeMenu, Win32.MF_SEPARATOR, IntPtr.Zero, null);
-            Win32.AppendMenu(timeMenu, Win32.MF_STRING | 0x1u, IntPtr.Zero, "slower: ,   faster: .");
-            Win32.AppendMenu(view, Win32.MF_SEPARATOR, IntPtr.Zero, null);
-            Win32.AppendMenu(view, Win32.MF_STRING | (Settings.Get("show-fps", true) ? Win32.MF_CHECKED : 0), (IntPtr)CmdFps, "Show FPS (frames a second)");
-            Win32.AppendMenu(view, Win32.MF_STRING | (Settings.Get("show-stats", true) ? Win32.MF_CHECKED : 0), (IntPtr)CmdStats, "Show GPU and CPU stats (time a frame, cores, memory)");
-            Win32.AppendMenu(view, Win32.MF_SEPARATOR, IntPtr.Zero, null);
-            Win32.AppendMenu(view, Win32.MF_STRING | (Touring ? Win32.MF_CHECKED : 0), (IntPtr)CmdTour, "Panoramic tour (galaxies down to the quarks)\tT");
-            Win32.AppendMenu(view, Win32.MF_STRING, (IntPtr)CmdElements, "The periodic table (all 118 elements, each as it really is; Escape comes back)");
-            Win32.AppendMenu(view, Win32.MF_STRING, (IntPtr)CmdShot, "Screenshot (PNG, in captures)\tF12");
-            Win32.AppendMenu(view, Win32.MF_STRING | (Recording ? Win32.MF_CHECKED : 0), (IntPtr)CmdRecord, "Record a clip (a .cdf97w in captures: its front man plays in any video player, its equations inside)	F9");
-            {
-                // the clip's size against the screen: full (4K on a 4K screen), half or a quarter (a quarter of the pixels, about a quarter of the file)
-                IntPtr clipMenu = Win32.CreatePopupMenu(); int cd = Universe.Render.ClipWriters.Down;
-                int[] downs = { 1, 2, 4 }; string[] names = new[] { "Full: the screen's size (4K on a 4K screen)", "Half: half the width and height (about a quarter of the pixels)", "Quarter: a quarter each way (about a sixteenth)" };
-                for (int i = 0; i < downs.Length; i++) Win32.AppendMenu(clipMenu, Win32.MF_STRING | (cd == downs[i] ? Win32.MF_CHECKED : 0), (IntPtr)(CmdClipBase + downs[i]), names[i]);
-                Win32.AppendMenu(view, Win32.MF_POPUP, clipMenu, "Clip size");
-            }
-            IntPtr dragMenu = Win32.CreatePopupMenu();
-            for (int i = 1; i <= 10; i++) Win32.AppendMenu(dragMenu, Win32.MF_STRING | (DragSpeed == i ? Win32.MF_CHECKED : 0), (IntPtr)(CmdDragBase + i), i + "x" + (i == 1 ? " (the view moves with the mouse exactly)" : i == 4 ? " (the usual)" : ""));
-            Win32.AppendMenu(view, Win32.MF_POPUP, dragMenu, "Drag speed (look and turn)");
-            Win32.AppendMenu(view, Win32.MF_STRING | (Settings.Get("invert-left-right", false) ? Win32.MF_CHECKED : 0), (IntPtr)CmdInvertX, "Invert left-right drag");
-            Win32.AppendMenu(view, Win32.MF_STRING | (Settings.Get("invert-up-down", false) ? Win32.MF_CHECKED : 0), (IntPtr)CmdInvertY, "Invert up-down drag");
-            Win32.AppendMenu(help, Win32.MF_STRING, (IntPtr)CmdDocs, "Documents: what's here");
-            Win32.AppendMenu(help, Win32.MF_SEPARATOR, IntPtr.Zero, null);
-            Win32.AppendMenu(help, Win32.MF_STRING, (IntPtr)CmdReadme, "Readme");
-            Win32.AppendMenu(help, Win32.MF_STRING, (IntPtr)CmdHowItWorks, "How it works (waveform, infinite zoom)");
-            Win32.AppendMenu(help, Win32.MF_STRING, (IntPtr)CmdCompared, "Against the field (size, scope, performance)");
-            Win32.AppendMenu(help, Win32.MF_STRING, (IntPtr)CmdCredits, "Credits");
-            Win32.AppendMenu(help, Win32.MF_SEPARATOR, IntPtr.Zero, null);
-            Win32.AppendMenu(help, Win32.MF_STRING, (IntPtr)CmdAbout, "About " + Universe.Shell.PreviewText.AppName);
-            Win32.AppendMenu(bar, Win32.MF_STRING, (IntPtr)CmdExit, "Exit");
-            Win32.AppendMenu(bar, Win32.MF_STRING, (IntPtr)CmdLanding, "Start page");   // back to the landing page: a new seed, the tour, the clips
-            Win32.AppendMenu(bar, Win32.MF_POPUP, view, "View");
-            Win32.AppendMenu(bar, Win32.MF_POPUP, timeMenu, "Time");
-            // the bookmarks: keep the view, fly to any kept one, let one go, the waypoints on screen
-            IntPtr marks = Win32.CreatePopupMenu(), letGo = Win32.CreatePopupMenu();
-            Win32.AppendMenu(marks, Win32.MF_STRING, (IntPtr)CmdMark, "Keep this view as a bookmark	M");
-            Win32.AppendMenu(marks, Win32.MF_STRING | (Waypoints ? Win32.MF_CHECKED : 0), (IntPtr)CmdWaypoints, "Show waypoints (every bookmark ringed where it lies)");
-            if (Bookmarks.Count > 0) Win32.AppendMenu(marks, Win32.MF_SEPARATOR, IntPtr.Zero, null);
-            for (int i = 0; i < Bookmarks.Count && i < 200; i++)
-            {
-                Win32.AppendMenu(marks, Win32.MF_STRING, (IntPtr)(CmdFlyBase + i), "Fly to " + (i + 1) + ". " + Bookmarks[i] + (i < 9 ? "	" + (i + 1) : ""));
-                Win32.AppendMenu(letGo, Win32.MF_STRING, (IntPtr)(CmdUnmarkBase + i), (i + 1) + ". " + Bookmarks[i]);
-            }
-            if (Bookmarks.Count > 0) Win32.AppendMenu(marks, Win32.MF_POPUP, letGo, "Let a bookmark go");
-            Win32.AppendMenu(bar, Win32.MF_POPUP, marks, "Bookmarks");
-            Win32.AppendMenu(bar, Win32.MF_POPUP, help, "Help");
+            IntPtr bar = ToWin32(WorldMenu(scaleOn), true);
             Win32.SetMenu(Handle, bar);
             if (_menu != IntPtr.Zero) Win32.DestroyMenu(_menu);
             _menu = bar;

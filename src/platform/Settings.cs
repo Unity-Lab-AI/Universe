@@ -31,6 +31,11 @@ namespace Universe.Platform
 
         public static void Set(string name, bool value) { V[name] = value ? "on" : "off"; Save(); }
 
+        /// <summary>Set without writing the file yet (many at once, then <see cref="Flush"/>): the HUD's panels as they are let go.</summary>
+        public static void Put(string name, int value) { V[name] = value.ToString(); }
+        public static void Put(string name, bool value) { V[name] = value ? "on" : "off"; }
+        public static void Flush() { Save(); }
+
         private static void Save()
         {
             try

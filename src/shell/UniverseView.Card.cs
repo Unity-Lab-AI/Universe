@@ -105,9 +105,19 @@ namespace Universe.Shell
             if (_tKind == 0)
             {
                 var g = _galaxies[_tIndex];
-                L.Add(g.Name); L.Add("id: G-" + (g.Seed & 0xFFFFFF).ToString("X6"));
+                L.Add((g.Proper ?? "") + ", " + g.Name); L.Add("id: G-" + (g.Seed & 0xFFFFFF).ToString("X6"));
                 L.Add("type: " + g.Type); L.Add("width: about " + Units.Describe(g.Scale));
-                L.Add("stars: about 100 billion"); L.Add("distance: " + Units.Describe(dist)); ExpansionLines(L, dist); CollisionLines(L, _tIndex);
+                {
+                    // its Hubble stage (the tuning fork: ellipticals E0 to E7 by how flattened, lenticulars S0, spirals Sa to Sd by how open
+                    // their arms and how small their bulge, barred SBa to SBd, irregulars Irr) and its gas: spirals and irregulars gas-rich
+                    // and still making stars, ellipticals and lenticulars gas-poor, red and dead; its stars by its width (about as width to the
+                    // 2.5 power: ours a hundred billion)
+                    string t = g.Type ?? ""; int sub = (int)(g.Seed % 4); string[] sp = { "a", "b", "c", "d" };
+                    string hub = t.Contains("elliptical") || t == "cd" ? "E" + (g.Seed % 8) : t.Contains("lenticular") ? "S0" : t.Contains("barred") ? "SB" + sp[sub] : t.Contains("spiral") || t.Contains("grand") || t.Contains("flocculent") ? "S" + sp[sub] : t.Contains("irregular") || t.Contains("magellanic") ? "Irr" : t.Contains("ring") ? "ring (a collision's)" : "peculiar";
+                    bool gasRich = hub.StartsWith("S") && hub != "S0" || hub == "Irr" || t.Contains("starburst") || t.Contains("green-pea") || t.Contains("blue-compact");
+                    L.Add("Hubble stage: " + hub + (gasRich ? "; gas-rich: young blue stars still being born in its " + (hub == "Irr" ? "clumps" : "arms") + ", old red ones in its bulge" : "; gas-poor: old red stars, few or none being born"));
+                    double stars = 1e11 * Math.Pow(Math.Max(0.05, g.Scale), 2.5); L.Add("stars: about " + (stars >= 1e9 ? (stars / 1e9).ToString(stars >= 1e10 ? "N0" : "0.#") + " billion" : (stars / 1e6).ToString("N0") + " million"));
+                } L.Add("distance: " + Units.Describe(dist)); ExpansionLines(L, dist); CollisionLines(L, _tIndex);
                 { var sc = Supernovae(g, _tIndex == _near); int going = 0; foreach (var sn in sc.Events) { double yrs = _simYears - sn.T; if (yrs >= 0 && yrs * 365.25 < 150) going++; } L.Add("supernovae: about " + (SnRate(g) * 100).ToString("0.#") + " a century here" + (going > 0 ? "; " + going + " going now" : "; none going now")); }
                 if (_darkMatter > 0) { L.Add("mass: about " + (1e11 / (1 - _darkMatter)).ToString("0.#E+0") + " solar masses, " + (_darkMatter * 100).ToString("0") + "% of it dark matter"); L.Add("its stars orbit at a flat " + _rimSpeed.ToString("0") + " km/s out to its rim, held by the dark halo (without it they would slow outward like planets)"); }
             }

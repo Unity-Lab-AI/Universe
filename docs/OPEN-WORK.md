@@ -95,7 +95,7 @@ Date: 2026-11-30.
 
 15. **HIGH · `PlanetTerrain.cs` 740-750 · rivers are noise lines ("thin winding channels" from `Fbm`) that do not run downhill.**
    - Words: (no quote on the item itself; its section's words) "anything wells like river lake ocean currents and tempatures"
-   - Status: PARTLY — remains: "the rain by the climate" (the small streams since built, TODO:361)
+   - Status: BUILT-WAITS-TEST — the rain by the climate built 2026-11-30 (Drainage.Rain: wet at the equator and near 60 degrees, dry near 30 and at the poles); the small streams since built
    - Code: src/gen/Drainage.cs:1
    - Source: docs/TODO.md:340
 

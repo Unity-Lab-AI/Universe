@@ -1,7 +1,8 @@
 // Universe · gen · where a world's water goes: its rain running downhill to the sea, made once for the world. Points spread evenly
 // over its sphere (a Fibonacci lattice), each with its height from the world's own ground; every basin filled to the height it
 // spills at (a priority flood: what fills is a lake); each point draining to the neighbour its water runs to; the rain gathered
-// down every path (each point its share of rain), so the rivers are where the gathered water is, as wide as the root of it
+// down every path (each point its share of rain, by its climate's belt: wet at the equator and near 60 degrees, dry near 30 and at
+// the poles), so the rivers are where the gathered water is, as wide as the root of it
 // (hydraulic geometry: width as the square root of the flow).
 using System;
 using System.Collections.Generic;
@@ -51,10 +52,18 @@ namespace Universe.Gen
                 }
             }
             // the rain gathered: each land point its share, passed down its path, from the highest down
-            for (int i = 0; i < n; i++) _acc[i] = _h[i] > 0 ? 1 : 0;
+            for (int i = 0; i < n; i++) _acc[i] = _h[i] > 0 ? Rain(_y[i]) : 0;   // (each point's rain by its climate's belt: the rivers big where it rains, few where it is dry)
             for (int q = order.Count - 1; q >= 0; q--) { int c = order[q]; if (_to[c] >= 0 && _h[c] > 0) _acc[_to[c]] += _acc[c]; }
         }
 
+        /// <summary>How much rain falls at a latitude (its sine), against the mean: the three circulation cells' belts, as the climate
+        /// zones have them: air rising and raining within about 10 degrees of the equator (2.6 times the mean) and round 60 (1.6), sinking
+        /// and dry round 30 (a third) and at the poles (a half); Earth's measured zonal means have this shape.</summary>
+        public static double Rain(double sinLat)
+        {
+            double d = Math.Abs(Math.Asin(Math.Max(-1, Math.Min(1, sinLat)))) * 180 / Math.PI;
+            return (0.25 + 1.65 * Math.Exp(-d * d / 120.0) + 0.95 * Math.Exp(-(d - 58) * (d - 58) / 180.0) + 0.1 * Math.Exp(-(d - 90) * (d - 90) / 300.0)) / 0.739;   // (over the whole sphere its mean is one: the world's rain the same, only moved to its belts)
+        }
         private static int Bucket(double x, double y, double z)
         {
             int la = (int)((Math.Asin(Math.Max(-1, Math.Min(1, y))) / Math.PI + 0.5) * BLat), lo = (int)((Math.Atan2(z, x) / (2 * Math.PI) + 0.5) * BLon);

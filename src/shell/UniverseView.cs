@@ -188,7 +188,7 @@ namespace Universe.Shell
         {
             if (_bodiesPerStar >= 0) return _bodiesPerStar; if (_kinds == null || _kinds.Count == 0) return _bodiesPerStar = 10;
             double sum = 0; int n = 0;
-            for (int k = 0; k < 24; k++) { try { var sy = SpaceGen.System(_content, _kinds[(k * 7) % _kinds.Count], 0x9E3779B97F4A7C15UL * (ulong)(k + 1)); sum += sy.Bodies.Count; n++; } catch { } }
+            for (int k = 0; k < 24; k++) { try { var sy = SpaceGen.System(_content, _kinds[(k * 7) % _kinds.Count], 0x9E3779B97F4A7C15UL * (ulong)(k + 1)); sum += sy.Bodies.Count; n++; } catch (Exception ex) { if (k == 0 || n == 0) Universe.Program.WriteLog("a sample star system would not make (broken content?): " + ex.GetType().Name + ": " + ex.Message + " · at " + Universe.Platform.Scenes.FirstFrame(ex)); } }   // (never silent: broken content says so in the log)
             return _bodiesPerStar = n > 0 ? sum / n : 10;
         }
         // the body the tour is at, for a caption: its kind and its own minerals (an S-type asteroid: forsterite 31%, enstatite 24%...),

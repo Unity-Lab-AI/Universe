@@ -480,7 +480,7 @@ namespace Universe.Shell
                         // a pick that finds nothing yet (the stars round you, the star's worlds still being made) tries again each
                         // frame for up to twenty seconds, never going on with nothing chosen (every later stop would be lost)
                         int k0 = _tKind, i0 = _tIndex, p0 = _matter.PickCount; double x0 = _tx; TourPick(st.Target, st);
-                        bool got = st.Target == "none" || (st.Target == "planet" && _tKind == 2 && _system != null) || (st.Target == "land" && _tKind == 3) || (_tKind >= 0 && (_tKind != k0 || _tIndex != i0 || _tx != x0)) || _matter.PickCount != p0;
+                        bool got = st.Target == "none" || (st.Target == "planet" && _tKind == 2 && _system != null) || ((st.Target == "land" || st.Target == "aurora") && _tKind == 3) || (_tKind >= 0 && (_tKind != k0 || _tIndex != i0 || _tx != x0)) || _matter.PickCount != p0;
                         // while it looks (what it wants still being made round you, or none there at all) it never sits still: it looks
                         // round slowly, eased in, and goes on after a few seconds at most
                         if (!got && _ground == null) TourTurn(4 * _shotDir * Math.PI / 180 * dt * Math.Min(1, _tourT / 1.5), 0);   // (out in space only: by a world, among its stones and grains, it holds still)
@@ -684,6 +684,12 @@ namespace Universe.Shell
                                 double vx = ux * ca + (e1x * ct + e2x * st2) * sa, vy = uy * ca + (e1y * ct + e2y * st2) * sa, vz = uz * ca + (e1z * ct + e2z * st2) * sa;
                                 if (dry(vx, vy, vz)) { _tKind = 3; _tx = vx; _ty = vy; _tz = vz; _tName = "land"; found = true; }
                             }
+                    }
+                    break;
+                case "aurora":
+                    {
+                        // the spot on the ground under the auroras' ring, deepest in the night (none on a world with no field)
+                        double ax, ay, az; if (AuroraSpot(out ax, out ay, out az)) { _tKind = 3; _tx = ax; _ty = ay; _tz = az; _tName = "under the auroras"; }
                     }
                     break;
                 case "wet-planet":

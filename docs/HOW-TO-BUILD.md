@@ -74,7 +74,7 @@ Every warning is an error (`/warnaserror+`), so a build that finishes is clean.
 | `--shots S` | Saves a PNG of the view every S seconds |
 | `--native` | Opens at your screen's full resolution (every timed check, `--smoke`, `--shot` and `--shots`, opens so already) |
 | `--small` | A timed check in a small window out of the way, instead of full size |
-| `--clip-frames <clip> <folder> [seconds]` | Pictures from a recorded clip, no window: one PNG every so many seconds (30 if not said) of a .cdf97w or .cdf97w.webm, then it exits; a clip of the universe itself is read from its VP9 track's key frames by our own VP9 reading (`src/render/Vp9Read.cs`) |
+| `--clip-frames <clip> <folder> [seconds]` | Pictures from a recorded clip, no window: one PNG every so many seconds (30 if not said) of a .cdf97w or .cdf97w.webm, then it exits; a clip of the universe itself is read from its VP9 track, every frame in order (key frames and the change frames between), by our own VP9 reading (`src/render/Vp9Read.cs`) |
 | `--ui-test` | Shows a line of live text and an image in the widgets (draggable), and puts the 2D layer in screenshots: a check of the widgets |
 | `--world --ground` | A test flight down to a world's ground (content/tours/ground.unt): a galaxy, a star, its first rocky world with seas and land, a spot of dry land, down to about 300 m over it and held there (arrives in about 80 s); with `--shot` and `--smoke` for pictures, `--seed` for the same world each run |
 

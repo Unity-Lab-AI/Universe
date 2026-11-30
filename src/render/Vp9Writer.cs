@@ -112,7 +112,7 @@ namespace Universe.Render
         private readonly short[] _mvR, _mvC, _lastR, _lastC; private readonly byte[] _mode;
         // the frame and the frame before, a quarter each way (each the mean of 4 x 4 pixels): the search's first, coarse look
         private byte[] _qs, _qr; private int _qw, _qh;
-        const int ZeroMv = 12, NewMv = 13, NearestMv = 10, NearMv = 11;
+        internal const int ZeroMv = 12, NewMv = 13, NearestMv = 10, NearMv = 11;
         // how busy the picture is in each 8 x 8 (its luma's variance): a block stays whole, one transform its size, only where none of
         // its 8 x 8s is busier than the quantiser can carry smoothly
         private readonly float[] _busy; private readonly byte[] _txs, _msz;              // (and each 8 x 8's transform size, for the next block's context)
@@ -660,13 +660,15 @@ namespace Universe.Render
             // find_mv_refs and find_best_ref_mvs (sections 6.5.1, 6.5.12) as the decoder runs them, for a frame whose every block is
             // inter, of the last frame, with no older frame's motion in play: the candidates are the blocks around (inside the tile),
             // the first two counted for the context; then each clamped as the decoder clamps it
-            void FindRefs(int r, int c, int bsl, out int nr0, out int nc0, out int nr1, out int nc1, out int ctx)
+            void FindRefs(int r, int c, int bsl, out int nr0, out int nc0, out int nr1, out int nc1, out int ctx) { FindRefsIn(_v, _c0, _c1, r, c, bsl, out nr0, out nc0, out nr1, out nc1, out ctx); }
+            // (the same for the reading of a change frame: Vp9Read's tile, in the frame it is reading)
+            internal static void FindRefsIn(Vp9Writer v, int c0, int c1, int r, int c, int bsl, out int nr0, out int nc0, out int nr1, out int nc1, out int ctx)
             {
-                var v = _v; var t = MvRefBlocks[bsl]; int count = 0, counter = 0; nr0 = nc0 = nr1 = nc1 = 0;
+                var t = MvRefBlocks[bsl]; int count = 0, counter = 0; nr0 = nc0 = nr1 = nc1 = 0;
                 for (int i = 0; i < 8; i++)
                 {
                     int cr = r + t[i * 2], cc = c + t[i * 2 + 1];
-                    if (cr < 0 || cr >= v._miRows || cc < _c0 || cc >= _c1) continue;
+                    if (cr < 0 || cr >= v._miRows || cc < c0 || cc >= c1) continue;
                     int g = cr * v._miCols + cc;
                     if (i < 2) counter += Mode2Counter[v._mode[g]];
                     if (count >= 2) continue;
@@ -827,12 +829,12 @@ namespace Universe.Render
                 if (dr != 0) PutMvPart(dr, 0);
                 if (dc != 0) PutMvPart(dc, 1);
             }
-            static readonly byte[][] MvClassProbs = { new byte[] { 224, 144, 192, 168, 192, 176, 192, 198, 198, 245 }, new byte[] { 216, 128, 176, 160, 176, 176, 192, 198, 198, 208 } };
-            static readonly byte[] MvClass0Bit = { 216, 208 };
-            static readonly byte[][][] MvClass0Fr = { new[] { new byte[] { 128, 128, 64 }, new byte[] { 96, 112, 64 } }, new[] { new byte[] { 128, 128, 64 }, new byte[] { 96, 112, 64 } } };
-            static readonly byte[][] MvFr = { new byte[] { 64, 96, 64 }, new byte[] { 64, 96, 64 } };
-            static readonly byte[] MvBitsP = { 136, 140, 148, 160, 176, 192, 224, 234, 234, 240 };
-            static readonly int[] MvClassTree = { 0, 2, -1, 4, 6, 8, -2, -3, 10, 12, -4, -5, -6, 14, 16, 18, -7, -8, -9, -10 };
+            internal static readonly byte[][] MvClassProbs = { new byte[] { 224, 144, 192, 168, 192, 176, 192, 198, 198, 245 }, new byte[] { 216, 128, 176, 160, 176, 176, 192, 198, 198, 208 } };
+            internal static readonly byte[] MvClass0Bit = { 216, 208 };
+            internal static readonly byte[][][] MvClass0Fr = { new[] { new byte[] { 128, 128, 64 }, new byte[] { 96, 112, 64 } }, new[] { new byte[] { 128, 128, 64 }, new byte[] { 96, 112, 64 } } };
+            internal static readonly byte[][] MvFr = { new byte[] { 64, 96, 64 }, new byte[] { 64, 96, 64 } };
+            internal static readonly byte[] MvBitsP = { 136, 140, 148, 160, 176, 192, 224, 234, 234, 240 };
+            internal static readonly int[] MvClassTree = { 0, 2, -1, 4, 6, 8, -2, -3, 10, 12, -4, -5, -6, 14, 16, 18, -7, -8, -9, -10 };
             static readonly int[][] ClassPath = MakeClassPaths();
             static int[][] MakeClassPaths() { var p = new int[11][]; for (int t = 0; t < 11; t++) { var l = new List<int>(); FindIn(MvClassTree, 0, t, l); p[t] = l.ToArray(); } return p; }
             static bool FindIn(int[] tree, int n, int v, List<int> path)

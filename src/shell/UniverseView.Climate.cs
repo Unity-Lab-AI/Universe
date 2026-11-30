@@ -343,6 +343,30 @@ namespace Universe.Shell
             if (_wPlates != null && _wPlates.Recent.Count > 0) L.Add("lately: " + _wPlates.Recent[_wPlates.Recent.Count - 1].What);
             if (_wImpacts != null && _wImpacts.Total > 0) L.Add("struck " + _wImpacts.Total.ToString("N0") + " times by a stadium-sized rock or bigger; the last: " + _wImpacts.Last + (_wImpacts.DarkYearsLeft > 0 ? "; its sky darkened by the dust for " + Years(_wImpacts.DarkYearsLeft) + " more" : ""));
         }
+        // ── the climate zone at a place (Koppen's groups, worked out): the warmest and coldest months from its year's mean and its
+        // season (as NowK has them, at its height); whether its air is wet or dry from the world's three circulation cells, air rising
+        // and raining within about 10 degrees of the equator and round 60, sinking and dry round 30 and at the poles (Hadley, Ferrel and
+        // polar), their belts kept to their latitudes; no seas or no air, no rain at all; as content/climate.unt's zones and rain belts say ──
+        private string ClimateZone(int i, double latRad, double heightKm)
+        {
+            var tk = WorldKind(i); if (!tk.Solid) return null;
+            if (tk.AirBar <= 0 || tk.Tau <= 0) return "none: no air to carry weather";
+            double mean = WorldMeanK(i), tilt = TiltDeg(i) * Math.PI / 180, eff = Math.Min(tilt, Math.PI - tilt), la = Math.Abs(latRad); bool air = true;
+            double summer = Climate.SurfaceK(mean, Math.Max(0, la - eff), air), winter = Climate.SurfaceK(mean, Math.Min(Math.PI / 2, la + eff), air);
+            double here = Climate.SurfaceK(mean, latRad, air) - HeightCoolingK(i, heightKm), half = 0.6 * 0.5 * Math.Abs(summer - winter);
+            double warm = here + half - 273.15, cold = here - half - 273.15, avg = here - 273.15;   // (the warmest and coldest months, Celsius)
+            if (warm < 0) return "ice cap (Koppen EF): no month above freezing";
+            if (warm < 10) return "tundra (Koppen ET): no month above 10 C";
+            if (!tk.Water) return "desert (Koppen BW): no seas to feed its rain";
+            if (heightKm > 2.5) return "highland: colder and wetter the higher it is";   // (content/climate.unt @zone highland)
+            double deg = la * 180 / Math.PI;
+            bool dry = deg > 18 && deg < 35, edge = dry && (deg < 22 || deg > 31);    // (the sinking air of the Hadley cells: desert at its heart, steppe at its edges)
+            if (dry) return (edge ? "steppe (Koppen BS" : "desert (Koppen BW") + (avg >= 18 ? "h): hot and dry" : "k): cold and dry");
+            if (cold >= 18) return deg < 10 ? "tropical rainforest (Koppen Af): hot, rain all year" : "tropical savanna (Koppen Aw): hot, a dry season";
+            string summerWord = warm >= 22 ? "a hot summer" : "a warm summer";
+            if (cold > 0) return "temperate (Koppen C" + (warm >= 22 ? "fa" : "fb") + "): mild winters, " + summerWord;
+            return "continental (Koppen D" + (warm >= 22 ? "fa" : warm >= 10 ? "fb" : "fc") + "): cold winters, " + summerWord;
+        }
         // ── the day and the season where you are ──
         // its day's swing: from its noon point (root 2 times its star-only temperature) to a night near three tenths of it with no air
         // (the Moon's 390 and 100 K), shrunk by its air's radiative time (cp P / (4 g sigma T^3), Earth about 22 days) against its day:

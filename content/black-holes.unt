@@ -41,6 +41,7 @@ where: the centers of the biggest galaxies, often in galaxy clusters
 name: Primordial black hole
 real: hypothetical
 made-by: dense spots in the very early universe, just after the Big Bang
+mass-sol: 1e-6..30
 says: never confirmed; could come in any size
 
 @blackhole spinning

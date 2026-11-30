@@ -67,6 +67,26 @@ eating-share: 0
 colour: 0.9 0.55 0.3
 says: what is left of a star of more than about twenty solar masses; it may still feed on a companion
 
+@place primordial-black-hole
+# HYPOTHETICAL: never found. Black holes that may have formed from the densest spots in the first second after the Big Bang,
+#   of any mass from a mountain's to tens of the Sun's; if they exist at all they are few (the microlensing surveys and the
+#   gravitational waves rule out most of dark matter being made of them). Made very rare here, among a galaxy's stars and in
+#   its halo, quiet (nothing to feed on), each its own mass in the range.
+feeding-share: 0
+jets-share: 0
+name: A primordial black hole (hypothetical)
+where: galaxy
+per-cubic-ly: 1e-7
+entry: blackhole primordial
+size-km: 2e4
+disc-rs: 3..10
+feeding-eddington: 0
+inner-orbit-seconds: 5
+swarm-stars: 0
+eating-share: 0
+colour: 0.6 0.5 0.7
+says: hypothetical, never confirmed: a black hole from the Big Bang itself, not from a dying star
+
 @place neutron-star
 name: A neutron star
 where: galaxy

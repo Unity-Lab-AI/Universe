@@ -116,6 +116,13 @@ namespace Universe.Shell
                     string hub = t.Contains("elliptical") || t == "cd" ? "E" + (g.Seed % 8) : t.Contains("lenticular") ? "S0" : t.Contains("barred") ? "SB" + sp[sub] : t.Contains("spiral") || t.Contains("grand") || t.Contains("flocculent") ? "S" + sp[sub] : t.Contains("irregular") || t.Contains("magellanic") ? "Irr" : t.Contains("ring") ? "ring (a collision's)" : "peculiar";
                     bool gasRich = hub.StartsWith("S") && hub != "S0" || hub == "Irr" || t.Contains("starburst") || t.Contains("green-pea") || t.Contains("blue-compact");
                     L.Add("Hubble stage: " + hub + (gasRich ? "; gas-rich: young blue stars still being born in its " + (hub == "Irr" ? "clumps" : "arms") + ", old red ones in its bulge" : "; gas-poor: old red stars, few or none being born"));
+                    {
+                        // its neighbours: the galaxies within about a megaparsec of it (a hundred thousand light-years a unit: 33 units), not
+                        // counting its own satellites close round it: none or one, alone or a pair; a few to fifty, a group (as our Local
+                        // Group); more, a cluster (as Virgo's thousand and more)
+                        int nb = 0; foreach (var o in _galaxies) { if (ReferenceEquals(o, g)) continue; double ddx = o.X - g.X, ddy = o.Y - g.Y, ddz = o.Z - g.Z, dd = Math.Sqrt(ddx * ddx + ddy * ddy + ddz * ddz); if (dd > 4 * g.Scale && dd < 33) nb++; }
+                        L.Add("its neighbours: " + nb + " galaxies within a megaparsec: " + (nb == 0 ? "alone, a field galaxy" : nb == 1 ? "one of a pair" : nb <= 50 ? "one of a group, as ours is of the Local Group" : "in a cluster"));
+                    }
                     double stars = 1e11 * Math.Pow(Math.Max(0.05, g.Scale), 2.5); L.Add("stars: about " + (stars >= 1e9 ? (stars / 1e9).ToString(stars >= 1e10 ? "N0" : "0.#") + " billion" : (stars / 1e6).ToString("N0") + " million"));
                 } L.Add("distance: " + Units.Describe(dist)); ExpansionLines(L, dist); CollisionLines(L, _tIndex);
                 { var sc = Supernovae(g, _tIndex == _near); int going = 0; foreach (var sn in sc.Events) { double yrs = _simYears - sn.T; if (yrs >= 0 && yrs * 365.25 < 150) going++; } L.Add("supernovae: about " + (SnRate(g) * 100).ToString("0.#") + " a century here" + (going > 0 ? "; " + going + " going now" : "; none going now")); }

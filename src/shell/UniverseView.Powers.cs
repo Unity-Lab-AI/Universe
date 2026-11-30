@@ -46,7 +46,7 @@ namespace Universe.Shell
         private void HearPowers()
         {
             if (_fxHeard) return; _fxHeard = true;
-            World.Events.Hear("power.applied", e => AddFx(FxKind(e.Args[0].S), e.Args[1].Id, e.Args[2].D, e.Args[3].D, e.Args[4].D, e.Args[5].L, e.Args[6].L));
+            World.Events.Hear("power.applied", e => { _lastPower = (e.Args[0].S ?? "").ToLowerInvariant(); }); World.Events.Hear("power.applied", e => AddFx(FxKind(e.Args[0].S), e.Args[1].Id, e.Args[2].D, e.Args[3].D, e.Args[4].D, e.Args[5].L, e.Args[6].L));
             World.Events.Hear("harvest.reaped", e => { if (e.Args.Length >= 6) AddFx("reap", e.Args[0].Id, e.Args[1].D, e.Args[2].D, e.Args[3].D, e.Args[4].L, e.Args[5].L); });
             World.Events.Hear("life.sparked.at", e => { if (e.Args.Length >= 4) AddFx("spark", e.Args[0].Id, e.Args[1].D, e.Args[2].D, e.Args[3].D, 2, 8); });
         }
@@ -57,6 +57,24 @@ namespace Universe.Shell
             var f = new PowerFx { Kind = kind, Frame = frame, X = x / l, Y = y / l, Z = z / l, Rkm = 0.5 * Math.Pow(2, a - 1), Str = s / 10, T0 = _lastDrawTime, Seed = ++_fxSeed };
             f.Life = kind == "lightning" ? 5 : kind == "storm" ? 12 : kind == "reap" ? 8 : kind == "spark" ? 4 : kind == "fire" ? 10 : 8;   // (long enough to be seen from the height a god plays at)
             _powFx.Add(f); if (_powFx.Count > 40) _powFx.RemoveAt(0);
+            ShapeGround(frame, f.X, f.Y, f.Z, f.Rkm, f.Str);
+        }
+        // the land powers' lasting mark on the world itself (the engine's side of the powers): raised land a dome, lowered land a basin,
+        // a volcano its cone and crater, an island land raised out of its sea, a sinkhole a steep pit, a quake a low scarp; by the power's
+        // reach and strength, kept with the world's craters (src/sim/PlanetImpacts.cs Shape) so it saves, the ground made again at once
+        private string _lastPower = "";
+        private void ShapeGround(ulong frame, double x, double y, double z, double rkm, double str)
+        {
+            if (_wWorld == null || _wBody == null || frame != _wBody.Id || _ground == null || !_ground.Solid) return;
+            string p = _lastPower; int k = 0; double hk = Math.Min(8, rkm * 0.12 * (0.3 + str));   // (about a tenth of its reach high at full strength, 8 km at most)
+            if (p.Contains("raise-land") || p.Contains("continental")) k = 1;
+            else if (p.Contains("lower-land")) k = 2;
+            else if (p.Contains("volcano")) k = 3;
+            else if (p.Contains("island")) { k = 1; hk = Math.Max(hk, Math.Max(0, -_ground.GroundAt(x, y, z)) + 0.3 + 0.5 * str); }   // (out of the sea: its top above the water)
+            else if (p.Contains("sinkhole")) { k = 4; rkm = Math.Max(0.05, rkm * 0.2); hk = Math.Min(2, rkm * 0.8); }
+            else if (p.Contains("earthquake")) { k = 2; hk = Math.Min(0.3, 0.02 + 0.03 * str); }   // (a quake: a low scarp where the ground dropped)
+            if (k == 0) return;
+            _wWorld.Impacts.Shape(x, y, z, rkm, k, hk);
         }
 
         private static double Fh(int seed, int k, int j) { return DetMath.Hash01(DetMath.Hash((ulong)seed, (ulong)k, 0xF7UL), (ulong)j); }

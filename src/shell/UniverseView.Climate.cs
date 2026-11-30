@@ -247,7 +247,7 @@ namespace Universe.Shell
         // ── the inside of the world you are at, at work (src/sim/PlanetCore.cs, PlanetPlates.cs, the same as Universe's worlds): its
         // heat, plates or a stagnant lid, its core and magnetic field (flipping now and then), its volcanoes, its plates' edges and their
         // quakes and eruptions, all running with the game's time; the world taken as old as ours, 4.5 billion years, at the start ──
-        private object _coverFor; private int _coverVersion = int.MinValue;
+        private object _coverFor; private int _coverVersion = int.MinValue; private int _wShapeVersion;
         private Universe.Sim.PlanetImpacts _wImpacts; private int _wCraters; private object _iceFor; private double _iceAt = -1e9; private Universe.Sim.PlanetCore _wCore; private Universe.Sim.PlanetPlates _wPlates; private object _driftFor; private double _driftAt; private int _wFor = int.MinValue; private SpaceGen.StarSystem _wSys;
         private const double WorldAgeAtStart = 4.5e9;
         private void WorldInside()
@@ -315,10 +315,11 @@ namespace Universe.Shell
             {
                 // the strikes on it with time (src/sim/PlanetImpacts.cs, as on Universe's worlds, no life here to harm), each great one's crater
                 // put into its ground (8 km and up), the ground remade when they change, at most every five seconds watched
-                int big = 0; foreach (var c in _wImpacts.Craters) if (c[3] >= 8) big++;
-                if (big != _wCraters && GroundMayChange(8, _iceAt))
+                int big = 0; foreach (var c in _wImpacts.Craters) if (c[3] >= 8 || c.Length >= 6) big++;
+                bool shaped = _wImpacts.Version != _wShapeVersion && _wImpacts.Craters.Exists(c => c.Length >= 6);   // (a power's shaping shows at once, never held back five seconds)
+                if ((big != _wCraters || shaped) && (shaped || GroundMayChange(8, _iceAt)))
                 {
-                    _wCraters = big; _iceAt = _lastDrawTime; var nc = new List<double[]>(); foreach (var c in _wImpacts.Craters) if (c[3] >= 8) nc.Add(c);
+                    _wShapeVersion = _wImpacts.Version; _wCraters = big; _iceAt = _lastDrawTime; var nc = new List<double[]>(); foreach (var c in _wImpacts.Craters) if (c[3] >= 8 || c.Length >= 6) nc.Add(c);
                     _ground.Craters = nc; _ground.BakeChanges(); System.Threading.Interlocked.Increment(ref _ground.Generation);
                 }
             }

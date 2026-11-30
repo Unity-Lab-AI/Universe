@@ -530,6 +530,22 @@ namespace Universe.Gen
             return a * (1 - fy) + b * fy;
         }
 
+        // a shaping of the ground (a power's mark, kept with the craters: c[4] its kind, c[5] its height in km) at t, the distance from
+        // its middle in its own reaches: 1 a dome of raised land, 2 a basin of lowered land, 3 a volcano's cone with its crater at the top,
+        // 4 a pit with steep walls; all smooth to nothing within a reach and a half
+        private static double ShapeAt(double[] c, double t)
+        {
+            double hk = c[5]; int kind = (int)c[4];
+            double dome = t < 1.5 ? Math.Pow(Math.Max(0, 1 - t * t / 2.25), 2) : 0;
+            switch (kind)
+            {
+                case 1: return hk * dome;
+                case 2: return -hk * dome;
+                case 3: { double cone = Math.Max(0, 1 - t / 1.4); return hk * cone * cone * (3 - 2 * cone) - (t < 0.18 ? hk * 0.25 * (1 - t / 0.18) : 0); }
+                case 4: { double w = t < 0.6 ? 1 : t < 0.8 ? 1 - (t - 0.6) / 0.2 : 0; return -hk * w * w * (3 - 2 * w); }
+                default: return 0;
+            }
+        }
         // the craters' shape at a spot, as the change field stores it
         private double CraterAt(double x, double y, double z)
         {
@@ -541,6 +557,7 @@ namespace Universe.Gen
                 double d = (1 - (x * c[0] + y * c[1] + z * c[2])) * 2;
                 double rad = c[3] / Radius; if (d > rad * rad * 9) continue;
                 double t = Math.Sqrt(d) / rad;
+                if (c.Length >= 6) { h += ShapeAt(c, t); continue; }                    // (a shaping, not a crater: a power's mark)
                 double depth = Math.Min(4, 0.3 + c[3] * 0.025);
                 double bowl = t < 0.6 ? 1 : 1 - (t - 0.6) / 0.4 * ((t - 0.6) / 0.4);
                 h += t < 1 ? -depth * Math.Max(0, bowl) + depth * 0.15 * t * t : depth * 0.15 * Math.Exp(-(t - 1) * 3);
@@ -565,6 +582,7 @@ namespace Universe.Gen
                 double d = (1 - (x * c[0] + y * c[1] + z * c[2])) * 2;                 // about the squared angle apart
                 double rad = c[3] / Radius; if (d > rad * rad * 9) continue;
                 double t = Math.Sqrt(d) / rad;                                          // 0 at the middle, 1 at the rim
+                if (c.Length >= 6) { h += ShapeAt(c, t); continue; }                    // (a shaping, not a crater: a power's mark)
                 double depth = Math.Min(4, 0.3 + c[3] * 0.025);                       // real big craters are shallow: a few km deep at most, flat-floored
                 double bowl = t < 0.6 ? 1 : 1 - (t - 0.6) / 0.4 * ((t - 0.6) / 0.4);       // a flat floor, then walls rising to the rim
                 h += t < 1 ? -depth * Math.Max(0, bowl) + depth * 0.15 * t * t : depth * 0.15 * Math.Exp(-(t - 1) * 3);   // floor, walls, a low rim fading into the land

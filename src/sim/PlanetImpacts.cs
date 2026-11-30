@@ -25,6 +25,16 @@ namespace Universe.Sim
         private double _age = -1;
 
         public PlanetImpacts(ulong seed) { _rng = new Rng(seed ^ 0x1A9AC7UL); }
+        /// <summary>Changes whenever its marks on the ground change (a crater, a shaping): the ground is made again.</summary>
+        public int Version;
+        /// <summary>The ground shaped at a spot (a power cast there): its unit direction, its reach (km), its kind (1 raised, 2 lowered, 3 a
+        /// cone with its crater, 4 a pit) and its height (km). Kept with the craters, saved with them, so it lasts.</summary>
+        public void Shape(double x, double y, double z, double radiusKm, int kind, double heightKm)
+        {
+            double l = System.Math.Sqrt(x * x + y * y + z * z); if (l <= 0 || radiusKm <= 0) return;
+            Craters.Add(new double[] { x / l, y / l, z / l, radiusKm, kind, heightKm }); Version++;
+            if (Craters.Count > 200) Craters.RemoveAt(0);                                // (the oldest worn away first)
+        }
 
         /// <summary>How many times more rock is flying about than today: high while the system is young.</summary>
         public static double Bombardment(double age) { return 1 + 300 * Universe.Core.DetMath.Exp(-age / 1.5e8); }
@@ -59,6 +69,7 @@ namespace Universe.Sim
         /// as any hit of that size; where on the world, from the rock's own seed.</summary>
         public void Hit(double km, double kms, IWorldLife life)
         {
+            Version++;
             int sz = km >= 500 ? 8 : km >= 10 ? 7 : km >= 1 ? 6 : km >= 0.15 ? 5 : km >= 0.05 ? 4 : 3;
             if (sz >= 4) Total++;
             Harm(sz, life); Biggest = Math.Max(Biggest, sz);

@@ -13,6 +13,17 @@ to-radii: 3
 seconds: 4
 caption: Into it, among its stars
 
+@stop near
+do: pick
+target: star
+caption: A star near you
+
+@stop to-near
+do: shot
+to-radii: 20000
+seconds: 5
+caption: Among the stars round it
+
 @stop bin
 do: pick
 target: star-binary

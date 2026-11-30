@@ -1079,6 +1079,9 @@ namespace Universe.Gen
         }
 
         /// <summary>How cloudy the sky is (0..1) straight above a unit direction (in the clouds' own turning frame).</summary>
+        /// <summary>The world's live weather on its clouds (set by its simulation: src/sim/WeatherField.cs, read from its wavelet equations):
+        /// a shift of the cloud field at a spot, more where it rains or lies in fog, less where it is dry.</summary>
+        public Func<double, double, double, double> CloudWeather;
         public double CloudCover(double x, double y, double z)
         {
             if (!HasClouds) return 0;
@@ -1091,6 +1094,7 @@ namespace Universe.Gen
             double c = Fbm(x, y, z, _seed + 500u, 2.4, 7) + 0.1 * Math.Cos(y * 7);
             if (Shell) c -= 0.1;                                     // shells: scattered clouds, so the land shows
             c += _tk.CloudShift;                                     // more cloud or less, by its kind (terrain.unt)
+            var cw = CloudWeather; if (cw != null) c += cw(x, y, z);  // (its live weather: more cloud where it rains and fogs, less where it is dry)
             if (_tk.Locked) { double day = x * StarDir[0] + y * StarDir[1] + z * StarDir[2]; c += 0.25 * Smooth(-0.3, 0.3, day) - 0.18; }
             return Smooth(0.54, 0.7, c);
         }

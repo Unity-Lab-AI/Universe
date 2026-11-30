@@ -200,6 +200,7 @@ namespace Universe.Shell
                 bool here = _ground != null && _planet == _tIndex;
                 foreach (var m in MakeUp(b, here ? _ground.HasWater : PlanetTerrain.TerrainKind(b.Terrain).Water)) L.Add(m);
                 WorldGravityLines(L, b, here ? _ground.HasWater : PlanetTerrain.TerrainKind(b.Terrain).Water);
+                SpaceFieldLine(L, b.Giant ? "giant-atmosphere" : (b.Terrain ?? "").Contains("ice") || (b.Terrain ?? "").Contains("snow") ? "ice-field" : !PlanetTerrain.TerrainKind(b.Terrain).Water && b.Parent >= 0 ? "regolith" : null);   // (what it gives, by what it is made of)
                 if (b.Giant && _system != null)
                 {
                     // its clouds by its temperature (Sudarsky's classes): ammonia below about 150 K, water to about 350 K, none clear above
@@ -241,11 +242,13 @@ namespace Universe.Shell
                 else if (fk == 4) { L.Add("a shell of gas puffed off by a dying star"); L.Add("the star's hot core, a white dwarf, lights it"); L.Add("it fades in some tens of thousands of years"); }
                 else if (fk == 5) { L.Add("the expanding shell of an exploded star"); L.Add("hot gas, still racing outward"); L.Add("it seeds space with heavy elements"); }
                 else { L.Add("a cold cloud of dust and molecules"); L.Add("dark: it hides the stars behind it"); L.Add("stars are being born deep inside"); }
+                if (fk >= 2) SpaceFieldLine(L, "nebula-gas");
                 L.Add("distance: " + Units.Describe(dist));
             }
             else if (_tKind == 6 && _tIndex >= 0 && _tIndex < _extras.Count)
             {
                 var exk = _extras[_tIndex]; foreach (var ln in exk.Lines) L.Add(ln);
+                { string nm = ((exk.Pl != null ? exk.Pl.Name : "") + " " + string.Join(" ", exk.Lines)).ToLowerInvariant(); SpaceFieldLine(L, exk.Hole ? (exk.Spin > 0.5 ? "black-hole-energy" : null) : nm.Contains("comet") || nm.Contains("kuiper") || nm.Contains("icy") ? "ice-field" : nm.Contains("m-type") || nm.Contains("metal") || nm.Contains("iron") ? "asteroid-metal" : nm.Contains("c-type") || nm.Contains("carbon") ? "asteroid-carbon" : nm.Contains("asteroid") ? "asteroid-stony" : null); }
                 if (exk.Hole && exk.Feeding > 0)
                 {
                     // what it looks like from here, by the angle between your line of sight and its jets (its spin axis): the unified model of
@@ -351,6 +354,13 @@ namespace Universe.Shell
             if (_spaceScale > 0 && _matter.SpaceKind == 12) return " · your clock here: past the horizon, where no far clock sees it";
             if (f <= 0) return " · your clock here: stopped against far clocks";
             return 1 - f < 1e-7 ? "" : " · your clock here: " + SlowWords(f);
+        }
+        // a space body's resource field (content/resource-fields.unt): what it is and what it gives, by what the body is made of
+        private void SpaceFieldLine(List<string> L, string id)
+        {
+            if (id == null || _content == null) return;
+            foreach (var e in _content.OfKind("resource-fields.unt", "field"))
+                if (e.Id == id) { L.Add("resource: " + e.Name.ToLowerInvariant() + ", giving " + e.Get("gives", "") + (e.Get("real", "yes") == "hypothetical" ? " (hypothetical)" : "")); return; }
         }
     }
 }

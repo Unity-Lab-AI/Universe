@@ -292,6 +292,12 @@ namespace Universe.Shell
                 // life's cover on its ground (the game's: its own colour by how much it covers), the ground made again whenever it changes
                 {
                     var lf = pw.Life; int cvv = lf.CoverVersion;
+                    // what its ground holds by what life has done here (once done, never undone): coal, oil and gas once life has lived (it
+                    // covered ground or grew anywhere), banded iron once it made free oxygen (more than a percent of the air)
+                    {
+                        bool lived = _ground.LifeHasLived || (!(lf is Universe.Sim.NoLife) && cvv > 0), ox = _ground.OxygenMade || (pw.Air != null && pw.Air.O2 > 0.01 && !(lf is Universe.Sim.NoLife));
+                        if (lived != _ground.LifeHasLived || ox != _ground.OxygenMade) { _ground.LifeHasLived = lived; _ground.OxygenMade = ox; System.Threading.Interlocked.Increment(ref _ground.Generation); }
+                    }
                     if (!ReferenceEquals(_coverFor, _ground) || cvv != _coverVersion)
                     {
                         _coverFor = _ground; _coverVersion = cvv;

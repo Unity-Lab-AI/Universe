@@ -748,6 +748,8 @@ namespace Universe.Gen
         public readonly bool ResourceView;
         /// <summary>Coal, oil and gas are made from buried life, so they appear only once life has lived and died on this world.</summary>
         public bool LifeHasLived = false;
+        /// <summary>Banded iron formed only once life made free oxygen (it rusted the iron out of the seas in layers): none before.</summary>
+        public bool OxygenMade = false;
         /// <summary>Whether its crust moves in plates (as Earth's) or is one stagnant lid (as Mars', Venus', Mercury's): plates need a rocky
         /// world big enough to stay hot inside (about 3,000 to 12,000 km in radius) with water to soften its rock. Plate edges and the
         /// fluids they drive make most ore; a stagnant lid has far fewer deposits.</summary>
@@ -913,7 +915,7 @@ namespace Universe.Gen
                 if (latB < 0.32 && h > 0.04 && h < 1.2 && mtn < 0.15) { r = 0.62f; g = 0.26f; b = 0.14f; return FieldIndex("laterite"); }   // red tropical soil
             if (land > 0.25 && mtn < 0.08)
             {
-                if (Spot(x, y, z, 10, 18, 0.6))
+                if (OxygenMade && Spot(x, y, z, 10, 18, 0.6))
                 {
                     double band = Math.Sin(Fbm(x, y, z, _seed + 77u, 300, 3) * 60) * 0.5 + 0.5;            // red and grey stripes
                     if (band > 0.5) { r = 0.55f; g = 0.2f; b = 0.15f; } else { r = 0.4f; g = 0.38f; b = 0.38f; }

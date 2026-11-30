@@ -98,6 +98,13 @@ namespace Universe.Shell
             // star made brighter or dimmer for good (its light on the world times a factor, as the air and the climate feel it)
             if (p.Contains("meteor") || p.Contains("comet"))
                 _wWorld.Impacts.StrikeAt(x, y, z, Math.Min(20, 0.05 * Math.Pow(2, Math.Max(0, s * 6))), p.Contains("comet") ? 50 : 20, _wWorld.Life);   // (a rock of tens of metres at the least, some kilometres at full strength)
+            // moons and orbits nudged: the world's own orbit (orbit-nudge) or its moons' (moon-shift) sped up by a share of its strength, so it
+            // swings out onto a wider, longer orbit, the live gravity carrying it on (src/gen/SystemGravity.cs Nudge)
+            if (_system != null && _system.Live != null && _planet >= 0 && _planet < _system.Bodies.Count)
+            {
+                if (p.Contains("orbit-nudge")) _system.Live.Nudge(_planet, _system.Bodies[_planet].Parent, 0.02 * s);
+                if (p.Contains("moon-shift")) for (int i = 0; i < _system.Bodies.Count; i++) if (_system.Bodies[i].Parent == _planet) _system.Live.Nudge(i, _planet, 0.05 * s);
+            }
             if (air != null && p.Contains("star-brighten")) air.StarFactor = Math.Min(3, air.StarFactor * (1 + 0.05 * s));
             if (air != null && p.Contains("star-dim")) air.StarFactor = Math.Max(0.3, air.StarFactor * (1 - 0.05 * s));
             if (air != null)

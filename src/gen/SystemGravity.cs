@@ -111,6 +111,14 @@ namespace Universe.Gen
         }
         /// <summary>The star's G M, in AU^3 a year^2.</summary>
         public double StarGM { get { return _gm[0]; } }
+        /// <summary>A body's speed changed against what it circles (its planet for a moon, else the star) by a share (0.05: five per cent
+        /// faster, minus slower): its orbit grows or shrinks and stretches as the pulls then carry it (a god's nudge). Body index as in the
+        /// system's list.</summary>
+        public void Nudge(int body, int around, double share)
+        {
+            int i = body + 1, j = around >= 0 ? around + 1 : 0; if (i <= 0 || i >= _n || j >= _n) return;
+            _vx[i] = _vx[j] + (_vx[i] - _vx[j]) * (1 + share); _vy[i] = _vy[j] + (_vy[i] - _vy[j]) * (1 + share); _vz[i] = _vz[j] + (_vz[i] - _vz[j]) * (1 + share);
+        }
         /// <summary>Body i's speed against the star now, km/s.</summary>
         public double SpeedKmS(int i)
         {

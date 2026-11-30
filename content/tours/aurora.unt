@@ -1,0 +1,67 @@
+# Universe content · the auroras: a test flight to see them on a real night side. A galaxy, a star, its first rocky world with
+# seas and land, the spot under its auroras' ring deepest in the night, down to orbit height over it (looking down through the
+# curtains), held; then down to the ground there, looking up at them overhead, held.
+# Run it: Universe.exe --world --tour aurora, with --shot S file.bmp or --shots and --smoke ms.
+
+@stop start
+do: pick
+target: start-galaxy
+caption: A galaxy
+
+@stop open
+do: shot
+to-radii: 3
+seconds: 3
+caption: Closing in on a galaxy
+
+@stop star
+do: pick
+target: star
+caption: A star
+
+@stop to-star
+do: shot
+to-radii: 40
+seconds: 4
+caption: Its system
+
+@stop choose-planet
+do: pick
+target: wet-planet
+caption: A world with seas and land
+
+@stop to-planet
+do: shot
+to-radii: 3
+seconds: 4
+caption: Down to it
+
+@stop choose-aurora
+do: pick
+target: aurora
+caption: Under its auroras, on the night side
+
+@stop to-orbit
+do: zoom
+rate: 1
+until-km: 800
+caption: Down to orbit height over the auroras
+
+@stop above
+do: orbit
+turn: 3
+seconds: 20
+caption: The auroras from above, round its magnetic pole
+
+@stop to-ground
+do: zoom
+rate: 1
+until-km: 0.3
+caption: Down to the ground under them
+
+@stop look-up
+do: look
+tilt: 50
+turn: 2
+seconds: 100000
+caption: The auroras overhead

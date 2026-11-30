@@ -36,7 +36,7 @@ Each change was run and looked at: on screen at 4K, in pictures taken by the pro
 
 ## Open
 
-- Auroras have only been seen with the night-side limit lifted (from orbit); not yet on a real night side, and they may need their colour tuned.
+- Auroras have only been seen with the night-side limit lifted (from orbit); not yet on a real night side, and they may need their colour tuned. `--world --tour aurora` (content/tours/aurora.unt) now flies to the spot under the ring deepest in the night, from orbit height and then from the ground looking up, to see them.
 - `--clip-frames` reads key frames only (about one every 1 to 2 seconds); change frames are not yet read.
 - Frosted glass has been seen over the dark galaxy view, not yet over a bright world's ground.
 - No new binary or deploy with this wrap-up: the last release was stable.

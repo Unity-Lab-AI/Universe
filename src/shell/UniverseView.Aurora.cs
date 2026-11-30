@@ -14,16 +14,38 @@ namespace Universe.Shell
     {
         private StarVertex[] _auroraV = new StarVertex[0]; private UploadBuffer _auroraBuf; private int _auroraCap;
 
+        // the magnetic axis: the spin axis (y) tilted by the world's own angle (about 10 degrees, Earth's), its end swapped by a flip;
+        // and two axes square to it, for going round the ring
+        private void AuroraAxes(out double ax, out double ay, out double az, out double ux, out double uy, out double uz, out double vx, out double vy, out double vz)
+        {
+            ulong seed = (ulong)(_ground.Radius * 1000) * 0x9E3779B97F4A7C15UL; double tilt = (4 + 10 * DetMath.Hash01(seed, 1)) * Math.PI / 180, turn = 2 * Math.PI * DetMath.Hash01(seed, 2);
+            ax = Math.Sin(tilt) * Math.Cos(turn); ay = Math.Cos(tilt); az = Math.Sin(tilt) * Math.Sin(turn); if (!_wCore.FieldNormal) { ax = -ax; ay = -ay; az = -az; }
+            ux = -az; uy = 0; uz = ax; double ul = Math.Sqrt(ux * ux + uz * uz); if (ul < 1e-6) { ux = 1; uz = 0; ul = 1; } ux /= ul; uz /= ul;
+            vx = ay * uz - az * uy; vy = az * ux - ax * uz; vz = ax * uy - ay * ux;
+        }
+        /// <summary>The spot on the ground under the auroras' ring deepest in the night (a unit direction from the world's centre), for
+        /// the tour's "aurora" pick; false on a world with no field (or none open).</summary>
+        private bool AuroraSpot(out double x, out double y, out double z)
+        {
+            x = y = z = 0;
+            if (_ground == null || !_ground.Solid || _wCore == null || _wCore.Field < 0.05 || _ground.StarDir == null) return false;
+            double ax, ay, az, ux, uy, uz, vx, vy, vz; AuroraAxes(out ax, out ay, out az, out ux, out uy, out uz, out vx, out vy, out vz);
+            double sx = _ground.StarDir[0], sy = _ground.StarDir[1], sz = _ground.StarDir[2], best = double.MinValue, so = Math.Sin(0.35), cs = Math.Cos(0.35);
+            for (int pole = 0; pole < 2; pole++)
+                for (int k = 0; k < 360; k++)
+                {
+                    double sgn = pole == 0 ? 1 : -1, a0 = k * Math.PI / 180, ca = Math.Cos(a0), sa = Math.Sin(a0);
+                    double dx = sgn * ax * cs + (ux * ca + vx * sa) * so, dy = sgn * ay * cs + (uy * ca + vy * sa) * so, dz = sgn * az * cs + (uz * ca + vz * sa) * so;
+                    double night = -(dx * sx + dy * sy + dz * sz); if (night > best) { best = night; x = dx; y = dy; z = dz; }
+                }
+            return best > 0;
+        }
+
         private void DrawAurora(Mat4 view, Mat4 proj, double cx, double cy, double cz, int w, int h, double time)
         {
             if (_ground == null || !_ground.Solid || _wCore == null || _wCore.Field < 0.05 || _ground.StarDir == null) return;
             double R = _ground.Radius, field = Math.Min(3, _wCore.Field);
-            // the magnetic axis: the spin axis (y) tilted by the world's own angle (about 10 degrees, Earth's), its end swapped by a flip
-            ulong seed = (ulong)(R * 1000) * 0x9E3779B97F4A7C15UL; double tilt = (4 + 10 * DetMath.Hash01(seed, 1)) * Math.PI / 180, turn = 2 * Math.PI * DetMath.Hash01(seed, 2);
-            double ax = Math.Sin(tilt) * Math.Cos(turn), ay = Math.Cos(tilt), az = Math.Sin(tilt) * Math.Sin(turn); if (!_wCore.FieldNormal) { ax = -ax; ay = -ay; az = -az; }
-            // two axes square to it, for going round the ring
-            double ux = -az, uy = 0, uz = ax, ul = Math.Sqrt(ux * ux + uz * uz); if (ul < 1e-6) { ux = 1; uz = 0; ul = 1; } ux /= ul; uz /= ul;
-            double vx = ay * uz - az * uy, vy = az * ux - ax * uz, vz = ax * uy - ay * ux;
+            double ax, ay, az, ux, uy, uz, vx, vy, vz; AuroraAxes(out ax, out ay, out az, out ux, out uy, out uz, out vx, out vy, out vz);
             double sx = _ground.StarDir[0], sy = _ground.StarDir[1], sz = _ground.StarDir[2];
             const int Cols = 360, Rows = 14; int n = 0, need = 2 * Cols * Rows; if (_auroraV.Length < need) _auroraV = new StarVertex[need];
             float t = (float)(time * 0.05);

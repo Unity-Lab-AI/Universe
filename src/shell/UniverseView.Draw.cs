@@ -592,6 +592,7 @@ namespace Universe.Shell
                     var cs = _cstars[q]; bool old = cs[3] == 0; double t = cs[4]; double cdx, cdy, cdz; ClusterDrift(q, old, out cdx, out cdy, out cdz);   // (gravity off: flown on in its cluster)
                     float r = old ? (t < 0.4 ? 1f : 1f) : 0.7f, g2 = old ? (t < 0.4 ? 0.55f : 0.85f) : 0.82f, b2 = old ? (t < 0.4 ? 0.3f : 0.6f) : 1f;
                     _cstarV[q] = new StarVertex { X = (float)((cs[0] + cdx - _ax) - _ox), Y = (float)((cs[1] + cdy - _ay) - _oy), Z = (float)((cs[2] + cdz - _az) - _oz), Size = (float)Units.Km(696000 * (old && t < 0.1 ? 20 : 1)), R = r, G = g2, B = b2, A = 1 };
+                    if (Flown) { double sw = KindSwell(_kinds[ClusterKind(cs)]); if (sw > 1) { _cstarV[q].Size *= (float)sw; float th = (float)(1 / (sw * sw)); _cstarV[q].R *= th; _cstarV[q].G *= th; _cstarV[q].B *= th; } }   // (gravity off: a cluster's star swells by its own free-fall time, as the stars round you do, bigger and thinner)
                 }
                 if (_cstarBuf == null || _cstarBuf.Bytes < (long)_cstars.Count * Stride) { if (_cstarBuf != null) _cstarBuf.Dispose(); _cstarBuf = new UploadBuffer(_gpu.Device, (long)(_cstars.Count + 1024) * Stride); }
                 _cstarBuf.Write(_cstarV, _cstars.Count);

@@ -77,7 +77,7 @@ Date: 2026-11-30.
 
 12. **HIGH · `UniverseView.cs` 4672-4680 `StarSwell` · only the open system's star swells.**
    - Words: (no quote on the item itself; its section's words) "i tried to turn off gravity but stars didnt explode, not information or text write ups said anything, no planets started flying in straight lines based on angular momentum, i only seee stars moving around black holes and i cant select them"
-   - Status: PARTLY — remains: "a cluster's stars remain" (and a galaxy's far points)
+   - Status: BUILT-WAITS-TEST — a cluster's stars swell with gravity off, built 2026-11-30; a galaxy's far points stay points (each many stars smaller than a pixel however swollen)
    - Code: src/shell/UniverseView.Gravity.cs:14
    - Source: docs/TODO.md:315
 

@@ -50,6 +50,31 @@ namespace Universe.Shell
             for (double x = dx * 0.5; x < 60; x += dx) { double n = x * x / (Math.Exp(x) - 1); all += n; if (x >= x0) above += n; }
             return all > 0 ? above / all : 0;
         }
+        // ── light itself, below its wavelength: smaller than about 700 nm light cannot show a thing in colour, and what is there is the
+        // light's own wave, spread over more than the view: its field rising and falling as it passes. Three of the starlight's waves
+        // (red 650, green 550 and blue 450 nm), each a plane wave crossing the view in its own colour, its crests bright, its troughs
+        // dark, slowed to be watched (a cycle about two seconds). Near the wavelength the bands sweep across the view and part into
+        // their colours; far below it each band is wider than everything in view, and the whole view brightens and dims as one ──
+        private static readonly double[] LightNm = { 650, 550, 450 };
+        private void LightWaves(List<StarVertex> glow, double s, double time)
+        {
+            float g = Greyness; if (g <= 0) return;
+            const int N = 14; double span = s * 4, step = span / (N - 1);
+            for (int c = 0; c < 3; c++)
+            {
+                float r0, g0, b0; WaveColour(LightNm[c], out r0, out g0, out b0);
+                double lam = LightNm[c] * 1e-12, k = 2 * Math.PI / lam, w = 2 * Math.PI / 2.0;   // (the wavelength in km; a cycle in two seconds)
+                double dx = 0.8, dz = 0.6 - c * 0.15, dl = Math.Sqrt(dx * dx + dz * dz); dx /= dl; dz /= dl;   // (each comes its own way a little, so their bands cross)
+                for (int i = 0; i < N; i++) for (int j = 0; j < N; j++)
+                {
+                    double x = _fx + (i - (N - 1) / 2.0) * step, z = _fz + (j - (N - 1) / 2.0) * step;
+                    double phase = k * (x * dx + z * dz) - w * time + c * 2.1, e = Math.Cos(phase);
+                    float a = (float)(0.5 + 0.5 * e) * 0.22f * g;                          // (its field's strength here now: crest bright, trough dark)
+                    if (a < 0.01f) continue;
+                    Add(glow, x, _fy - _yOff, z, step * 1.1, r0 * a, g0 * a, b0 * a, s);
+                }
+            }
+        }
         private void Photons(List<StarVertex> glow, double s, double time)
         {
             if (TempK <= 0) return;

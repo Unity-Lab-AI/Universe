@@ -92,7 +92,7 @@ namespace Universe.Shell
             }
             if (!_noGrains && !_space && !Enclosed && s < FocusRad * 1.5) SurfaceThings(solid, glow, mesh, s);   // (inside the rock nothing lies on a face: no silt, no film, no life)
             AirAbove(glow, s);                                                               // the world's air over the ground, molecule by molecule
-            if (!overlay) Photons(glow, s, time);                                            // the matter's own light, by its temperature (MatterView.Photons.cs)
+            if (!overlay) { Photons(glow, s, time); if (!_space) LightWaves(glow, s, time); }   // (and below light's wavelength, the light itself as its wave: MatterView.Photons.cs)                                            // the matter's own light, by its temperature (MatterView.Photons.cs)
             if (overlay) return;                                                        // over the ground: only its grains so far
             // the focus grain's surface: detail at every size, fixed in place (cells of powers of ten, two at a time, blended),
             // in the grain's colour; its finest cells take on the colours of its atoms

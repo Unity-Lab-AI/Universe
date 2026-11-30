@@ -19,10 +19,10 @@ namespace Universe.Shell
             if (L.Count > 0) PhotonWords(L);                                               // (the light of the matter here: its temperature, its peak, what it ionises)
             if (L.Count > 0) L.Add(CensusWords());                                         // (what there is to pick at this size, or that there is nothing)
             // colour is light of a wavelength (about 400 to 700 nanometres): nothing smaller than that can be seen in colour, so
-            // from there down what is drawn is in greys, as an electron microscope shows it (a true rendering of light this small
-            // is for later)
+            // from there down what is drawn is in greys, as an electron microscope shows it, and the light itself is drawn as what it
+            // is there: its wave (LightWaves)
             { var fmL = FocusMineral; if (!_space && fmL != null && Structured(fmL) && L.Count > 0 && _scale < AtomSpacing * 40 && _scale > AtomSpacing * 0.05) L.Insert(1, _scale < AtomSpacing * 4 ? "level: the atom: a nucleus a hundred thousand times smaller than the atom, and its electrons as fields of where they may be; its size is their reach, and nothing in it is solid" : "level: the lattice: each atom the fields of its electron shells, its size their reach, nothing solid in it; the bonds their shared electrons"); }   // (one picture at a level, named)
-            if (!_space && Greyness > 0 && L.Count > 0) L.Add(Greyness >= 1 ? "no colour this small: below light's wavelength, in greys as an electron microscope sees; the atoms' and electrons' colours are marks, not light" : "colour is going: the view is nearing light's wavelength");
+            if (!_space && Greyness > 0 && L.Count > 0) L.Add(Greyness >= 1 ? "no colour this small: below light's wavelength, in greys as an electron microscope sees; the light itself drawn as its wave, red, green and blue starlight each a field rising and falling across the view, wider than all of it" : "colour is going: the view is nearing light's wavelength, its waves' bands sweeping across");
             return L;
         }
         private List<string> CardLines()

@@ -50,7 +50,7 @@ namespace Universe.Platform
         {
             _guide = openGuide; _alive = alive; _done = null; seed = null; ReplayTour = null; _replaySeed = null; ReplayClip = null;
             var inst = Win32.GetModuleHandle(null);
-            _brush = CreateSolidBrush(Back);
+            if (_brush == IntPtr.Zero) _brush = CreateSolidBrush(Back);   // (made once: the window class keeps it as its background for good)
             if (!_registered)
             {
                 _proc = Proc;
@@ -130,9 +130,10 @@ namespace Universe.Platform
             Settings.Set("drag-speed", (int)SendMessage(_drag, CB_GETCURSEL, IntPtr.Zero, IntPtr.Zero) + 1);
             RecordTour = SendMessage(_record, BM_GETCHECK, IntPtr.Zero, IntPtr.Zero) == (IntPtr)1; Settings.Set("film-tour", RecordTour); { int ci = (int)SendMessage(_clipSize, CB_GETCURSEL, IntPtr.Zero, IntPtr.Zero); Settings.Set("clip-down", ci == 1 ? 2 : ci == 2 ? 4 : 1); }
             Window.LandingOpen = false; Win32.DestroyWindow(_wnd); _wnd = IntPtr.Zero; SetForegroundWindow(owner);
-            // its brush and fonts given back (made afresh each time the page opens, they had been kept for good: a leak each visit)
-            foreach (var o in new[] { _brush, _big, _font, _small }) if (o != IntPtr.Zero) DeleteObject(o);
-            _brush = _big = _font = _small = IntPtr.Zero;
+            // its fonts given back (made afresh each time the page opens, they had been kept for good: a leak each visit); its brush
+            // stays, the window class's background
+            foreach (var o in new[] { _big, _font, _small }) if (o != IntPtr.Zero) DeleteObject(o);
+            _big = _font = _small = IntPtr.Zero;
             return _done.Value;
         }
 

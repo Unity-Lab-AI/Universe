@@ -94,6 +94,12 @@ namespace Universe.Shell
             // the air powers: the world's whole air changed (it carries the change forward as it runs: CO2 settling back toward the balance
             // rain on rock keeps, over hundreds of thousands of years)
             var air = _wWorld.Air;
+            // the space powers: a meteor or comet strikes at the spot (its crater there, its dust and harm as any hit of its size); the
+            // star made brighter or dimmer for good (its light on the world times a factor, as the air and the climate feel it)
+            if (p.Contains("meteor") || p.Contains("comet"))
+                _wWorld.Impacts.StrikeAt(x, y, z, Math.Min(20, 0.05 * Math.Pow(2, Math.Max(0, s * 6))), p.Contains("comet") ? 50 : 20, _wWorld.Life);   // (a rock of tens of metres at the least, some kilometres at full strength)
+            if (air != null && p.Contains("star-brighten")) air.StarFactor = Math.Min(3, air.StarFactor * (1 + 0.05 * s));
+            if (air != null && p.Contains("star-dim")) air.StarFactor = Math.Max(0.3, air.StarFactor * (1 - 0.05 * s));
             if (air != null)
             {
                 if (p.Contains("greenhouse")) { air.CO2 *= 1 + 0.5 * s; air.CH4 *= 1 + 1.0 * s; }

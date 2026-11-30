@@ -43,6 +43,8 @@ namespace Universe.Sim
         /// <paramref name="microbes"/>: early microbes (crowds).</summary>
         /// <summary>Its star's mass (solar masses): how fast it ages and brightens. Given each time the world is opened; the Sun's if not.</summary>
         public double StarMass = 1;
+        /// <summary>A god's hand on the star (star-brighten, star-dim): its light times this, lasting (saved).</summary>
+        public double StarFactor = 1;
         public void Advance(PlanetCore core, double producers, double microbes, bool hasWater)
         {
             var ev = new System.Text.StringBuilder();
@@ -53,7 +55,7 @@ namespace Universe.Sim
             // which holds up to the Sun's age now), and past that brighter at the same rate it had then, to at most three times (the
             // formula alone went to infinity at 16 billion years, then below nothing)
             double tSun = Math.Max(0, core.Age) / (4.6e9 * Math.Pow(Math.Max(0.08, StarMass), -2.5));   // (its own star's clock: a star's life goes as its mass to the minus 2.5, so a red dwarf brightens far slower than the Sun, a hot star far faster)
-            StarNow = tSun <= 1 ? 1 / (1 + 0.4 * (1 - tSun)) : Math.Min(3, 1 + 0.4 * (tSun - 1));
+            StarNow = (tSun <= 1 ? 1 / (1 + 0.4 * (1 - tSun)) : Math.Min(3, 1 + 0.4 * (tSun - 1))) * StarFactor;   // (times a god's hand on the star)
             // carbon dioxide: in from volcanoes, out by rain on rock (needs liquid water; faster when warm and when plates make new rock)
             double outgas = 1e-6 * core.Volcanism;
             if (hasWater && !Snowball && !Runaway)
@@ -120,15 +122,17 @@ namespace Universe.Sim
             var ms = new System.IO.MemoryStream(); var o = new System.IO.BinaryWriter(ms);
             o.Write(Pressure); o.Write(CO2); o.Write(O2); o.Write(CH4); o.Write(BaseK); o.Write(Runaway); o.Write(_age); o.Write(_iron);
             o.Write(DarkK); o.Write(Snowball); o.Write(_wasOxygen); o.Write(_wasRunaway); o.Write(_wasSnowball); o.Write(_wasThin); o.Write(Events ?? "");   // (version 2: what version 1 left out)
-            o.Flush(); return new Chunk { Name = "AIR ", Version = 2, Data = ms.ToArray() };
+            o.Write(StarFactor);   // (version 3: a god's hand on the star)
+            o.Flush(); return new Chunk { Name = "AIR ", Version = 3, Data = ms.ToArray() };
         }
 
         public void Load(Chunk c)
         {
-            if (c.Name != "AIR " || c.Version > 2) throw new System.IO.InvalidDataException("not an air chunk this game can read");
+            if (c.Name != "AIR " || c.Version > 3) throw new System.IO.InvalidDataException("not an air chunk this game can read");
             var r = new System.IO.BinaryReader(new System.IO.MemoryStream(c.Data));
             Pressure = r.ReadDouble(); CO2 = r.ReadDouble(); O2 = r.ReadDouble(); CH4 = r.ReadDouble(); BaseK = r.ReadDouble(); Runaway = r.ReadBoolean(); _age = r.ReadDouble(); _iron = r.ReadDouble();
             if (c.Version >= 2) { DarkK = r.ReadDouble(); Snowball = r.ReadBoolean(); _wasOxygen = r.ReadBoolean(); _wasRunaway = r.ReadBoolean(); _wasSnowball = r.ReadBoolean(); _wasThin = r.ReadBoolean(); Events = r.ReadString(); }
+            if (c.Version >= 3) StarFactor = r.ReadDouble();
             Work();
         }
     }

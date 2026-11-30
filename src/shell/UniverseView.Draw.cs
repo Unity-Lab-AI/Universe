@@ -97,6 +97,9 @@ namespace Universe.Shell
         private Vec3 ShotUp()
         {
             if (_tKind == 6 && _tIndex >= 0 && _tIndex < _extras.Count && _extras[_tIndex].Hole) { var ex = _extras[_tIndex]; return new Vec3(0, (float)Math.Cos(ex.Tilt), (float)Math.Sin(ex.Tilt)); }
+            // a spot on a world's ground: its own up, straight out from the world's middle through it (a shot to it had stood the camera
+            // 218 km inside the world, its elevation reckoned from the level of where the camera was, not of the spot)
+            if (_tKind == 3 && _ground != null) { double l = Math.Sqrt(_tx * _tx + _ty * _ty + _tz * _tz); if (l > 0) return new Vec3((float)(_tx / l), (float)(_ty / l), (float)(_tz / l)); }
             return LevelUp();
         }
         private Vec3 LevelUp()

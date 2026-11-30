@@ -43,6 +43,27 @@ namespace Universe.Shell
                 Jobs.Run(() => { var fk = new int[FarStars]; var st = GalaxyGen.Generate(gg.Type, gg.Seed, FarStars, kinds, fk); gg.PendingKinds = fk; gg.Pending = st; });
             }
             _galaxies.Add(g);
+            if (!_addingSatellite && !g.Type.StartsWith("dwarf") && g.Type != "ultra-diffuse" && g.Type != "green-pea" && g.Type != "blue-compact-dwarf") AddSatellites(g);
+        }
+        // a big galaxy's satellites: the dwarf galaxies bound to it (ours has the Magellanic Clouds and some sixty dwarfs, most too faint
+        // to draw): two to five of the brightest, each a dwarf elliptical, spheroidal or irregular or a small Magellanic spiral, a tenth to
+        // a third its size, 1.5 to 3.5 of its widths out (150,000 to 350,000 light-years from a galaxy like ours), from its own seed
+        private bool _addingSatellite;
+        private void AddSatellites(Galaxy host)
+        {
+            var r = new Rng(host.Seed ^ 0x5A7E111EUL); int n = 2 + r.Below(4);
+            string[] kinds = { "dwarf-elliptical", "dwarf-spheroidal", "dwarf-irregular", "magellanic-spiral" };
+            _addingSatellite = true;
+            try
+            {
+                for (int i = 0; i < n; i++)
+                {
+                    int t = _types.IndexOf(kinds[r.Below(kinds.Length)]); if (t < 0) continue;
+                    double d = (1.5 + 2 * r.NextDouble()) * host.Scale, u = r.NextDouble() * 2 - 1, ph = r.NextDouble() * Math.PI * 2, sq = Math.Sqrt(1 - u * u);
+                    AddGalaxy(t, host.Seed * 31UL + (ulong)i + 1, host.X + d * sq * Math.Cos(ph), host.Y + d * u, host.Z + d * sq * Math.Sin(ph), r.Range(-1.2f, 1.2f), r.Range(0, 6.28f), host.Scale * r.Range(0.1f, 0.33f));
+                }
+            }
+            finally { _addingSatellite = false; }
         }
         // how crowded the cosmic web is at a place: filaments and walls (ridges of a noise a web cell across) dense, voids empty
         // how crowded the cosmic web is at a place (its mean over space about one): the Voronoi foam of large-scale structure.

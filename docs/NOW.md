@@ -6,7 +6,7 @@ Where Universe stands today (2026-11-29): the engine, its environment and the st
 
 - One seed makes one universe, the same every time: the cosmic web, its galaxies (spirals with their arms, ellipticals, dwarfs and the rest), their stars, star systems, worlds, moons, rings, belts and comets, down through a world's air and ground to its grains, crystals, atoms and quarks. One camera goes through every scale.
 - The world's own simulations run on its tick and are saved and replayed exactly: stars, gas, systems and their rocks, regions and their gravity, the web, black holes and the stars round them, small bodies and their impacts, and each open world's inside, plates, air, weather and surface.
-- Auroras ring the magnetic poles of worlds with a field, on their night side.
+- Auroras ring the magnetic poles of worlds with a field, on their night side: seen there from the ground (2026-11-30, `--world --tour aurora`: a world with a field, at night, green low and red above, the stars and galaxies behind).
 - Below the quarks' points, the fields they are waves in: the quark a wave packet in its colour charge, the vacuum flickering round it, the same at every size on down.
 - Every spot on a world's ground has its climate zone on its card (Koppen's groups: tropical, dry, temperate, continental, tundra, ice cap, highland), from its warmest and coldest months and the rain belts of its three circulation cells; none on a world with no air, all desert on one with no seas.
 - Starting is shown from the first moment: "Making the universe" in our own letters while the program sets itself up (about 5 seconds, about 19 when filming), then the universe itself (about 0.2 seconds) with its loading screen; never a dark, frozen window.
@@ -39,6 +39,5 @@ Each change was run and looked at: on screen at 4K, in pictures taken by the pro
 
 ## Open
 
-- Auroras have only been seen with the night-side limit lifted (from orbit); not yet on a real night side, and they may need their colour tuned. `--world --tour aurora` (content/tours/aurora.unt) now flies to the spot under the ring deepest in the night, from orbit height and then from the ground looking up, to see them.
 - Frosted glass has been seen over the dark galaxy view, not yet over a bright world's ground.
 - No new binary or deploy with this wrap-up: the last release was stable.

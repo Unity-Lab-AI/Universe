@@ -269,6 +269,10 @@ namespace Universe.Gen
             public readonly List<Companion> Companions = new List<Companion>();
             /// <summary>Its age in millions of years; a young system (under 50) still has the dusty disk its worlds form in (DiskOutAu out).</summary>
             public double AgeMyr; public double DiskOutAu;
+            /// <summary>Its star's heavy elements against the Sun's, [Fe/H] in dex (0 the Sun's, -1 a tenth, +0.3 twice): stars make the
+            /// heavy elements and give them back as they die, so the older the star, the fewer it was born with. HeavyShare: its share of
+            /// everything heavier than helium (the Sun's 1.4%).</summary>
+            public double FeH; public double HeavyShare { get { return 0.014 * Math.Pow(10, FeH); } }
         }
         public sealed class Companion { public string Kind; public double MassSol, Au, PeriodYears; public float R, G, B; }
 
@@ -488,6 +492,9 @@ namespace Universe.Gen
             {
                 var ar = new Rng(seed ^ 0xA6E5UL);
                 sys.AgeMyr = ar.NextDouble() < 0.02 ? 1 + ar.NextDouble() * 49 : 50 + ar.NextDouble() * 9950;
+                // its heavy elements by its age (the age-metallicity relation of the galaxy's disc: about +0.1 dex for a young star, falling
+                // to about -0.5 for one ten billion years old) with the real scatter of about 0.2 dex at any age
+                sys.FeH = Math.Max(-2.5, Math.Min(0.5, 0.1 - 0.06 * sys.AgeMyr / 1000 + 0.2 * ar.Gaussian()));
                 if (sys.AgeMyr < 50)
                 {
                     double ms2 = sys.MassSol; sys.DiskOutAu = 100 * Math.Sqrt(Math.Max(0.1, ms2)) * (1 - sys.AgeMyr / 60);

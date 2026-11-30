@@ -662,6 +662,7 @@ namespace Universe.Shell
                         int bi = -1; double bd = double.MaxValue;
                         for (int i = 0; i < _galaxies.Count; i++) { var g = _galaxies[i]; double dx = g.X - _cx, dy = g.Y - _cy, dz = g.Z - _cz, d = dx * dx + dy * dy + dz * dz; if (d < bd) { bd = d; bi = i; } }
                         if (_near >= 0 && _near < _galaxies.Count) bi = _near;                // (the one you are in, whatever else is made round it)
+                        if (_galaxies.Count > 0 && _near < 0) bi = 0;                             // (not yet in one: the first made, the one you begin at, never a nearer dwarf)
                         if (bi >= 0) { _tKind = 0; _tIndex = bi; _tName = _galaxies[bi].Name; }
                     }
                     break;

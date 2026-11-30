@@ -87,7 +87,8 @@ namespace Universe.Platform
                 {
                     int k = (int)wParam.ToInt64() & 0xFF;
                     if (!_down[k]) _pressed[k] = true;
-                    _down[k] = true; return true;
+                    _down[k] = true;
+                    return !(msg == Win32.WM_SYSKEYDOWN && k == 0x73);   // (Alt+F4 left to Windows, which closes the window as any program's; the review found it swallowed)
                 }
                 case Win32.WM_KEYUP:
                 case Win32.WM_SYSKEYUP:

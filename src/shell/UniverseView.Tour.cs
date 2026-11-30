@@ -395,6 +395,19 @@ namespace Universe.Shell
                         double vx = fr0[0], vy = fr0[1], vz = fr0[2], D = fr0[3];
                         // the camera to where the shot has it now (the subject where it is now: worlds move on their orbits)
                         _ox += tdx + vx * D; _oy += tdy + vy * D; _oz += tdz + vz * D;
+                        if (_ground != null && _ground.Solid && _matterScale <= 0 && _spaceScale <= 0)
+                        {
+                            // never through a world: on the way, the camera kept above its ground by as much as the shot will end above it
+                            // (a hundred km at most), lifted straight out where it would dip below, so a move to a spot on the far side goes
+                            // round over its surface (one had passed through the world and shown its inside as a hollow shell)
+                            double px, py, pz; CamFromPlanet(out px, out py, out pz); double pr = Math.Sqrt(px * px + py * py + pz * pz);
+                            if (pr > 0)
+                            {
+                                double gnd = _ground.Radius + Math.Max(0, Surface(px / pr, py / pr, pz / pr, pr - _ground.Radius));
+                                double keep = Math.Min(100, Math.Max(0.002, _shotD1 / Units.Km(1) * 0.9)), floor = gnd + keep;
+                                if (pr < floor) { double lift = Units.Km(floor - pr); _ox += px / pr * lift; _oy += py / pr * lift; _oz += pz / pr * lift; }
+                            }
+                        }
                         // the look glides from where it was to the subject over the shot's first part (eased both ends), never a snap
                         double lb = Math.Min(1, _shotT / Math.Max(1.5, _shotTurnT)); lb = lb * lb * (3 - 2 * lb);
                         if (_shotLook0 != null && lb < 1)

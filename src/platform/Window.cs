@@ -29,6 +29,8 @@ namespace Universe.Platform
         public const int CmdScaleBase = 50;   // render scale i is CmdScaleBase + i
         public const int CmdGpuBase = 70;
         public const int CmdDragBase = 160;   // drag speed i (1 to 10 times) is CmdDragBase + i
+        /// <summary>The size of the galaxy you begin in, picked on the landing page: 0 small, 1 medium (ours), 2 large, 3 massive.</summary>
+        public static int GalaxySize { get { return Math.Max(0, Math.Min(3, Settings.Get("galaxy-size", 1))); } }
         public static int DragSpeed { get { return Math.Max(1, Math.Min(10, Settings.Get("drag-speed", 4))); } }     // GPU use i is CmdGpuBase + i
         /// <summary>How much of the graphics card's time the universe may use, in per cent of each frame (never more than 90).</summary>
         public static readonly int[] GpuPercents = { 10, 25, 40, 50, 60, 75, 90 };

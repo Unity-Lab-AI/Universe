@@ -171,7 +171,9 @@ namespace Universe.Shell
                 _webOffX = bx; _webOffY = by; _webOffZ = bz;
             }
             // home: a spiral at the middle, then every galaxy of the regions round you
-            AddGalaxy(Math.Max(0, types.IndexOf("spiral")), seed, 0, 0, 0, 0.5f, 0.3f, 1f);
+            // (its size by the pick on the landing page: a galaxy's width grows about as its star count to the 0.4 power: a tenth of ours 0.4
+            // as wide, three times 1.55, ten times 2.5)
+            AddGalaxy(Math.Max(0, types.IndexOf("spiral")), seed, 0, 0, 0, 0.5f, 0.3f, new[] { 0.4f, 1f, 1.55f, 2.5f }[Window.GalaxySize]);
             SpawnRegions();
             // start out among the galaxies, looking at the first one
             _ox = 30; _oy = 14; _oz = 22;

@@ -358,8 +358,13 @@ namespace Universe.Shell
                         if (!WebNotMade) _shotT += dt;                                          // (held while the web's light is made)
                         // the pan before the travel: the camera holds where it is while the look turns to the new subject (seven tenths of
                         // the turn's time), and only then sets off, so it is never pulled away from the last thing while still facing it
-                        double hold = _shotLook0 != null ? Math.Max(1.5, _shotTurnT) * 0.7 : 0;
-                        double u = Math.Min(1, Math.Max(0, _shotT - hold) / Math.Max(0.1, _shotLen - hold)), e = u * u * (3 - 2 * u);
+                        // shots on one subject, one after another (the black hole's, round and in), flow as one move: the first eases in, the
+                        // last eases out, and none between stops at its ends or holds still to pan (each had come to rest and set off again,
+                        // six times round the hole: the user's 'all jerky' as it dragged the view round)
+                        bool fromShot = _tourAt > 0 && _tour[_tourAt - 1].Do == "shot", toShot = _tourAt + 1 < _tour.Count && _tour[_tourAt + 1].Do == "shot";
+                        double hold = fromShot ? 0 : _shotLook0 != null ? Math.Max(1.5, _shotTurnT) * 0.7 : 0;
+                        double u = Math.Min(1, Math.Max(0, _shotT - hold) / Math.Max(0.1, _shotLen - hold));
+                        double e = fromShot && toShot ? u : fromShot ? 1 - (1 - u) * (1 - u) : toShot ? u * u : u * u * (3 - 2 * u);   // (eased only where the move as a whole begins and ends)
                         // where the shot has the camera at a point e of its glide: the way from the subject and the distance
                         Func<double, double[]> frame = ee =>
                         {
@@ -377,10 +382,10 @@ namespace Universe.Shell
                         // from the first frame and stopped dead on arrival, so every long crossing jerked away and slammed to a halt: the
                         // black hole in one frame, another system in the next)
                         {
-                            double tm = Math.Max(0, _shotT - hold), rampIn = Math.Min(1, tm / 2.5); rampIn = rampIn * rampIn * (3 - 2 * rampIn);
+                            double tm = Math.Max(0, _shotT - hold), rampIn = fromShot ? 1 : Math.Min(1, tm / 2.5); rampIn = rampIn * rampIn * (3 - 2 * rampIn);
                             double endFrom = _shotP0 != null ? fromStart(frame(1)) : 0, allowNow = _shotR0 * Math.Pow(10, _shotAllowLog);
                             double leftDec = endFrom > 0 ? Math.Log10(Math.Max(1e-300, endFrom) / Math.Max(1e-300, allowNow)) : 0;
-                            double easeOut = Math.Max(0.05, Math.Min(1, Math.Sqrt(Math.Max(0, leftDec) / 1.5)));
+                            double easeOut = toShot ? 1 : Math.Max(0.05, Math.Min(1, Math.Sqrt(Math.Max(0, leftDec) / 1.5)));
                             if (!WebNotMade && tm > 0) _shotAllowLog += Math.Max(0.05, st.MaxRate) * rampIn * easeOut * dt;
                         }
                         double allow = _shotP0 != null ? _shotR0 * Math.Pow(10, _shotAllowLog) : double.MaxValue, eUse = e;

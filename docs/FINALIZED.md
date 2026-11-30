@@ -165,3 +165,7 @@ Verbatim: "this and other thing like it arnet done yet: small streams, ice ages,
 ## 2026-11-10 — The sky behind the atom (DNA-AND DESIGN 753)
 
 - [x] **No galaxies, stars or nebulae behind the atom: the sky gone inside a solid below a micrometre:** (DNA-AND DESIGN 753) "and did you she the screen shots its like looking ast the atom the space shit is viewable like galaxies and starts and nebulase, did u notice that"
+
+## 2026-11-30 — The graphics card hang closed
+
+- [x] **A graphics card hang after 12 minutes of filming at 4K: cause to be found** (seen: DNA-AND DESIGN 722) (found and fixed: 867b9fb logged it, 215cda2 the fix, the grain face in single precision but at the finest zoom; the full 4K grand tour filmed end to end after, 17,886 pictures, 834 MB, no hang; and the fence wait no longer passes on a timeout, 43054ad)

@@ -1,0 +1,61 @@
+# Universe content · the second sight test: a star with a companion (its system's name, companions, age and heavy elements in the
+# readout), a young star with its forming disk, the view straight down (V, pressed by the run), and a dark nebula making stars.
+# Run it: Universe.exe --world --tour sight2 --shots N --smoke ms (with --press V at a time for the top-down view).
+
+@stop start
+do: pick
+target: start-galaxy
+caption: Your galaxy
+
+@stop open
+do: shot
+to-radii: 3
+seconds: 4
+caption: Into it, among its stars
+
+@stop bin
+do: pick
+target: star-binary
+caption: A star with a companion
+
+@stop to-bin
+do: shot
+to-radii: 400
+seconds: 6
+caption: Its system: name, companions, age, heavy elements
+
+@stop hold-bin
+do: glide
+rate: 0
+turn: 0.05
+seconds: 8
+caption: Held in it
+
+@stop young
+do: pick
+target: star-young
+caption: A young star
+
+@stop to-young
+do: shot
+to-radii: 300
+seconds: 6
+caption: Its forming disk
+
+@stop hold-young
+do: glide
+rate: 0
+turn: 0.05
+seconds: 10
+caption: Held over its disk (V: straight down)
+
+@stop neb
+do: pick
+target: nebula
+caption: A nebula
+
+@stop to-neb
+do: shot
+to-radii: 1
+seconds: 6
+caption: Into its gas

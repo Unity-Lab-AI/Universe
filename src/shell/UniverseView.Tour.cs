@@ -550,6 +550,19 @@ namespace Universe.Shell
                 }
                 ZoomLog("TOUR no star round you with a " + want + " world"); return;
             }
+            if (what == "star-binary" || what == "star-young")
+            {
+                // a star round you with a companion star (a binary or triple), or one young enough to have its forming disk still
+                bool young = what == "star-young";
+                for (int k = 0; k < _localCount && k < 2000; k++)
+                {
+                    var sys = SpaceGen.System(_content, _kinds[StarKindOf(1000000 + k)], _galaxies[_near].Seed * 31UL + StarSeed(1000000 + k));
+                    if (sys == null || (young ? sys.AgeMyr >= 50 : sys.Companions.Count == 0)) continue;
+                    double ux, uy, uz; StarPos(1000000 + k, out ux, out uy, out uz);
+                    _tKind = 1; _tx = ux; _ty = uy; _tz = uz; _tRadius = Units.Km(696000); _tName = young ? "a young star" : "a star with a companion"; ZoomLog("TOUR " + _tName + ": star " + k); return;
+                }
+                ZoomLog("TOUR no " + (young ? "young star" : "multiple star") + " round you"); return;
+            }
             if (what.StartsWith("kind:"))
             {
                 string want = what.Substring(5);

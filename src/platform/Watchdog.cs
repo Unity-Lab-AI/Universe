@@ -90,7 +90,14 @@ namespace Universe.Platform
         private static void Bail(string why)
         {
             if (Interlocked.Exchange(ref _bailing, 1) != 0) return;                       // (once: the main thread or the watchdog, whichever is first)
-            try { if (BeforeExit != null) BeforeExit(); } catch (System.Exception ex) { Universe.Program.WriteLog("failed in finishing before a safety exit: " + ex.Message); }
+            // the finish (a clip being filmed closed so it plays) on a thread of its own, given three seconds: the main thread has stopped
+            // answering, so whatever it is stuck in may hold what the finish needs, and the exit never waits on it for good
+            if (BeforeExit != null)
+            {
+                var fin = new Thread(() => { try { BeforeExit(); } catch (System.Exception ex) { Universe.Program.WriteLog("failed in finishing before a safety exit: " + ex.Message); } }) { IsBackground = true };
+                fin.Start();
+                if (!fin.Join(3000)) Universe.Program.WriteLog("the finish before a safety exit did not end in 3 s (the main thread holds what it needs); exiting without it: a clip being filmed may be cut short");
+            }
             try
             {
                 string dir = Universe.Program.LogDir; Directory.CreateDirectory(dir);

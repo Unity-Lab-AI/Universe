@@ -19,7 +19,7 @@ namespace Universe.Render
         [UnmanagedFunctionPointer(CallingConvention.StdCall)] private delegate int CreateGraphicsPipelineStateFn(IntPtr self, IntPtr desc, ref Guid iid, out IntPtr pso); // 10
 
         // constants: c[0..15] viewProj, c[16..18] direction the starlight comes from, c[20..22] camera position,
-        // c[24] time, c[25] fog distance (0 = no fog), c[26] kind of surface (0 ground, 1 air glow, 2 clouds, 3 water),
+        // c[24] time, c[25] fog distance (0 = no fog; for the air glow, its thinning, 0 or 1 as it is), c[26] kind of surface (0 ground, 1 air glow, 2 clouds, 3 water),
         // c[28..30] fog colour
         private const string Hlsl = @"
 cbuffer C : register(b0)
@@ -225,6 +225,7 @@ float4 PS(VO i) : SV_Target
         float edge = 1 - saturate(abs(dot(up, v)));
         float day = saturate(dot(up, light.xyz) * 1.6 + 0.35);
         float a = (pow(edge, 3) * 1.1 + 0.08) * day;
+        if (misc.y > 0) a *= misc.y;                                       // (its glow thinned: the air streaming off with gravity gone)
         return float4(i.col.rgb * a, 1);
     }
     float3 stain = float3(1, 1, 1);

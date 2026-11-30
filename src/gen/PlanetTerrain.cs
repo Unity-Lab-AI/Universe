@@ -57,7 +57,10 @@ namespace Universe.Gen
         public readonly bool HasWater, HasClouds;
         public readonly double CloudKm, AirKm;
         public readonly float AirR, AirG, AirB;
-        private UploadBuffer _airShell; private int _airCount;
+        private UploadBuffer _airShell; private int _airCount; private double _airShellKm;
+        /// <summary>With gravity off: how far the air has streamed off past its own top (km), its shell drawn that much higher and
+        /// thinner (the same air over a deeper shell); 0 as it is.</summary>
+        public double AirSpreadKm;
 
         private struct PKey : IEquatable<PKey>
         {
@@ -1573,11 +1576,14 @@ namespace Universe.Gen
         private void DrawAir(MeshDrawer drawer, double camX, double camY, double camZ, Mat4 viewRot, Mat4 proj, float lx, float ly, float lz, int x, int y, int w, int h)
         {
             if (AirKm <= 0) return;                                                      // (an airless world, as most moons are: no glow at its edge)
+            double airTop = AirKm + Math.Max(0, AirSpreadKm);
+            if (_airShell != null && Math.Abs(airTop - _airShellKm) > 0.03 * airTop) { _airShell.Dispose(); _airShell = null; }   // (streaming off: the shell made again as it grows)
             if (_airShell == null)
             {
+                _airShellKm = airTop;
                 const int Lon = 96, Lat = 48;
                 var v = new StarVertex[Lon * Lat * 6]; int n = 0;
-                double rr = Radius + AirKm;
+                double rr = Radius + airTop;
                 for (int a = 0; a < Lat; a++)
                     for (int o = 0; o < Lon; o++)
                     {
@@ -1595,7 +1601,7 @@ namespace Universe.Gen
             var c = Pack(vp);
             c[16] = lx; c[17] = ly; c[18] = lz;
             c[20] = (float)camX; c[21] = (float)camY; c[22] = (float)camZ;
-            c[26] = 1; Light(c);
+            c[25] = (float)(AirKm / Math.Max(1e-9, airTop)); c[26] = 1; Light(c);   // (c[25] for the air: its glow, thinned as it spreads)
             drawer.Draw(_airShell, _airCount, c, x, y, w, h);
         }
 

@@ -263,6 +263,15 @@ namespace Universe.Shell
                             : ang < 45 ? (big ? (jets ? "a radio-loud quasar" : "a quasar or a type 1 Seyfert") + ": its bright disc and fast broad lines seen at a slant" : "an X-ray binary seen at a slant, its hot inner disc in view")
                             : (big ? (jets ? "a radio galaxy: its two jets and lobes side on" : "a type 2 Seyfert: its disc hidden behind its dusty torus, only narrow lines seen") : "an X-ray binary seen edge on, its disc's inner part hidden");
                         L.Add("seen from here (" + ang.ToString("0") + " degrees off its jets' axis): " + seen);
+                        // its dangers: a body falling in is torn apart where the hole's tide beats its own pull (a star at the tidal radius, R*(M/m)^(1/3):
+                        // outside the horizon for holes under about a hundred million suns, so they shred stars in view, bigger ones swallow them
+                        // whole); a person torn where the tide stretches them past breaking (about 100 g across a body's length, at (2GM*2m/100g)^(1/3));
+                        // its jets, if it fires them, sterilise worlds in their beam out to about a thousand light-years for each tenth of the
+                        // Eddington rate a supermassive hole feeds at (a radiation dose far past what any life survives)
+                        double rsKm = 2.953 * exk.Mass, tdeKm = 696000 * Math.Pow(exk.Mass, 1.0 / 3), personKm = Math.Pow(2 * 6.674e-11 * exk.Mass * 1.989e30 * 2 / (100 * 9.81), 1.0 / 3) / 1000;
+                        L.Add("danger: a star like ours torn apart " + (tdeKm > rsKm ? ScaleHud.Words(tdeKm) + " out, outside its horizon (a tidal disruption, seen as a flare)" : "only inside its horizon: swallowed whole, unseen"));
+                        L.Add("danger: a person stretched apart " + (personKm > rsKm ? ScaleHud.Words(personKm) + " out, before the horizon" : "only inside its horizon, passing it unharmed"));
+                        if (jets && big) L.Add("danger: its jets sterilise any world in their beam out to about " + (1000 * Math.Max(1, exk.Pl != null ? exk.Pl.FeedEdd * 10 : 1)).ToString("N0") + " light-years");
                     }
                 }
                 L.Add("distance: " + Units.Describe(dist));

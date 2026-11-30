@@ -26,6 +26,10 @@ namespace Universe.Sim
         public bool FieldNormal = true;  // which way the field points; it flips now and then
         public int Flips;                // how many times it has flipped
         public double Volcanism;         // how active volcanoes are (Earth today = 1)
+        /// <summary>The mantle's convection: its vigour against Earth's (the Rayleigh number's share: heat times the mantle's depth
+        /// cubed and its gravity, so about heat x size^4), its overturn speed (cm a year, Earth's plates about 5), and how long one
+        /// overturn takes (millions of years: Earth's about 200). It drives the plates, the volcanoes and the field's churning.</summary>
+        public double Convection, OverturnCmYr, OverturnMyr;
         public string Events = "";       // what changed in the last update, for the title
 
         private readonly Rng _rng;
@@ -60,7 +64,10 @@ namespace Universe.Sim
             // the geodynamo: a churning liquid outer core and spin; plates help by carrying heat out of the core faster
             double spin = Math.Max(0, Math.Min(1, 100.0 / Math.Max(1, DayHours) / 4.2));
             Field = LiquidOuterCore && !MagmaOcean ? Math.Min(3, Math.Sqrt(Heat) * spin * (Plates ? 1 : 0.4) * Universe.Core.DetMath.Pow(Size, 1.5)) : 0;
-            Volcanism = MagmaOcean ? 10 : Heat * (Plates ? 1 : 0.5);
+            Convection = MagmaOcean ? 0 : Heat * Universe.Core.DetMath.Pow(Size, 4);
+            OverturnCmYr = 5 * Math.Pow(Math.Max(0, Convection), 2.0 / 3) * (Plates ? 1 : 0.15);   // (boundary-layer theory: speed as Ra^(2/3); a lid slows the top)
+            OverturnMyr = OverturnCmYr > 0 ? 2 * 2900 * Size * 1e5 / OverturnCmYr / 1e6 : 0;
+            Volcanism = MagmaOcean ? 10 : Math.Sqrt(Math.Max(0, Convection)) * Math.Sqrt(Heat) * (Plates ? 1 : 0.5);
             var ev = new System.Text.StringBuilder();
             while (Field > 0.05 && Age >= _nextFlip) { FieldNormal = !FieldNormal; Flips++; _nextFlip += FlipGap(); if (ev.Length == 0) ev.Append("the magnetic field flipped"); }
             if (Age >= _nextFlip) _nextFlip = Age + FlipGap();
@@ -80,7 +87,7 @@ namespace Universe.Sim
         {
             string s = (Age / 1e9).ToString("0.00") + " billion years old · inside: " + (MagmaOcean ? "a magma ocean" : (Plates ? "moving plates" : "a stagnant lid")) +
                        ", heat " + Heat.ToString("0.00") + "× Earth's, core " + (LiquidOuterCore ? "molten outside, " + (InnerCore * 100).ToString("0") + "% solid inside" : "frozen solid") +
-                       ", magnetic field " + (Field > 0.05 ? Field.ToString("0.00") + "× Earth's" + (Flips > 0 ? " (flipped " + Flips + " times)" : "") : "none");
+                       ", the mantle churning at " + OverturnCmYr.ToString("0.#") + " cm a year (once round in about " + OverturnMyr.ToString("N0") + " million years)" + ", magnetic field " + (Field > 0.05 ? Field.ToString("0.00") + "× Earth's" + (Flips > 0 ? " (flipped " + Flips + " times)" : "") : "none");
             return s;
         }
 

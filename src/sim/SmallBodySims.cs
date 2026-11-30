@@ -17,6 +17,8 @@ namespace Universe.Sim
         public ulong Frame; public int N; public double T;
         public double[] X, Y, Z, Vx, Vy, Vz, Km; public int[] Make; public long[] Id;
         public int Hits;
+        /// <summary>The rocks caught as irregular moons round a giant (by their ids).</summary>
+        public readonly HashSet<long> Captured = new HashSet<long>();
 
         public SmallBodies(int n) { X = new double[n]; Y = new double[n]; Z = new double[n]; Vx = new double[n]; Vy = new double[n]; Vz = new double[n]; Km = new double[n]; Make = new int[n]; Id = new long[n]; }
 
@@ -68,6 +70,26 @@ namespace Universe.Sim
                     }
                     Vx[i] += ax * dt; Vy[i] += ay * dt; Vz[i] += az * dt;
                     double x0 = X[i], y0 = Y[i], z0 = Z[i]; X[i] += Vx[i] * dt; Y[i] += Vy[i] * dt; Z[i] += Vz[i] * dt;
+                    // a capture: a rock passing slowly deep in a giant's Hill sphere (within a third of it, slower than half again its circular
+                    // speed there) is caught onto an orbit round it, as giants' irregular moons were (the energy lost to the giant's young gas
+                    // or a third body): put on a circle round it at that distance, said as body.captured (the system, the world, the rock)
+                    for (int b = 0; b < nb; b++)
+                    {
+                        if (gm[b] <= starGm * 1e-5) continue;                                   // (giants only: more than about three Earths)
+                        double rx = X[i] - bx[b], ry = Y[i] - by[b], rz = Z[i] - bz[b], rr = Math.Sqrt(rx * rx + ry * ry + rz * rz);
+                        double rStar = Math.Sqrt(bx[b] * bx[b] + by[b] * by[b] + bz[b] * bz[b]), hill = rStar * Math.Pow(gm[b] / (3 * starGm), 1.0 / 3);
+                        if (rr > hill / 3 || rr <= rad[b] * 3) continue;
+                        double gvx = (p1[3 * b] - p0[3 * b]) / years, gvy = (p1[3 * b + 1] - p0[3 * b + 1]) / years, gvz = (p1[3 * b + 2] - p0[3 * b + 2]) / years;
+                        double ux = Vx[i] - gvx, uy = Vy[i] - gvy, uz = Vz[i] - gvz, u = Math.Sqrt(ux * ux + uy * uy + uz * uz), vc = Math.Sqrt(gm[b] / rr);
+                        if (u > vc * 1.5 || Captured.Contains(Id[i])) continue;
+                        // its new orbit: circular round the giant, in the plane its passing made (its own sideways motion kept)
+                        double ox = uy * rz - uz * ry, oy = uz * rx - ux * rz, oz = ux * ry - uy * rx, ol = Math.Sqrt(ox * ox + oy * oy + oz * oz);
+                        if (ol < 1e-30) { ox = 0; oy = 1; oz = 0; ol = 1; }
+                        double tx = (oy * rz - oz * ry) / (ol * rr), ty = (oz * rx - ox * rz) / (ol * rr), tz = (ox * ry - oy * rx) / (ol * rr);
+                        Vx[i] = gvx - tx * vc; Vy[i] = gvy - ty * vc; Vz[i] = gvz - tz * vc;   // ((u x r) x r points against its sideways motion: so the minus) Captured.Add(Id[i]);
+                        if (w != null) w.Events.Emit(tick, "body.captured", WorldValue.OfId(Frame), WorldValue.Of((long)b), WorldValue.Of(Id[i]), WorldValue.Of(Km[i]));
+                        break;
+                    }
                     // a true hit: its path this step against each world's (both straight over so short a step) coming within the world's radius
                     for (int b = 0; b < nb; b++)
                     {

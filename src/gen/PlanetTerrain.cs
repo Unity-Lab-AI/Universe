@@ -1100,6 +1100,55 @@ namespace Universe.Gen
         }
 
         /// <summary>How far the clouds have drifted round the planet by <paramref name="time"/> seconds (radians).</summary>
+        // ── the resource fields as wavelet fields: each field's presence laid on a 128 x 64 grid of latitude and longitude (from the ground's
+        // own classification at each cell), kept as CDF 9/7 equations (src/core/Wavelet97.cs) and read back smoothly anywhere: how much of
+        // the ground round a spot is that field (0..1), its abundance there, for mining and life ──
+        private Wavelet97.Field[] _fieldTerms; private volatile bool _fieldMaking; private int _fieldGen = -1;
+        public const int FieldMapW = 128, FieldMapH = 64;
+        /// <summary>How much of the ground round a spot (a unit direction) is the field (0..1), from the resource map's wavelet equations;
+        /// -1 while the map is still being made in the background (asked for on the first call, made again when the ground changes).</summary>
+        public double FieldShareAt(int field, double x, double y, double z)
+        {
+            var grid = _fieldGrids;
+            if ((grid == null || _fieldGen != Generation) && !_fieldMaking)
+            {
+                _fieldMaking = true; int gen = Generation;
+                System.Threading.ThreadPool.QueueUserWorkItem(_ =>
+                {
+                    try
+                    {
+                        int n = Fields.Count; var planes = new double[n][]; for (int f = 0; f < n; f++) planes[f] = new double[FieldMapW * FieldMapH];
+                        for (int j = 0; j < FieldMapH; j++)
+                        {
+                            double lat = Math.PI * ((j + 0.5) / FieldMapH - 0.5), cl = Math.Cos(lat), yy = Math.Sin(lat);
+                            for (int i = 0; i < FieldMapW; i++)
+                            {
+                                double lon = 2 * Math.PI * (i + 0.5) / FieldMapW; float r1, g1, b1, gl1;
+                                Height(cl * Math.Cos(lon), yy, cl * Math.Sin(lon), 7, out r1, out g1, out b1, out gl1); int fi = LastField;
+                                if (fi >= 0 && fi < n) planes[fi][j * FieldMapW + i] = 1;
+                            }
+                        }
+                        var terms = new Wavelet97.Field[n]; var grids = new double[n][];
+                        for (int f = 0; f < n; f++) { Wavelet97.Forward(planes[f], FieldMapW, FieldMapH); terms[f] = Wavelet97.Keep(planes[f], FieldMapW, FieldMapH, 0.05); grids[f] = Wavelet97.Rebuild(terms[f]); }
+                        _fieldTerms = terms; _fieldGrids = grids; _fieldGen = gen;
+                    }
+                    catch (Exception) { }
+                    finally { _fieldMaking = false; }
+                });
+            }
+            var gs = _fieldGrids; if (gs == null || field < 0 || field >= gs.Length) return -1;
+            var gf = gs[field];
+            double la = Math.Asin(Math.Max(-1, Math.Min(1, y))), lo = Math.Atan2(z, x); if (lo < 0) lo += 2 * Math.PI;
+            double u = lo / (2 * Math.PI) * FieldMapW - 0.5, v = (la / Math.PI + 0.5) * FieldMapH - 0.5;
+            int i0 = (int)Math.Floor(u), j0 = Math.Max(0, Math.Min(FieldMapH - 2, (int)Math.Floor(v))); double fu = u - i0, fv = Math.Max(0, Math.Min(1, v - j0));
+            int ia = ((i0 % FieldMapW) + FieldMapW) % FieldMapW, ib = (ia + 1) % FieldMapW;
+            double p = gf[j0 * FieldMapW + ia] + (gf[j0 * FieldMapW + ib] - gf[j0 * FieldMapW + ia]) * fu, q = gf[(j0 + 1) * FieldMapW + ia] + (gf[(j0 + 1) * FieldMapW + ib] - gf[(j0 + 1) * FieldMapW + ia]) * fu;
+            return Math.Max(0, Math.Min(1, p + (q - p) * fv));
+        }
+        private volatile double[][] _fieldGrids;
+        /// <summary>The resource map's wavelet equations, field by field (null until made): what a save or the game can keep of it.</summary>
+        public Wavelet97.Field[] FieldTerms { get { return _fieldTerms; } }
+
         public double CloudTurn(double time) { return time * 0.0035; }
 
         // ── patches ──────────────────────────────────────────────────────

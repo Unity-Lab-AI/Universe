@@ -67,6 +67,24 @@ eating-share: 0
 colour: 0.9 0.55 0.3
 says: what is left of a star of more than about twenty solar masses; it may still feed on a companion
 
+@place intermediate-black-hole
+# between the stellar and the supermassive: a hundred to a hundred thousand suns, found in the hearts of some globular clusters and
+#   dwarf galaxies and as wandering ultraluminous X-ray sources (HLX-1); rare, now and then feeding on a passing star or cloud
+feeding-share: 0.03
+jets-share: 0.2
+name: An intermediate-mass black hole
+where: galaxy
+per-cubic-ly: 2e-8
+entry: blackhole intermediate
+size-km: 5e6
+disc-rs: 3..40
+feeding-eddington: 0.1
+inner-orbit-seconds: 6
+swarm-stars: 0
+eating-share: 0.05
+colour: 0.8 0.6 0.4
+says: a hole of hundreds to hundreds of thousands of suns, the missing link between a dead star's and a galaxy's heart
+
 @place primordial-black-hole
 # HYPOTHETICAL: never found. Black holes that may have formed from the densest spots in the first second after the Big Bang,
 #   of any mass from a mountain's to tens of the Sun's; if they exist at all they are few (the microlensing surveys and the

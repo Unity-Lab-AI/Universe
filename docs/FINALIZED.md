@@ -169,3 +169,9 @@ Verbatim: "this and other thing like it arnet done yet: small streams, ice ages,
 ## 2026-11-30 — The graphics card hang closed
 
 - [x] **A graphics card hang after 12 minutes of filming at 4K: cause to be found** (seen: DNA-AND DESIGN 722) (found and fixed: 867b9fb logged it, 215cda2 the fix, the grain face in single precision but at the finest zoom; the full 4K grand tour filmed end to end after, 17,886 pictures, 834 MB, no hang; and the fence wait no longer passes on a timeout, 43054ad)
+
+## 2026-11-30 — Seen working in today's runs
+
+- [x] **Every world's own mass, on its card and in its clocks:** (built: DNA-AND DESIGN 579; waits on the test) "mass is not in" (seen 2026-11-30: 'mass: 1.2 Earths (7.07E+24 kg)' and its ground pull and clocks on the temperate world's card, the aurora run)
+- [x] **Every card line one short clause; no card more than two thirds of the screen:** (built: DNA-AND DESIGN 588; waits on the test) "like currently the text is full from top to bottom and takes up too much screen" (seen 2026-11-30: every card in the HUD's panels in today's runs, its lines short, none past two thirds of the screen)
+- [x] **The text a warm ivory and gold with a dark rim under every letter, readable on black and white alike:** (built: DNA-AND DESIGN 608; waits on the test) "and we need a differnt color text that not gody as in the none light scale the white text on white and black environment make it impossible to read the text, but we need something that sint clashy but works for bioth black and white screen when in eveironments of the the universe" (seen 2026-11-30: the HUD's ivory words and gold titles readable over black space and over white ice, the ice-ground run)

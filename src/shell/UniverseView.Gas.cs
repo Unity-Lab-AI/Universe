@@ -23,7 +23,7 @@ namespace Universe.Shell
         private int GasTarget(List<KeyValuePair<double, int>> near)
         {
             int best = -1; double bd = 6;
-            foreach (var kv in near) { int fk = (int)_features[kv.Value][4]; if ((fk == 2 || fk == 4 || fk == 5) && kv.Key < bd) { bd = kv.Key; best = kv.Value; } }
+            foreach (var kv in near) { int fk = (int)_features[kv.Value][4]; if ((fk == 2 || fk == 4 || fk == 5 || fk == 6) && kv.Key < bd) { bd = kv.Key; best = kv.Value; } }
             return best;
         }
 
@@ -41,6 +41,9 @@ namespace Universe.Shell
             GasCloud c;
             if (fk == 4) { _gasRadiusPc = 0.15; c = Gas.OpenCloud(World, _gasFrame, 0.3, _gasRadiusPc, 1e4, 400, false, 1e4, 0.6, 20); }
             else if (fk == 5) { _gasRadiusPc = 5; c = Gas.OpenCloud(World, _gasFrame, 10, _gasRadiusPc, 1e6, 600, false, 1e4, 0.6, 300); }
+            // a dark nebula: a cold molecular cloud, 1,000 suns of gas 2 pc across at 10 K, unlit; the one kind that pulls itself together:
+            // its densest knots past their Jeans density fall in and are new stars (src/sim/GasSims.cs Births, said as star.born)
+            else if (fk == 6) { _gasRadiusPc = 2; c = Gas.OpenCloud(World, _gasFrame, 1000, _gasRadiusPc, 10, 800, true, 10, 1.27, 0); }
             else { _gasRadiusPc = 5; c = Gas.OpenCloud(World, _gasFrame, 300, _gasRadiusPc, 1e4, 800, false, 1e4, 0.6, 10); }
             if (c == null) { World.Close(_gasFrame); _gasFrame = null; _gasKey = -1; return null; }
             ZoomLog("GAS nebula " + q + " (kind " + fk + ") is gas now: " + c.N + " parcels, " + _gasRadiusPc + " pc");

@@ -748,6 +748,10 @@ namespace Universe.Gen
         public readonly bool ResourceView;
         /// <summary>Coal, oil and gas are made from buried life, so they appear only once life has lived and died on this world.</summary>
         public bool LifeHasLived = false;
+        /// <summary>Whether its crust moves in plates (as Earth's) or is one stagnant lid (as Mars', Venus', Mercury's): plates need a rocky
+        /// world big enough to stay hot inside (about 3,000 to 12,000 km in radius) with water to soften its rock. Plate edges and the
+        /// fluids they drive make most ore; a stagnant lid has far fewer deposits.</summary>
+        public bool Tectonic { get { return Solid && HasWater && Radius > 3000 && Radius < 12000; } }
 
         public sealed class FieldKind { public string Id, Name, Where; public float R, G, B; public bool Buried; }
         public static readonly List<FieldKind> Fields = new List<FieldKind>();
@@ -892,14 +896,15 @@ namespace Universe.Gen
             if (HasWater && h < -0.0001 && latB < 0.9) return FieldIndex("ocean-water");
             if (lat > IceLineAt(x, y, z, h) || _tk.FrozenSea && h <= 0.0001) return FieldIndex("ice-field");
             if (_vent > 0.3) { r = 0.95f; g = 0.85f; b = 0.15f; if (_activeVent) { r = 1f; g = 0.42f; b = 0.08f; } return FieldIndex("volcanic-sulfide"); }   // yellow sulfur crust
-            if (_volcano > 0.25) { if (Spot(x, y, z, 2, 30, 0.55)) { r = 0.85f; g = 0.55f; b = 0.2f; } return FieldIndex("epithermal"); }   // hot-spring stains
+            double lid = Tectonic ? 0 : 0.12;   // (a stagnant lid: its ores far rarer, each spot past a higher bar)
+            if (_volcano > 0.25 && (lid == 0 || Spot(x, y, z, 42, 20, 0.6))) { if (Spot(x, y, z, 2, 30, 0.55)) { r = 0.85f; g = 0.55f; b = 0.2f; } return FieldIndex("epithermal"); }   // hot-spring stains
             if (_river < 0) { if (Spot(x, y, z, 7, 200, 0.62)) { r = 0.9f; g = 0.78f; b = 0.3f; } return FieldIndex("placer"); }   // glints of gold in the banks
-            if (_volcano > 0.05 && mtn > 0.1) return FieldIndex("porphyry");
+            if (_volcano > 0.05 && mtn > 0.1 && (lid == 0 || Spot(x, y, z, 43, 20, 0.6))) return FieldIndex("porphyry");
             if (mtn > 0.3)
             {
-                if (Spot(x, y, z, 4, 40, 0.6)) { if (Spot(x, y, z, 40, 900, 0.7)) { r = 0.95f; g = 0.8f; b = 0.25f; } return FieldIndex("orogenic-gold"); }   // quartz veins with gold
-                if (Spot(x, y, z, 5, 35, 0.64)) { r = 0.3f; g = 0.55f; b = 0.45f; return FieldIndex("skarn"); }        // green copper stains
-                if (Spot(x, y, z, 6, 50, 0.66)) return FieldIndex("pegmatite");
+                if (Spot(x, y, z, 4, 40, 0.6 + lid)) { if (Spot(x, y, z, 40, 900, 0.7)) { r = 0.95f; g = 0.8f; b = 0.25f; } return FieldIndex("orogenic-gold"); }   // quartz veins with gold
+                if (Spot(x, y, z, 5, 35, 0.64 + lid)) { r = 0.3f; g = 0.55f; b = 0.45f; return FieldIndex("skarn"); }        // green copper stains
+                if (Spot(x, y, z, 6, 50, 0.66 + lid)) return FieldIndex("pegmatite");
             }
             bool dry = _tk.Dry;
             if (dry && h < -0.8) return FieldIndex("evaporite");                                      // the salt flats (already white)

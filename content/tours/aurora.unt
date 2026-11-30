@@ -1,11 +1,13 @@
 # Universe content · the auroras: a test flight to see them on a real night side. A galaxy, a star, its rocky world with a magnetic field (one with
 # seas first), the spot under its auroras' ring deepest in the night, down to orbit height over it (looking down through the
 # curtains), held; then down to the ground there, looking up at them overhead, held.
+# It asks for true night (Always day held off while it runs: the auroras show only on the night side).
 # Run it: Universe.exe --world --tour aurora, with --shot S file.bmp or --shots and --smoke ms.
 
 @stop start
 do: pick
 target: start-galaxy
+night: yes
 caption: A galaxy
 
 @stop open
@@ -42,10 +44,11 @@ target: aurora
 caption: Under its auroras, on the night side
 
 @stop to-orbit
-do: zoom
-rate: 1
-until-km: 800
-caption: Down to orbit height over the auroras
+do: shot
+to-km: 900
+rise: 40
+seconds: 8
+caption: Up to orbit height over the auroras
 
 @stop above
 do: orbit
@@ -60,6 +63,13 @@ until-km: 0.3
 caption: Down to the ground under them
 
 @stop look-up
+do: look
+tilt: 50
+turn: 2
+seconds: 8
+caption: The auroras overhead
+
+@stop hold
 do: look
 tilt: 50
 turn: 2

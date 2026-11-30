@@ -16,7 +16,7 @@ namespace Universe.Shell
 {
     internal sealed partial class UniverseView : IDisposable
     {
-        private sealed class Galaxy { public volatile StarVertex[] Pending; public int[] PendingKinds; public long Region; public string Type, Name; public ulong Seed; public double X, Y, Z; public float Tilt, Turn, Scale; public UploadBuffer Far; public int FarCount; public StarVertex[] FarPts; public int[] FarKinds; public UploadBuffer Struct; public int StructCount; public List<double[]> Features; public volatile StarVertex[] StructPending; public List<double[]> FeaturesPending; public int StructMaking; }   // Struct and Features: its clusters and nebulae, made once it is near enough to see them
+        private sealed class Galaxy { public volatile StarVertex[] Pending; public int[] PendingKinds; public long Region; public string Type, Name; public ulong Seed; public double X, Y, Z; public float Tilt, Turn, Scale; public UploadBuffer Far; public int FarCount; public StarVertex[] FarPts; public int[] FarKinds; public UploadBuffer Struct; public int StructCount; public List<double[]> Features; public volatile StarVertex[] StructPending; public List<double[]> FeaturesPending; public int StructMaking; public StarVertex[] StructBase; public float StructTurned = float.NaN; }   // Struct and Features: its clusters and nebulae, made once it is near enough to see them
         private readonly List<Galaxy> _galaxies = new List<Galaxy>();
         private readonly Gpu _gpu; private readonly BillboardDrawer _dots; private readonly ContentLibrary _content;
         private readonly List<StarKind> _kinds;

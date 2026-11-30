@@ -233,7 +233,7 @@ namespace Universe.Shell
                 lock (_structLock) { st = g.StructPending; f = g.FeaturesPending; g.StructPending = null; g.FeaturesPending = null; }
                 if (st == null || g.Features != null) continue;
                 g.StructCount = st.Length; g.Struct = new UploadBuffer(_gpu.Device, (long)Math.Max(1, st.Length) * Stride); if (st.Length > 0) g.Struct.Write(st, st.Length);
-                g.Features = f;
+                g.Features = f; g.StructBase = st; g.StructTurned = float.NaN;
                 if (_near >= 0 && _near < _galaxies.Count && ReferenceEquals(_galaxies[_near], g)) { _features = g.Features ?? new List<double[]>(); _structBuf = g.Struct; _structCount = g.StructCount; }
             }
         }
@@ -538,6 +538,7 @@ namespace Universe.Shell
                 {
                     if (drawn >= 12 || skyHidden) break; var g = _galaxies[kv.Value];
                     if (g.Features == null) { if (!made) { EnsureStruct(g); made = true; } continue; }   // (being made in the background: drawn once it is ready)
+                    TurnFeatures(g);                                                       // (its disc's clusters and nebulae turned round with it: UniverseView.Turn.cs)
                     if (g.StructCount > 0) { DrawPoints(g.Struct, g.StructCount, Placement(g) * vp, right, up, 1f, 0.0016f, w, h, time, 0, (float)Math.Max(0, Math.Min(1, (60 - kv.Key) / 20))); drawn++; }   // fading in from 60 to 40 of its sizes
                 }
             }

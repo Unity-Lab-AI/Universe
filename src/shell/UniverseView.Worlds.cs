@@ -208,6 +208,12 @@ namespace Universe.Shell
                 ex.ComaKm = pl.ComaLo > 0 ? pl.ComaLo + (pl.ComaHi - pl.ComaLo) * uc : 1e4; ex.TailKm = pl.TailLo > 0 ? pl.TailLo + (pl.TailHi - pl.TailLo) * ut : 3e5;
                 if (pl.Where == "inner") ex.Lines.Add("coma about " + ex.ComaKm.ToString("N0") + " km across, tail about " + (ex.TailKm / 1e6).ToString("0.#") + " million km");
                 else ex.Lines.Add("a bare frozen nucleus: too far from its star for its ices to boil off (no coma, no tail until it falls within about five AU)");
+                // where it comes from, by its source: the Kuiper belt's comets, nudged inward by the giants, become short-period comets (under
+                // two hundred years, low tilts, most of them Jupiter-family, round in a few to twenty years); the Oort cloud's, nudged by passing
+                // stars and the galaxy's tide, long-period ones (thousands to millions of years, any tilt, backwards too)
+                if (pl.Where == "kuiper") ex.Lines.Add("a short-period comet's source: nudged inward, it would come round in under two hundred years, low in the planets' plane");
+                else if (pl.Where == "oort") ex.Lines.Add("a long-period comet's source: nudged inward, it would take thousands to millions of years to come round, at any tilt");
+                else if (pl.Where == "inner") ex.Lines.Add(DetMath.Hash01(DetMath.Bits(x * 5.1 + y * 2.3 + z * 7.7), 0xC0E1UL) < 0.6 ? "a short-period comet, from the Kuiper belt: round its star in a few to two hundred years" : "a long-period comet, from the Oort cloud: on its first or one of its rare passes, thousands of years apart");
             }
             // what it is made of: an asteroid of the belt draws its kind (content/small-bodies.unt @asteroid) by the kinds' belt-share at
             // its place in the belt (stony inside, carbon-rich outside, metal and basalt rare, dark icy ones at the outer edge); any

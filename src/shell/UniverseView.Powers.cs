@@ -73,6 +73,23 @@ namespace Universe.Shell
             else if (p.Contains("island")) { k = 1; hk = Math.Max(hk, Math.Max(0, -_ground.GroundAt(x, y, z)) + 0.3 + 0.5 * str); }   // (out of the sea: its top above the water)
             else if (p.Contains("sinkhole")) { k = 4; rkm = Math.Max(0.05, rkm * 0.2); hk = Math.Min(2, rkm * 0.8); }
             else if (p.Contains("earthquake")) { k = 2; hk = Math.Min(0.3, 0.02 + 0.03 * str); }   // (a quake: a low scarp where the ground dropped)
+            if (p.Contains("earthquake") || p.Contains("volcano"))
+            {
+                // landslides: the shaking brings down the steep slopes round it: where the ground falls more than a fifth of the way across a
+                // spot's own width, a slump there (its ground lowered at the top of the slope), up to a dozen within the quake's reach
+                double ex = -z, ez = x, el = Math.Sqrt(ex * ex + ez * ez); if (el < 1e-9) { ex = 1; ez = 0; el = 1; } ex /= el; ez /= el;
+                double nx = y * ez, ny = z * ex - x * ez, nz = -y * ex, reachRad = rkm / Math.Max(1, _ground.Radius), cell = Math.Max(0.05, rkm * 0.08);
+                int slid = 0;
+                for (int q = 0; q < 48 && slid < 12; q++)
+                {
+                    double a2 = q * 2.399963, r2 = reachRad * Math.Sqrt((q + 0.5) / 48), px = x + (ex * Math.Cos(a2) + nx * Math.Sin(a2)) * r2, py = y + ny * Math.Sin(a2) * r2, pz = z + (ez * Math.Cos(a2) + nz * Math.Sin(a2)) * r2;
+                    double pl = Math.Sqrt(px * px + py * py + pz * pz); px /= pl; py /= pl; pz /= pl;
+                    double step = cell / _ground.Radius, h0 = _ground.GroundAt(px, py, pz), h1 = _ground.GroundAt(px + ex * step, py, pz + ez * step), h2 = _ground.GroundAt(px + nx * step, py + ny * step, pz + nz * step);
+                    if (h0 <= 0) continue;
+                    double slope = Math.Max(Math.Abs(h1 - h0), Math.Abs(h2 - h0)) / cell;
+                    if (slope > 0.2) { _wWorld.Impacts.Shape(px, py, pz, cell, 2, Math.Min(0.2, slope * cell * 0.3)); slid++; }
+                }
+            }
             if (k == 0) { WeatherPowers(p, x, y, z, rkm, str); return; }
             _wWorld.Impacts.Shape(x, y, z, rkm, k, hk);
         }

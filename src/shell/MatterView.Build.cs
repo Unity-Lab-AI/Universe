@@ -293,6 +293,14 @@ namespace Universe.Shell
                     }
                     if (s > Nucleon * 0.6) { int nb = _bodies.Count; AddBody(5, k, proton ? 1 : 0, nx, ny, nz, Nucleon, s); if (_bodies.Count > nb) _bodies[nb].Sym = proton ? "proton" : "neutron"; }   // the nucleon itself, picked as one, down to where its quarks are picked instead
                 }
+                // below a fiftieth of a nucleon, the fields the quarks are waves in (MatterView.Fields.cs): round the quark you picked (or the
+                // view's middle), its packet in its colour charge and the vacuum's flicker, the same at every size on down
+                if (s < Nucleon * 0.02)
+                {
+                    double fqx = _fx, fqy = _fy - _yOff, fqz = _fz; int fch = 0;
+                    if (_picked != null && _picked.Kind == 4) { fqx = _picked.X; fqy = _picked.Y - _yOff; fqz = _picked.Z; fch = (int)_picked.I; }
+                    QuarkField(glow, s, time, fqx, fqy, fqz, fch);
+                }
             }
         }
 

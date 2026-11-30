@@ -90,7 +90,7 @@ namespace Universe.Shell
             if (s > nr * 40) return "an atom of " + e.Name.ToLowerInvariant() + ": " + e.Z + " electrons in shells of " + sh + ", round a nucleus far below";
             // below the quark there is no floor: what is there is what is known, which is nothing, said plainly
             if (s < PlanckKm) return "below the Planck length (1.6e-35 m): as far as anyone knows, length itself means nothing here. Nothing is known to be smaller; the numbers simply go on";
-            if (s < KnownKm) return "inside a quark, past anything measured: a quark shows no size down to a ten-thousandth of a femtometre (1e-19 m), a point. Below here nothing is known, and the zoom goes on";
+            if (s < KnownKm) return "inside a quark, past anything measured: a quark shows no size down to a ten-thousandth of a femtometre (1e-19 m), a point. Below here nothing is known, and the zoom goes on: what is drawn is its field, the quark a wave packet in its colour charge and the vacuum flickering round it, the same at every size";
             if (s < Nucleon * 8) return "the nucleus of " + e.Name.ToLowerInvariant() + ", close in: each of its " + e.Z + " protons and " + (e.A - e.Z) + " neutrons three quarks, held by gluons";
             return "the nucleus of " + e.Name.ToLowerInvariant() + ": " + e.Z + " protons and " + (e.A - e.Z) + " neutrons";
         }

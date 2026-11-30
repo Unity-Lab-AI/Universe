@@ -368,7 +368,7 @@ Each worked out only where you are and at the detail your view needs (any one st
 **Spec:** `docs/ROADMAP.md#U12`, `wiki/systems/u06-universe.md`, `wiki/systems/u03-engine-core.md`, `wiki/systems/u10-packaging.md`
 
 - [~] (Set 3: built for the open system (src/gen/SystemGravity.cs); see the super-review's live-gravity item) **Gravity as a live force:** orbits shaped moment by moment by every body's pull (today every orbit follows Kepler's law exactly)
-- [ ] **The fields particles are waves in**, below the quarks' points
+- [~] (built 2026-11-30, waits on the test: below a fiftieth of a nucleon the quark is drawn as its field, a wave packet in its colour charge, its phase going out, and the vacuum's fluctuations flickering round it in the strong field's colours, the same at every size on down (src/shell/MatterView.Fields.cs); its card says so) **The fields particles are waves in**, below the quarks' points
 - [ ] **Light rendered truly below its wavelength:** "later when ther is color properly do it" (the greys below light's wavelength, as an electron microscope sees, are in: DNA-AND DESIGN 472; the true rendering waits on colour done properly)
 - [ ] **The waveform carrying every field, from the cosmic web to the microbes** (gas and star fields, the ground itself, clouds, stars' surfaces)
 - [ ] **The Linux path run on a Linux desktop:** (waits on a Linux machine or a Linux user's report) "okay well make sure that path is real"

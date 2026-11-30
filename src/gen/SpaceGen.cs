@@ -263,7 +263,12 @@ namespace Universe.Gen
             public int Planets;
             /// <summary>Gravity as a live force once the system is open (src/gen/SystemGravity.cs); made on first use.</summary>
             public SystemGravity Live;
+            /// <summary>Its companion stars (a binary's second star, a triple's third): about a third of stars have one, about a tenth of
+            /// those a third, on wide orbits (tens to a thousand AU, where the planets' orbits stay stable round the main star). Each:
+            /// its kind words, mass (solar), distance (AU), period (years), colour.</summary>
+            public readonly List<Companion> Companions = new List<Companion>();
         }
+        public sealed class Companion { public string Kind; public double MassSol, Au, PeriodYears; public float R, G, B; }
 
         public static StarSystem System(ContentLibrary content, StarKind kind, ulong seed, string layout = null)
         {
@@ -456,6 +461,23 @@ namespace Universe.Gen
                     double aa = Units.Au(rng.Range(2000, 50000) * oortScale);
                     double tilt = ring ? Rayleigh(rng, rtl) : aa < hills ? Rayleigh(rng, htl) : Math.Acos(1 - 2 * rng.NextDouble()) * 180 / Math.PI;   // (beyond the Hills cloud: any tilt, backwards too)
                     Small(stat, rates, els, rng, aa, rng.NextDouble() * 0.6, tilt, 0.55f, 0.7f, 0.85f, 0.06f, ms);
+                }
+            }
+            // its companion stars (from the seed itself, so every other part of the system stays as it was): a third of systems a binary,
+            // a tenth of those a triple; each a smaller star (a tenth to nine tenths of the main one's mass, an M, K or G dwarf by its mass)
+            // far out on its own wide orbit, drawn as a point of its own colour where it stands now
+            {
+                var cr = new Rng(seed ^ 0xB1A7E5UL); int n = cr.NextDouble() < 0.33 ? (cr.NextDouble() < 0.1 ? 2 : 1) : 0;
+                double au = 0;
+                for (int c = 0; c < n; c++)
+                {
+                    double m = Math.Max(0.08, sys.MassSol * cr.Range(0.1f, 0.9f));
+                    au = Math.Max(au * 4, Math.Max(outer * 3, 30) * Math.Exp(cr.NextDouble() * 3.4));   // (beyond three times the outermost world: the planets stay stable)
+                    var cp = new Companion { MassSol = m, Au = au, PeriodYears = Math.Sqrt(au * au * au / (sys.MassSol + m)) };
+                    if (m < 0.45) { cp.Kind = "red dwarf (M)"; cp.R = 1f; cp.G = 0.55f; cp.B = 0.35f; } else if (m < 0.8) { cp.Kind = "orange dwarf (K)"; cp.R = 1f; cp.G = 0.75f; cp.B = 0.5f; } else { cp.Kind = "yellow dwarf (G)"; cp.R = 1f; cp.G = 0.95f; cp.B = 0.8f; }
+                    sys.Companions.Add(cp);
+                    double ph = cr.NextDouble() * Math.PI * 2, d = Units.Au(au);
+                    stat.Add(Star(new Vec3((float)(Math.Cos(ph) * d), (float)(d * 0.05 * (cr.NextDouble() - 0.5)), (float)(Math.Sin(ph) * d)), 0, cp.R, cp.G, cp.B, 1.2f)); rates.Add(0); for (int k = 0; k < 6; k++) els.Add(0);
                 }
             }
             sys.StaticEl = els.ToArray();

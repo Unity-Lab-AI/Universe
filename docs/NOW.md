@@ -41,3 +41,4 @@ Each change was run and looked at: on screen at 4K, in pictures taken by the pro
 
 - Frosted glass has been seen over the dark galaxy view, not yet over a bright world's ground.
 - No new binary or deploy with this wrap-up: the last release was stable.
+- Every star, its system and every galaxy has its own proper name, made from its seed (src/core/Names.cs): the readout says "in the Velora system, round Velora, a ..." and "near Ithaem, a spiral galaxy". Only Earth's own would be the Sun, the Solar System and the Milky Way.

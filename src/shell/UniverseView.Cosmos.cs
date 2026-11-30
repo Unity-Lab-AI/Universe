@@ -26,7 +26,7 @@ namespace Universe.Shell
         private UploadBuffer _glowBuf; private int _glowCount; private StarVertex[] _glowAll, _glowShown = new StarVertex[0]; private long _glowCameAt; private double _glowAtT = -10, _glowAtX = double.NaN, _glowAtY, _glowAtZ;
         private void AddGalaxy(int t, ulong gseed, double x, double y, double z, float tilt, float turn, float scale)
         {
-            var g = new Galaxy { Type = _types[t], Name = _typeNames[t], Seed = gseed, X = x, Y = y, Z = z, Tilt = tilt, Turn = turn, Scale = scale };
+            var g = new Galaxy { Type = _types[t], Name = _typeNames[t], Proper = Universe.Core.Names.Proper(gseed), Seed = gseed, X = x, Y = y, Z = z, Tilt = tilt, Turn = turn, Scale = scale };
             g.Region = _addingRegion;
             if (_galaxies.Count == 0)
             {

@@ -250,7 +250,9 @@ namespace Universe.Gen
         private static double Frac(double v) { return v - Math.Floor(v); }
         public sealed class StarSystem
         {
-            public string StarName; public double StarRadius, Luminosity, FrostLineAu, HabitableAu, MassSol, TempK, RadiusSol;
+            public string StarName; /// <summary>Its star's own name (and its system's: the system of that name).</summary>
+            public string Proper;
+            public double StarRadius, Luminosity, FrostLineAu, HabitableAu, MassSol, TempK, RadiusSol;
             public double BeltInAu, BeltOutAu, KuiperInAu, KuiperOutAu, OortInAu, OortOutAu;   // the asteroid belt (0 if none), Kuiper belt and Oort cloud
             public float SR, SG, SB;
             public readonly List<Body> Bodies = new List<Body>();
@@ -266,7 +268,7 @@ namespace Universe.Gen
         public static StarSystem System(ContentLibrary content, StarKind kind, ulong seed, string layout = null)
         {
             var rng = new Rng(seed);
-            var sys = new StarSystem { StarName = kind.Name, SR = kind.R, SG = kind.G, SB = kind.B };
+            var sys = new StarSystem { Proper = Universe.Core.Names.Proper(seed), StarName = kind.Name, SR = kind.R, SG = kind.G, SB = kind.B };
             double massLo = 1, massHi = 1;
             foreach (var e in content.OfKind("stars.unt", "star"))
                 if (e.Id == kind.Id) e.TryRange("mass-sol", out massLo, out massHi);

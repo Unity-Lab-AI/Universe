@@ -230,7 +230,7 @@ A film of the scale of things, from the cosmic web down to a quark and all the w
 ## Start
 
 1. **Download** the installer from the links at the top, and run it. Over an earlier copy it offers to delete your old clips, screenshots and settings, each on its own.
-2. **Pick a seed** on the landing page (or **Random**, or leave it blank).
+2. **Pick a seed** on the landing page: a number, or any letters and words, easier to remember and to pass on (the same text is always the same universe); or **Random**, or leave it blank.
 3. **Begin** to fly, or **Take the tour**.
 
 A bar shows the universe being made, then it opens, whole.

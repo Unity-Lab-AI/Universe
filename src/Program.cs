@@ -153,10 +153,9 @@ namespace Universe
                     try
                     {
                         // a new universe every launch: its seed from the clock and a fresh GUID, unless --seed N asks for one again
-                        int si = Array.IndexOf(args, "--seed"); ulong given;
-                        Seed = si >= 0 && si + 1 < args.Length && ulong.TryParse(args[si + 1], out given) ? given
-                            : (ulong)DateTime.UtcNow.Ticks ^ BitConverter.ToUInt64(Guid.NewGuid().ToByteArray(), 0);
-                        WriteLog("universe seed " + Seed + " (play it again with --seed " + Seed + ")");
+                        int si = Array.IndexOf(args, "--seed"); string givenText = si >= 0 && si + 1 < args.Length ? args[si + 1] : null; ulong? given = Universe.Core.SeedText.Parse(givenText);   // (a number, or letters and words: Universe.Core.SeedText)
+                        Seed = given.HasValue ? given.Value : (ulong)DateTime.UtcNow.Ticks ^ BitConverter.ToUInt64(Guid.NewGuid().ToByteArray(), 0);
+                        { string w = Universe.Core.SeedText.Words(Seed, givenText); WriteLog("universe seed " + Seed + (w != Seed.ToString() ? " ('" + w + "')" : "") + " (play it again with --seed " + (w.Contains(" ") ? "\"" + w + "\"" : w) + ")"); }
                         pipeline = new BillboardPipeline(gpu.Device);
                         meshes = new MeshPipes(gpu, pipeline.RootSignature);
                         Universe.Gen.PlanetTerrain.LoadFields(content);

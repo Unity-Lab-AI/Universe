@@ -67,7 +67,8 @@ namespace Universe.Platform
             Child("STATIC", Universe.Shell.PreviewText.AppName, 0, 0, x, y, cw, (int)(60 * s), _big); y += (int)(64 * s);
             Child("STATIC", "From the cosmic web down to the quarks.", 0, 0, x, y, cw, (int)(24 * s), _font); y += (int)(48 * s);
             Child("STATIC", "Seed", 0, 0, x, y + (int)(6 * s), (int)(60 * s), row, _font);
-            _seed = Child("EDIT", "", ES_NUMBER | ES_AUTOHSCROLL | WS_TABSTOP, IdSeed, x + (int)(64 * s), y, cw - (int)(64 * s) - (int)(110 * s), row, _font, WS_EX_CLIENTEDGE);
+            _seed = Child("EDIT", "", ES_AUTOHSCROLL | WS_TABSTOP,   // (a number, or letters and words: Universe.Core.SeedText)
+                 IdSeed, x + (int)(64 * s), y, cw - (int)(64 * s) - (int)(110 * s), row, _font, WS_EX_CLIENTEDGE);
             SendMessage(_seed, EM_SETCUEBANNER, (IntPtr)1, "blank for a new one"); SendMessage(_seed, EM_LIMITTEXT, (IntPtr)19, IntPtr.Zero);
             Child("BUTTON", "Random", WS_TABSTOP, IdRandom, x + cw - (int)(100 * s), y, (int)(100 * s), row, _font); y += row + (int)(22 * s);
             Child("BUTTON", "Begin", BS_DEFPUSHBUTTON | WS_TABSTOP, IdBegin, x, y, (cw - (int)(12 * s)) / 2, (int)(48 * s), _font);
@@ -119,8 +120,8 @@ namespace Universe.Platform
                 if (alive != null) alive();                                           // (the watchdog knows the page is open, not hung)
                 System.Threading.Thread.Sleep(10);
             }
-            var b = new StringBuilder(32); GetWindowText(_seed, b, 32); ulong v;
-            if (b.Length > 0 && ulong.TryParse(b.ToString(), out v)) seed = v;
+            var b = new StringBuilder(128); GetWindowText(_seed, b, 128);
+            { var v = Universe.Core.SeedText.Parse(b.ToString()); if (v.HasValue) seed = v; }   // (a number as itself, letters and words by their hash)
             if (_replaySeed.HasValue) seed = _replaySeed;                                  // (a universe clip played: its own seed)
             Settings.Set("show-fps", SendMessage(_fps, BM_GETCHECK, IntPtr.Zero, IntPtr.Zero) == (IntPtr)1);
             Settings.Set("show-stats", SendMessage(_stats, BM_GETCHECK, IntPtr.Zero, IntPtr.Zero) == (IntPtr)1);

@@ -55,9 +55,9 @@ namespace Universe.Shell
             float sr = _system != null ? _system.SR : 1, sg = _system != null ? _system.SG : 1, sb = _system != null ? _system.SB : 1, m = Math.Max(1e-3f, Math.Max(sr, Math.Max(sg, sb)));   // (a rogue body with no star of its own: lit white, by the galaxy's light)
             sr /= m; sg /= m; sb /= m;
             // seen as an eye sees it: the eye (and a camera's white balance) adapts to the light it is in, so a world's ground is seen in
-            // its own colours with only a hint of its star's: a quarter of the star's tint kept (white ice under a red dwarf had been drawn
+            // its own colours with its star's light still a real factor: about a third of the star's tint kept (white ice under a red dwarf had been drawn
             // the deep orange of the bare light, the user's 'ice world but the ground is orange')
-            const float Keep = 0.25f; sr = 1 - Keep * (1 - sr); sg = 1 - Keep * (1 - sg); sb = 1 - Keep * (1 - sb);
+            const float Keep = 0.35f; sr = 1 - Keep * (1 - sr); sg = 1 - Keep * (1 - sg); sb = 1 - Keep * (1 - sb);   // (the star's light stays a real factor, the user: 'yeah make sure stars light is a factor': a red dwarf's world warm, a blue star's cold)
             double air = _ground.AirKm > 0 ? Math.Min(1, _ground.AirKm / 100.0) : 0;
             float ar = _ground.AirR, ag = _ground.AirG, ab = _ground.AirB;
             float dr = sr * (float)(1 - 0.3 * air * ag * ab), dg = sg * (float)(1 - 0.3 * air * ar * ab), db = sb * (float)(1 - 0.3 * air * ar * ag);

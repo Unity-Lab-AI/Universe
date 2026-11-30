@@ -1,6 +1,6 @@
 # Universe now
 
-Where Universe stands today (2026-11-29): the engine, its environment and the standalone universe, the side the game (DNA-AND) is built on. What follows is what is in it and working, what was checked and how, and what is open.
+Where Universe stands today (2026-11-30): the engine, its environment and the standalone universe, the side the game (DNA-AND) is built on. What follows is what is in it and working, what was checked and how, and what is open.
 
 ## The universe
 
@@ -61,3 +61,16 @@ Each change was run and looked at: on screen at 4K, in pictures taken by the pro
 - The weather is a wavelet field (src/sim/WeatherField.cs): each of heat, rain, ice, fog and flood laid on a 64 x 32 grid from the world's regions, kept as CDF 9/7 equations and read back smoothly anywhere (PlanetWeather.FieldAt); the card says the weather at the spot from it.
 - A world's drawn clouds follow its live weather (PlanetTerrain.CloudWeather): more cloud where its wavelet weather field says it rains or lies in fog, less where it is dry.
 - The resource fields are a wavelet map too (PlanetTerrain.FieldShareAt, FieldTerms): each field's presence over a 128 x 64 grid from the ground's own classification, kept as CDF 9/7 equations and read smoothly: how much of the ground round a spot is that field, made in the background and again when the ground changes.
+
+## Where we stopped, 2026-11-30
+
+Built today, every one committed and pushed (both remotes), each sent to Unity DNA-AND with its TODO line; most await a look in the program:
+- The powers made real (#0292, #0299): land shaping, weather, sea, air, space, orbits; tidal wave, wind, tornado, fog, ocean current, fertile soil, minerals, salt, primordial soup, ozone, lightning, stellar flare, cosmic rays, supernova, nebula, asteroid belt, black hole, wormhole, genebank meteorite and life-seed (life.seeded). Life's fields: Weather.Fertile/Minerals/Salt/Flood/Fog/Soup/Radiation, Air.O3/Shield.
+- From DNA-AND's Universe rows: names for stars, systems and galaxies; binary and triple systems; young systems with their disks; heavy elements by age; satellite galaxies (never round the galaxy you begin in); primordial and intermediate black holes; a hole's look by your angle to its jets, its dangers, its feeding in episodes; comets falling in, tails only near the star, short or long period by source; nebulae making stars; galaxy size pick; V for the view straight down; the 30 fps floor; ore by tectonics, deposits needing life and oxygen, deposit depths, fields by the live core; sound (N), with the game's GameSong seam; weather, clouds and resource fields as wavelet fields; giant bands by spin, cloud class by heat; landslides; hot Neptunes; moon capture (saved); moons within the Hill sphere; giant-impact moons; resonant chains; space resource fields; galaxy Hubble stage, gas, neighbours, collisions' starburst; ocean trenches; mantle convection.
+- Seen working in a sight test: the hole's view-angle line, galaxy names, the card's weather line. A satellite bug found there and fixed.
+
+Next time:
+- One batched look (content/tours/sight2.unt, now able to pick far stars) at what awaits a look; the user closed the last run, so only when asked.
+- Check the new content entries load (hot Neptune, intermediate and primordial holes): needs a full run.
+- The rest of DNA-AND's Universe rows (build/work/dna-universe-rows.md: PARTLY and OPEN), then Universe's docs/OPEN-WORK.md.
+- The choppy black-hole fall: processor-bound (the world tick, the gas); the gas made lighter, not yet measured.

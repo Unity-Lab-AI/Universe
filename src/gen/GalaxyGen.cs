@@ -138,7 +138,7 @@ namespace Universe.Gen
                     {
                         float a = rng.Range(0, (float)Math.PI * 2), r = DiscR(rng, 0.2f);
                         x = (float)Math.Cos(a) * r; z = (float)Math.Sin(a) * r;
-                        float clump = Noise.Fractal(x * 3 + 7, 0, z * 3, (uint)seed, 4);
+                        float clump = (float)(0.5 + 0.5 * Waveform.Octaves(x * 3 + 7, 0, z * 3, (long)seed, 1, 0.6, 0.5, 8));   // (its clumps from the waveform, as every field's detail)
                         if (clump < 0.45f && rng.NextDouble() < 0.7) { i--; continue; }
                         y = rng.Gaussian() * Thick(r) * 1.4f; hotBias = 2.5; break;
                     }

@@ -561,6 +561,16 @@ namespace Universe.Shell
                     double ux, uy, uz; StarPos(1000000 + k, out ux, out uy, out uz);
                     _tKind = 1; _tx = ux; _ty = uy; _tz = uz; _tRadius = Units.Km(696000); _tName = young ? "a young star" : "a star with a companion"; ZoomLog("TOUR " + _tName + ": star " + k); return;
                 }
+                // not near enough for the stars round you to be made: one of the galaxy's stars you can see and click (the same system a
+                // visit opens, from its own number)
+                if (_near >= 0 && _nearLocal != null)
+                    for (int k = 0; k < _nearLocal.Length && k < 3000; k++)
+                    {
+                        var sys = SpaceGen.System(_content, _kinds[Math.Max(0, Math.Min(_kinds.Count - 1, StarKindOf(k)))], _galaxies[_near].Seed * 31UL + StarSeed(k));
+                        if (sys == null || (young ? sys.AgeMyr >= 50 : sys.Companions.Count == 0)) continue;
+                        double ux, uy, uz; StarPos(k, out ux, out uy, out uz);
+                        _tKind = 1; _tx = ux; _ty = uy; _tz = uz; _tRadius = Units.Km(696000); _tName = young ? "a young star" : "a star with a companion"; ZoomLog("TOUR " + _tName + ": far star " + k); return;
+                    }
                 ZoomLog("TOUR no " + (young ? "young star" : "multiple star") + " round you"); return;
             }
             if (what.StartsWith("kind:"))

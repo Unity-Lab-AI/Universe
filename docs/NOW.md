@@ -7,6 +7,7 @@ Where Universe stands today (2026-11-29): the engine, its environment and the st
 - One seed makes one universe, the same every time: the cosmic web, its galaxies (spirals with their arms, ellipticals, dwarfs and the rest), their stars, star systems, worlds, moons, rings, belts and comets, down through a world's air and ground to its grains, crystals, atoms and quarks. One camera goes through every scale.
 - The world's own simulations run on its tick and are saved and replayed exactly: stars, gas, systems and their rocks, regions and their gravity, the web, black holes and the stars round them, small bodies and their impacts, and each open world's inside, plates, air, weather and surface.
 - Auroras ring the magnetic poles of worlds with a field, on their night side.
+- Every spot on a world's ground has its climate zone on its card (Koppen's groups: tropical, dry, temperate, continental, tundra, ice cap, highland), from its warmest and coldest months and the rain belts of its three circulation cells; none on a world with no air, all desert on one with no seas.
 - Starting is shown from the first moment: "Making the universe" in our own letters while the program sets itself up (about 5 seconds, about 19 when filming), then the universe itself (about 0.2 seconds) with its loading screen; never a dark, frozen window.
 - Frame rate: 30 fps or better while the universe is being made, about 60 once made (checked at 4K); the start-up stalls that had held frames for up to 822 ms are gone.
 
@@ -27,7 +28,7 @@ Where Universe stands today (2026-11-29): the engine, its environment and the st
 
 - `--record` films a tour as a clip (our own VP9 picture track, coded on the graphics card, with the universe's records attached). Frames are spooled to disk while filming, so a long film does not grow memory.
 - `--showcase` with `--record` films from the start: the making, the landing page, a seed typed in, the new universe, and the god's tour. The grand tour holds a minute over the land so the god's powers are seen.
-- `--clip-frames <clip> <folder> [seconds]` saves pictures from a clip with no window, using our own VP9 reading of its key frames.
+- `--clip-frames <clip> <folder> [seconds]` saves pictures from a clip with no window, using our own VP9 reading of every frame (the key frames and the change frames between them, each block the frame before moved by its motion), so a picture comes from the exact moment asked; about 8 frames a second of 4K film read.
 - Timed checks, `--shot` and `--shots` open full size; `--small` for a small window. `--world --ground` is a test flight down to a world's ground.
 
 ## How it was checked
@@ -36,7 +37,6 @@ Each change was run and looked at: on screen at 4K, in pictures taken by the pro
 
 ## Open
 
-- Auroras have only been seen with the night-side limit lifted (from orbit); not yet on a real night side, and they may need their colour tuned.
-- `--clip-frames` reads key frames only (about one every 1 to 2 seconds); change frames are not yet read.
+- Auroras have only been seen with the night-side limit lifted (from orbit); not yet on a real night side, and they may need their colour tuned. `--world --tour aurora` (content/tours/aurora.unt) now flies to the spot under the ring deepest in the night, from orbit height and then from the ground looking up, to see them.
 - Frosted glass has been seen over the dark galaxy view, not yet over a bright world's ground.
 - No new binary or deploy with this wrap-up: the last release was stable.

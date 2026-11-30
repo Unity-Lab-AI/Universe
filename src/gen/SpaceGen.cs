@@ -103,7 +103,7 @@ namespace Universe.Gen
             Func<Vec3> old = () => elliptical ? new Vec3(rng.Gaussian() * 0.35f, rng.Gaussian() * 0.3f, rng.Gaussian() * 0.35f) : disc();   // among the old stars
             float ly = (float)(1 / Units.LightYearsPerUnit);
             double mix = 0;                                                               // the next body's own mix (its make-up)
-            Action<Vec3, float, int> add = (c, r, kind) => { if (features != null) features.Add(new double[] { c.X, c.Y, c.Z, r, kind, mix }); };
+            Action<Vec3, float, int> add = (c, r, kind) => { if (features != null) features.Add(new double[] { c.X, c.Y, c.Z, r, kind, mix, list.Count }); };   // ([6]: where its points end in the list, each body's added just before it)
             for (int g = 0; g < globulars; g++)
             {
                 // halo: tight balls of ancient stars

@@ -117,6 +117,7 @@ namespace Universe
             { int ci = Array.IndexOf(args, "--clip-frames"); if (ci >= 0)
             {
                 // --clip-frames <clip> <folder> [every seconds]: pictures from a .cdf97w(.webm) clip, no window, then out (checking a recording without taking the screen)
+                watchdog.Stop();                                                       // (no window and no main loop to answer it: a long clip takes as long as it takes)
                 double ev = 30; if (ci + 3 < args.Length) double.TryParse(args[ci + 3], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out ev);
                 try { int n = ci + 2 < args.Length ? Universe.Platform.ClipPlayer.SaveFrames(args[ci + 1], args[ci + 2], ev, WriteLog) : 0; WriteLog("clip frames: " + n + " saved"); }
                 catch (Exception ex) { WriteLog("clip frames: " + ex.Message); }
@@ -192,6 +193,7 @@ namespace Universe
                 {
                     if (!window.Pump()) break;
                     watchdog.Beat();
+                    if (window.Resized || gpu.Width != window.RenderWidth || gpu.Height != window.RenderHeight) { window.Resized = false; gpu.Resize(window.RenderWidth, window.RenderHeight); }   // (the window settled at its own size: the picture made to it, so the making is drawn in its middle)
                     try { gpu.BeginFrame(0.005f, 0.006f, 0.012f); gpu.EndFrame(); } catch (Exception ex) { WriteLog("the early screen: " + ex.Message); System.Threading.Thread.Sleep(30); }
                 }
                 setup.Join();
@@ -276,6 +278,7 @@ namespace Universe
                 {
                     if (!window.Pump()) break;
                     watchdog.Beat();
+                    if (window.Resized || gpu.Width != window.RenderWidth || gpu.Height != window.RenderHeight) { window.Resized = false; gpu.Resize(window.RenderWidth, window.RenderHeight); }   // (the window settled at its own size: the picture made to it, so the making is drawn in its middle)
                     double t = making.Elapsed.TotalSeconds, dt = t - lastT; lastT = t;
                     try
                     {
@@ -418,7 +421,7 @@ namespace Universe
                 if (testStall && clock.Total > 0.5) System.Threading.Thread.Sleep(10000);
 
                 _frameT0 = System.Diagnostics.Stopwatch.GetTimestamp(); Universe.Render.GpuLog.Pass = "the frame's update and input";
-                if (window.Resized) { window.Resized = false; gpu.Resize(window.RenderWidth, window.RenderHeight); }
+                if (window.Resized || gpu.Width != window.RenderWidth || gpu.Height != window.RenderHeight) { window.Resized = false; gpu.Resize(window.RenderWidth, window.RenderHeight); }
                 if (deep != null && testDeep >= 0 && frames == 2)
                 {
                     if (testCore) deep.TestCore(); if (testVisit) deep.TestVisit(gpu.Width, gpu.Height);

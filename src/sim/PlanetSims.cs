@@ -70,7 +70,7 @@ namespace Universe.Sim
             p.Core = new PlanetCore(spec.RadiusKm, spec.Wet, Math.Abs(spec.DayHours), p.Age, sd ^ 0x9911UL);
             p.Plates = new PlanetPlates(spec.RadiusKm, sd ^ 0x9922UL);
             p.Impacts = new PlanetImpacts(sd ^ 0x9933UL);
-            p.Air = new PlanetAir(spec.BaseK);
+            p.Air = new PlanetAir(spec.BaseK) { StarMass = Math.Pow(Math.Max(1000, spec.StarK) / 5772.0, 2.0) };   // (on the main sequence a star's mass from its surface heat, about (T / 5772 K)^2)
             p.Weather = new PlanetWeather(PlanetRegions.Count, spec.TideM) { TiltDeg = spec.TiltDeg };
             p.Surface = new PlanetSurface(p.Regions, p.Plates, groundAt, sd ^ 0x9944UL);
             if (saved)

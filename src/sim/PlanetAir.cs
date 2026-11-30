@@ -41,6 +41,8 @@ namespace Universe.Sim
 
         /// <summary>Runs the air to the planet's new age. <paramref name="producers"/>: plant-like life on the planet (crowds),
         /// <paramref name="microbes"/>: early microbes (crowds).</summary>
+        /// <summary>Its star's mass (solar masses): how fast it ages and brightens. Given each time the world is opened; the Sun's if not.</summary>
+        public double StarMass = 1;
         public void Advance(PlanetCore core, double producers, double microbes, bool hasWater)
         {
             var ev = new System.Text.StringBuilder();
@@ -50,7 +52,7 @@ namespace Universe.Sim
             // the star brightens as it ages: about 30% dimmer when young than at 4.6 billion years (Gough 1981, 1 / (1 + 0.4 (1 - t / 4.6 Gyr)),
             // which holds up to the Sun's age now), and past that brighter at the same rate it had then, to at most three times (the
             // formula alone went to infinity at 16 billion years, then below nothing)
-            double tSun = Math.Max(0, core.Age) / 4.6e9;
+            double tSun = Math.Max(0, core.Age) / (4.6e9 * Math.Pow(Math.Max(0.08, StarMass), -2.5));   // (its own star's clock: a star's life goes as its mass to the minus 2.5, so a red dwarf brightens far slower than the Sun, a hot star far faster)
             StarNow = tSun <= 1 ? 1 / (1 + 0.4 * (1 - tSun)) : Math.Min(3, 1 + 0.4 * (tSun - 1));
             // carbon dioxide: in from volcanoes, out by rain on rock (needs liquid water; faster when warm and when plates make new rock)
             double outgas = 1e-6 * core.Volcanism;

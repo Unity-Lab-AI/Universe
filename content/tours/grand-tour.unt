@@ -10,7 +10,8 @@
 # other worlds, the galaxy's stars by night or the day sky by day); {seen} is how much of the universe the tour reached (the
 # places it went to against every galaxy, star, world and moon there is, as a true percentage); {hole} from the black hole picked (its jets if it fires
 # them, its disc, or quiet; its horizon's size and its mass). The far-galaxy pick prefers a galaxy whose heart is feeding, and
-# the black-hole pick a feeding one, so the tour flies by a feeding black hole: its disc, the light it bends, its shadow.
+# the black-hole pick a feeding one, so the tour flies by a feeding black hole: its disc, the light it bends, its shadow. Where the
+# hole it reaches is quiet after all, a stop's caption-quiet is said instead: no disc, no jets, only its shadow and its bent light.
 # The film's grammar: an establishing shot; a straight push in or pull back to change scale; a calm circle only round what
 # fills the view; looking round the sky from the ground slow (a few degrees a second at most, the sky turning too); a pan where it stands across what is vast; every move eased; circling 6 to 12 degrees a second; scale changing
 # a third to a half of a tenfold a second; each shot 6 to 10 seconds. The director varies each shot every viewing.
@@ -78,6 +79,7 @@ rise: 10
 max-rate: 0.5
 seconds: 5
 caption: Down to the black hole at its heart, one that is feeding
+caption-quiet: Down to the black hole at its heart, a quiet one: nothing falling in now, so no disc and no jets, only its shadow and the light it bends
 
 @stop disc
 do: shot
@@ -87,6 +89,7 @@ rise: 40
 max-rate: 0.4
 seconds: 6
 caption: Its accretion disc: gas on its own orbits, the inner ones round fastest, sheared into spirals; white-hot inside, red at the rim; stars swept round it on tight ellipses
+caption-quiet: No disc here: a quiet hole takes in almost nothing, so nothing glows round it; you see it only by the starlight it bends round its shadow, and by the stars it swings round on tight ellipses
 
 @stop skim
 do: shot
@@ -96,6 +99,7 @@ rise: 3
 max-rate: 0.3
 seconds: 7
 caption: Skimming it in the plane of its disc: a feeding one's gas at a good share of light speed, brighter on the side coming at you, a star torn into a stream and swallowed; a quiet one a black disc in its ring of bent light
+caption-quiet: Skimming past it: no gas, no glow, a black disc of shadow in its ring of bent light, the stars behind it smeared round its edge
 
 @stop lens
 do: shot
@@ -105,6 +109,7 @@ rise: -45
 max-rate: 0.4
 seconds: 6
 caption: Edge on, its gravity bends the light behind it into a thin ring round its shadow (the photon ring), and a feeding one's disc's far side up and over it
+caption-quiet: Its gravity bends the light behind it into a thin ring round its shadow (the photon ring), the sky behind drawn round it
 
 @stop horizon
 do: shot
@@ -123,6 +128,7 @@ rise: -25
 max-rate: 0.25
 seconds: 10
 caption: Down to the horizon itself: the disc all round, the sky bent into a ring, the shadow growing to fill the view; the well's graph marks the way down
+caption-quiet: Down to the horizon itself: the sky bent into a ring, the shadow growing to fill the view; the well's graph marks the way down
 
 @stop fall
 do: zoom

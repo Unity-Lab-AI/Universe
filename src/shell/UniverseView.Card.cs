@@ -200,6 +200,13 @@ namespace Universe.Shell
                 bool here = _ground != null && _planet == _tIndex;
                 foreach (var m in MakeUp(b, here ? _ground.HasWater : PlanetTerrain.TerrainKind(b.Terrain).Water)) L.Add(m);
                 WorldGravityLines(L, b, here ? _ground.HasWater : PlanetTerrain.TerrainKind(b.Terrain).Water);
+                if (b.Giant && _system != null)
+                {
+                    // its clouds by its temperature (Sudarsky's classes): ammonia below about 150 K, water to about 350 K, none clear above
+                    // that to about 900 K, alkali metals to about 1,400 K, silicate and iron above
+                    double au = Math.Max(1e-4, b.OrbitUnits / Units.Au(1)), tk = Climate.EquilibriumK(_system.Luminosity, au, 0.3);
+                    L.Add("its clouds by its heat (about " + tk.ToString("0") + " K): " + (tk < 150 ? "class I, ammonia ice (as Jupiter's and Saturn's)" : tk < 350 ? "class II, water clouds" : tk < 900 ? "class III, clear: no clouds, dark blue" : tk < 1400 ? "class IV, alkali metal haze (sodium, potassium): dark" : "class V, silicate and iron clouds, bright"));
+                }
                 if (!b.Giant) { ClimateLines(L, _tIndex); AirLines(L, _tIndex); if (here) InsideAtWorkLines(L); }   // (its temperatures, its air by height, and at the world you are at, its inside at work)                                       // (its temperatures, from its star, its orbit and its air)   // (gravity off: what it does to this world)
                 if (!b.Giant) foreach (var m in InsideWords(b.Terrain ?? DeepView.TerrainKind(b.Kind), null, WorldSeed(_tIndex) + 1UL)) L.Add(m);   // (its layers to its middle, and its whole make-up by element)
                 { string sc = ScorchWords(_ax, _ay, _az); if (sc != null) L.Add("scorched: " + sc); }

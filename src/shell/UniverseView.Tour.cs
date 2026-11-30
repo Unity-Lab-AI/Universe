@@ -692,6 +692,23 @@ namespace Universe.Shell
                         double ax, ay, az; if (AuroraSpot(out ax, out ay, out az)) { _tKind = 3; _tx = ax; _ty = ay; _tz = az; _tName = "under the auroras"; }
                     }
                     break;
+                case "field-planet":
+                    if (_system != null)
+                    {
+                        // a rocky world with a magnetic field (its core's dynamo as the world itself will run it: a liquid outer core and a
+                        // quick enough spin; a world locked to its star has none), one with seas first: where the auroras are
+                        int best = -1; double bf = 0.1;
+                        for (int i = 0; i < _system.Bodies.Count; i++)
+                        {
+                            var b = _system.Bodies[i]; if (b.Parent >= 0 || b.Giant) continue;
+                            var tk = b.Terrain != null ? PlanetTerrain.TerrainKind(b.Terrain) : null; if (tk == null || !tk.Solid) continue;
+                            double f = new Universe.Sim.PlanetCore(b.RadiusUnits / Units.Km(1), tk.Water, Math.Abs(DayHours(i)), WorldAgeAtStart + Math.Max(0, _simYears), WorldSeed(i)).Field * (tk.Water ? 2 : 1);
+                            if (f > bf) { bf = f; best = i; }
+                        }
+                        if (best >= 0) { _tKind = 2; _tIndex = best; _tName = _system.Bodies[best].Kind; ZoomLog("TOUR a world with a field: " + _tName + " (" + bf.ToString("0.##") + ")"); }
+                        else ZoomLog("TOUR no world with a magnetic field round this star");
+                    }
+                    break;
                 case "wet-planet":
                     if (_system != null)
                     {

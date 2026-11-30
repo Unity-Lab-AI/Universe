@@ -1,5 +1,5 @@
-# Universe content · the auroras: a test flight to see them on a real night side. A galaxy, a star, its first rocky world with
-# seas and land, the spot under its auroras' ring deepest in the night, down to orbit height over it (looking down through the
+# Universe content · the auroras: a test flight to see them on a real night side. A galaxy, a star, its rocky world with a magnetic field (one with
+# seas first), the spot under its auroras' ring deepest in the night, down to orbit height over it (looking down through the
 # curtains), held; then down to the ground there, looking up at them overhead, held.
 # Run it: Universe.exe --world --tour aurora, with --shot S file.bmp or --shots and --smoke ms.
 
@@ -27,8 +27,8 @@ caption: Its system
 
 @stop choose-planet
 do: pick
-target: wet-planet
-caption: A world with seas and land
+target: field-planet
+caption: A world with a magnetic field
 
 @stop to-planet
 do: shot

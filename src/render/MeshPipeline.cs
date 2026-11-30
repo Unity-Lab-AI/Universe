@@ -380,6 +380,12 @@ float4 PS(VO i) : SV_Target
         float3 r = reflect(-light.xyz, n);
         c += pow(saturate(dot(r, v)), 60) * 0.8 * saturate(dot(n, light.xyz) * 4);
         alpha = lerp(alpha, 0.97, pow(1 - saturate(abs(dot(n, v))), 4));
+        if (light.w > 0)
+        {
+            // gravity off: its face boiling and freezing over, the pressure on it gone (light.w: how much is ice): white, rough, solid
+            float lit = saturate(dot(n, light.xyz)) * 0.85 + 0.15;
+            c = lerp(c, float3(0.86, 0.9, 0.95) * lit, light.w); alpha = lerp(alpha, 1, light.w);
+        }
     }
     if (misc.y > 0)
     {

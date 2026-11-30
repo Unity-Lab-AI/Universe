@@ -61,6 +61,9 @@ namespace Universe.Gen
         /// <summary>With gravity off: how far the air has streamed off past its own top (km), its shell drawn that much higher and
         /// thinner (the same air over a deeper shell); 0 as it is.</summary>
         public double AirSpreadKm;
+        /// <summary>With gravity off: how much of its seas' face has frozen over as they boil, the pressure on them gone (0 none .. 1
+        /// all ice); drawn white and solid, the glint gone.</summary>
+        public float SeaIced;
 
         private struct PKey : IEquatable<PKey>
         {
@@ -1525,6 +1528,7 @@ namespace Universe.Gen
                 }
                 c[20] = -ox; c[21] = -oy; c[22] = -oz;          // the camera, in the patch's own frame
                 c[25] = fogDist; c[26] = surface; c[28] = fr; c[29] = fg; c[30] = fb;
+                if (surface == 3 && !Shell && SeaIced > 0) c[19] = SeaIced;      // (the sea's face freezing as it boils: light.w for the water)
                 Light(c);
                 if (Shell)
                 {

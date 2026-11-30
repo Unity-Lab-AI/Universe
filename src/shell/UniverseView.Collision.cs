@@ -105,6 +105,10 @@ namespace Universe.Shell
             double dx = c.Cx[1] - c.Cx[0], dy = c.Cy[1] - c.Cy[0], dz = c.Cz[1] - c.Cz[0], d = Math.Sqrt(dx * dx + dy * dy + dz * dz), vr = ((c.Vx[1] - c.Vx[0]) * dx + (c.Vy[1] - c.Vy[0]) * dy + (c.Vz[1] - c.Vz[0]) * dz) / Math.Max(1e-30, d);
             double kms = vr * Units.LightYearsPerUnit * 9.4607e12 / 31557600.0, sumR = _galaxies[c.A].Scale + _galaxies[c.B].Scale;
             L.Add((d < sumR ? "merging with " : "falling toward ") + _galaxies[other].Name + ": " + Units.Describe(d) + " apart, " + (kms < 0 ? "closing at " + (-kms).ToString("N0") + " km/s" : "drawing apart at " + kms.ToString("N0") + " km/s") + " (their pulls on each other)");
+            // what the meeting does: close in, their tides pull out long tails and a bridge of stars, and the gas, squeezed as the two
+            // clouds run into each other (the stars pass between without touching), collapses into stars ten to a hundred times faster:
+            // a starburst, lit blue and pink; merged, they settle over a billion years or so into one elliptical galaxy, its gas spent
+            if (d < sumR * 3) L.Add(d < sumR ? "a starburst: their gas clouds crashing together, making stars ten to a hundred times faster than either did; their stars passing between without touching; merged, they settle into one elliptical galaxy over about a billion years" : "their tides pulling out long tails and a bridge of stars between them; their gas stirred, starting to make stars faster");
         }
     }
 }

@@ -69,9 +69,10 @@ namespace Universe.Core
         private void ParseFile(string path)
         {
             string section = "";
-            ContentEntry cur = null;
+            ContentEntry cur = null; int ln = 0; var seen = new HashSet<string>(); int stray = 0;
             foreach (string raw in File.ReadAllLines(path))
             {
+                ln++;
                 string line = raw.TrimEnd();
                 if (line.StartsWith("# ──", StringComparison.Ordinal)) { section = line.Trim('#', ' ', '─'); cur = null; continue; }
                 if (line.StartsWith("#", StringComparison.Ordinal)) continue;                                    // a comment inside an entry is only a comment: it never ends the entry (it did, and the two black holes of bodies.unt, with a comment under their headers, lost every line: no black hole was ever made)
@@ -79,9 +80,10 @@ namespace Universe.Core
                 if (line.StartsWith("@", StringComparison.Ordinal))
                 {
                     string[] head = line.Substring(1).Split(new[] { ' ' }, 2, StringSplitOptions.RemoveEmptyEntries);
-                    if (head.Length == 0) { Universe.Program.WriteLog("content: " + path + ": an @ with no kind after it, skipped"); cur = null; continue; }   // (a bare @ never stops the game starting)
+                    if (head.Length == 0) { Universe.Program.WriteLog("content: " + path + ":" + ln + ": an @ with no kind after it, skipped"); cur = null; continue; }   // (a bare @ never stops the game starting)
                     cur = new ContentEntry { Kind = head[0], Id = head.Length > 1 ? head[1] : "", File = path.Replace('\\', '/'), Section = section };
                     Entries.Add(cur);
+                    if (cur.Id.Length > 0 && !seen.Add(cur.Kind + " " + cur.Id)) Universe.Program.WriteLog("content: " + path + ":" + ln + ": @" + cur.Kind + " " + cur.Id + " is there twice in this file (both kept)");   // (never silent)
                     continue;
                 }
                 int colon = line.IndexOf(':');
@@ -90,6 +92,7 @@ namespace Universe.Core
                     string k = line.Substring(0, colon).Trim(), v = line.Substring(colon + 1).Trim();
                     cur.Props[k] = v; List<string> l; if (!cur.Lists.TryGetValue(k, out l)) cur.Lists[k] = l = new List<string>(); l.Add(v);
                 }
+                else if (stray++ < 3) Universe.Program.WriteLog("content: " + path + ":" + ln + ": a line that belongs to no entry or has no 'name: value' (" + (line.Length > 60 ? line.Substring(0, 60) + "..." : line) + "), ignored");   // (said for the first few in a file)
             }
         }
     }

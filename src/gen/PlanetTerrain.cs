@@ -349,6 +349,9 @@ namespace Universe.Gen
                 // crashing, mountains crumple up
                 double t = 1 - edgeAt, s2 = t * t * (3 - 2 * t);
                 if (edgeKind == 0) { if (h < 0) { h = h * (1 - s2) + (-2.6 + 0.6 * t) * s2; r = 0.18f; g = 0.2f; b = 0.22f; } else h -= 0.35 * s2; }
+                // (where an ocean plate dives under the other at a crashing edge: right at the edge a deep trench, as the Mariana's 11 km,
+                // the volcanic arc and mountains rising beyond it; where land meets land, only the mountains)
+                else if (edgeKind == 1 && h < 0 && t > 0.85) { double k = (t - 0.85) / 0.15; h = h * (1 - k) + (-8 - 3 * k) * k; r = 0.1f; g = 0.12f; b = 0.16f; }
                 else if (edgeKind == 1) { h = Math.Max(h, 0) + 3.5 * s2; double rock = Math.Min(1, s2 * 1.5); r = (float)(r * (1 - rock) + 0.5 * rock); g = (float)(g * (1 - rock) + 0.47 * rock); b = (float)(b * (1 - rock) + 0.43 * rock); }
             }
             LastField = ClassifyField(x, y, z, h, layers, ref r, ref g, ref b, ref glow);

@@ -265,7 +265,7 @@ namespace Universe.Shell
                 // running on the world's tick, saved with the world; this view only reads them
                 LetWorldGo();
                 _wFor = _planet; _wSys = _system; _wCraters = 0; var gr = _ground; var b = _system.Bodies[_planet]; var tk = WorldKind(_planet); var top = b.Parent >= 0 ? _system.Bodies[b.Parent] : b;
-                var spec = new Universe.Sim.PlanetSpec { RadiusKm = gr.Radius, Wet = gr.HasWater, DayHours = Math.Abs(DayHours(_planet)), AgeAtStart = WorldAgeAtStart, Seed = WorldSeed(_planet), BaseK = Climate.EquilibriumK(_system.Luminosity, Math.Max(1e-4, top.OrbitUnits / Units.Au(1)), tk.Albedo) };
+                var spec = new Universe.Sim.PlanetSpec { StarK = _system != null && _system.TempK > 0 ? _system.TempK : 5772, RadiusKm = gr.Radius, Wet = gr.HasWater, DayHours = Math.Abs(DayHours(_planet)), AgeAtStart = WorldAgeAtStart, Seed = WorldSeed(_planet), BaseK = Climate.EquilibriumK(_system.Luminosity, Math.Max(1e-4, top.OrbitUnits / Units.Au(1)), tk.Albedo) };
                 _wBody = World.Open(_sysFrame, FrameKind.Body, _planet);
                 _wWorld = Planets.Open(World, _wBody, spec, (x, y, z) => gr.GroundAt(x, y, z));
                 _wCore = _wWorld.Core; _wPlates = _wWorld.Plates; _wImpacts = _wWorld.Impacts;

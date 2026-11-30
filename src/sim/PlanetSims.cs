@@ -15,6 +15,9 @@ namespace Universe.Sim
     internal sealed class PlanetSpec
     {
         public double RadiusKm, DayHours, AgeAtStart, BaseK, TideM = 0.5, TiltDeg = 23.4, YearDays = 365.25; public bool Wet; public ulong Seed;
+        /// <summary>Its star's surface temperature (K): the colour and kind of its light, for whatever lives there; the Sun's if none
+        /// given. Not kept in a save: given afresh each time the world is opened, from its star.</summary>
+        public double StarK = 5772;
         public void Write(System.IO.BinaryWriter o) { o.Write(RadiusKm); o.Write(DayHours); o.Write(AgeAtStart); o.Write(BaseK); o.Write(TideM); o.Write(TiltDeg); o.Write(YearDays); o.Write(Wet); o.Write(Seed); }
         public static PlanetSpec Read(System.IO.BinaryReader r) { return new PlanetSpec { RadiusKm = r.ReadDouble(), DayHours = r.ReadDouble(), AgeAtStart = r.ReadDouble(), BaseK = r.ReadDouble(), TideM = r.ReadDouble(), TiltDeg = r.ReadDouble(), YearDays = r.ReadDouble(), Wet = r.ReadBoolean(), Seed = r.ReadUInt64() }; }
     }
@@ -60,7 +63,7 @@ namespace Universe.Sim
         {
             PlanetWorld p; if (_open.TryGetValue(body.Id, out p)) { if (life != null) p.Life = life; return p; }
             Waiting wt; bool saved = _waiting.TryGetValue(body.Id, out wt);
-            if (saved) { spec = wt.Spec; _waiting.Remove(body.Id); }
+            if (saved) { double sk = spec.StarK; spec = wt.Spec; spec.StarK = sk; _waiting.Remove(body.Id); }   // (its star's temperature as it is now, never from the save)
             ulong sd = spec.Seed;
             p = new PlanetWorld { Frame = body.Id, Spec = spec, Lived = 0, Life = life ?? NoLife.Instance };
             p.Regions = new PlanetRegions(groundAt);

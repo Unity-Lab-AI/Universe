@@ -69,13 +69,15 @@ namespace Universe.Platform
             // its change still added in, so the terms stay right)
             var cur = new[] { new short[pw * ph], new short[pw * ph], new short[pw * ph] };
             var delta = new[] { new short[pw * ph], new short[pw * ph], new short[pw * ph] };
-            int[] shown = null; int want = 0, built = -1; var gate = new object(); bool stop = false;
+            int[] shown = null; int want = 0, built = -1; var gate = new object(); bool stop = false, failedSaid = false;
             var decoder = new System.Threading.Thread(() =>
             {
                 while (!stop)
                 {
                     int i; lock (gate) i = want;
                     if (i == built) { System.Threading.Thread.Sleep(2); continue; }
+                    try
+                    {
                     int from;
                     if (built >= 0 && built < i && !AnyKey(frames, built + 1, i)) from = built + 1;
                     else { from = i; while (from > 0 && !frames[from].Key) from--; }
@@ -98,6 +100,14 @@ namespace Universe.Platform
                         }
                     });
                     lock (gate) { shown = px; built = i; }
+                    }
+                    catch (Exception ex)
+                    {
+                        // a frame that will not read (a clip cut short, a damaged frame): said once, the last good picture kept on screen and
+                        // the player going on, never the whole program ended by a thread's unhandled throw
+                        if (!failedSaid) { failedSaid = true; Universe.Program.WriteLog("clip player: frame " + i + " would not read (" + ex.Message + "); the last picture kept"); }
+                        lock (gate) built = i;
+                    }
                 }
             }) { IsBackground = true, Name = "cdf97w player" };
             decoder.Start();

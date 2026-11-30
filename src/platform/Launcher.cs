@@ -21,6 +21,7 @@ namespace Universe.Platform
         [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetClassName(IntPtr h, StringBuilder s, int max);
         [DllImport("gdi32.dll", CharSet = CharSet.Unicode)] private static extern IntPtr CreateFont(int h, int w, int esc, int orient, int weight, uint italic, uint underline, uint strike, uint charset, uint outPrec, uint clipPrec, uint quality, uint pitch, string face);
         [DllImport("gdi32.dll")] private static extern IntPtr CreateSolidBrush(uint color);
+        [DllImport("gdi32.dll")] private static extern bool DeleteObject(IntPtr o);
         [DllImport("gdi32.dll")] private static extern uint SetTextColor(IntPtr dc, uint color);
         [DllImport("gdi32.dll")] private static extern uint SetBkColor(IntPtr dc, uint color);
         [DllImport("shell32.dll", CharSet = CharSet.Unicode)] private static extern IntPtr ShellExecute(IntPtr h, string op, string file, string args, string dir, int show);
@@ -129,6 +130,9 @@ namespace Universe.Platform
             Settings.Set("drag-speed", (int)SendMessage(_drag, CB_GETCURSEL, IntPtr.Zero, IntPtr.Zero) + 1);
             RecordTour = SendMessage(_record, BM_GETCHECK, IntPtr.Zero, IntPtr.Zero) == (IntPtr)1; Settings.Set("film-tour", RecordTour); { int ci = (int)SendMessage(_clipSize, CB_GETCURSEL, IntPtr.Zero, IntPtr.Zero); Settings.Set("clip-down", ci == 1 ? 2 : ci == 2 ? 4 : 1); }
             Window.LandingOpen = false; Win32.DestroyWindow(_wnd); _wnd = IntPtr.Zero; SetForegroundWindow(owner);
+            // its brush and fonts given back (made afresh each time the page opens, they had been kept for good: a leak each visit)
+            foreach (var o in new[] { _brush, _big, _font, _small }) if (o != IntPtr.Zero) DeleteObject(o);
+            _brush = _big = _font = _small = IntPtr.Zero;
             return _done.Value;
         }
 

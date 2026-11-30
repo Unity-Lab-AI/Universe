@@ -5,7 +5,9 @@
 // of flame and rising sparks; cold a white spreading frost; water rain falling; a quake or volcano a shockwave with glowing ash; the
 // life nudges a soft coloured wave across the ground (bloom green, blight grey, plague sickly yellow, cure gold, fertility pink,
 // barren brown); reap a violet sweep with souls of light rising into the sky; a spark of life a burst of gold. The area sets its reach
-// (half a kilometre at 1, doubling each step, 256 km at 10), the strength its brightness and how many. Only drawn, never simulated.
+// (half a kilometre at 1, doubling each step, 256 km at 10), the strength its brightness and how many. Each lasts long enough, and
+// no point of it is smaller than about a 250th of your height over the ground, so a cast reads from the height a god plays at. Only
+// drawn, never simulated.
 using System;
 using System.Collections.Generic;
 using Universe.Core;
@@ -53,7 +55,7 @@ namespace Universe.Shell
             double l = Math.Sqrt(x * x + y * y + z * z); if (l <= 0 || double.IsNaN(l)) return;
             double a = Math.Max(1, Math.Min(10, area)), s = Math.Max(1, Math.Min(10, strength));
             var f = new PowerFx { Kind = kind, Frame = frame, X = x / l, Y = y / l, Z = z / l, Rkm = 0.5 * Math.Pow(2, a - 1), Str = s / 10, T0 = _lastDrawTime, Seed = ++_fxSeed };
-            f.Life = kind == "lightning" ? 2.5 : kind == "storm" ? 6 : kind == "reap" ? 5 : kind == "spark" ? 2.5 : 4;
+            f.Life = kind == "lightning" ? 5 : kind == "storm" ? 12 : kind == "reap" ? 8 : kind == "spark" ? 4 : kind == "fire" ? 10 : 8;   // (long enough to be seen from the height a god plays at)
             _powFx.Add(f); if (_powFx.Count > 40) _powFx.RemoveAt(0);
         }
 
@@ -65,6 +67,9 @@ namespace Universe.Shell
             for (int i = _powFx.Count - 1; i >= 0; i--) if (time - _powFx[i].T0 > _powFx[i].Life || time < _powFx[i].T0 - 1) _powFx.RemoveAt(i);
             if (_powFx.Count == 0 || _ground == null || _wBody == null) return;
             var v = _fxV; v.Clear(); double R = _ground.Radius;
+            // seen from the height a god plays at: no point of a cast smaller than about a two-hundred-and-fiftieth of your height over
+            // the ground (from 300 km up, 1.2 km), so a strike, a fire front or a storm reads on screen however high you are
+            double camKm = Math.Max(0.05, AboveGround() / Universe.Gen.Units.Km(1)), floorKm = camKm * 0.004;
             foreach (var f in _powFx)
             {
                 if (f.Frame != _wBody.Id) continue;
@@ -78,7 +83,7 @@ namespace Universe.Shell
                 Action<double, double, double, double, float, float, float, float> P = (east, north, up, sizeKm, r, g, b, a) =>
                 {
                     double px = ux * (gs + up) + ex * east + nx * north, py = uy * (gs + up) + ny * north, pz = uz * (gs + up) + ez * east + nz * north;
-                    v.Add(new StarVertex { X = (float)(px - cx), Y = (float)(py - cy), Z = (float)(pz - cz), Size = (float)sizeKm, R = r * a, G = g * a, B = b * a, A = 1 });
+                    v.Add(new StarVertex { X = (float)(px - cx), Y = (float)(py - cy), Z = (float)(pz - cz), Size = (float)Math.Max(sizeKm, floorKm), R = r * a, G = g * a, B = b * a, A = 1 });
                 };
                 double rk = f.Rkm; float st = (float)(0.4 + 0.6 * f.Str), fd = (float)fade;
                 switch (f.Kind)
@@ -89,14 +94,15 @@ namespace Universe.Shell
                         // bolts: each lives a fifth of a second, flickering, from the cloud base (a couple of km up, higher for a wide storm) down a
                         // jagged path to the ground, with a branch or two; a flash on the cloud and the ground round it
                         int bolts = f.Kind == "storm" ? (int)(8 + 22 * f.Str) : (int)(2 + 5 * f.Str); double cloud = Math.Min(12, 1.5 + rk * 0.15);
-                        if (f.Kind == "storm") for (int k = 0; k < 60; k++) { double a0 = Fh(f.Seed, k, 1) * 6.283, d0 = Math.Sqrt(Fh(f.Seed, k, 2)) * rk; P(Math.Cos(a0) * d0, Math.Sin(a0) * d0, cloud + Fh(f.Seed, k, 3) * cloud * 0.4, rk * 0.35 + cloud, 0.25f, 0.27f, 0.32f, 0.35f * fd); }   // (the storm's cloud mass, lit from inside)
+                        if (f.Kind == "storm") for (int k = 0; k < 60; k++) { double a0 = Fh(f.Seed, k, 1) * 6.283, d0 = Math.Sqrt(Fh(f.Seed, k, 2)) * rk; P(Math.Cos(a0) * d0, Math.Sin(a0) * d0, cloud + Fh(f.Seed, k, 3) * cloud * 0.4, rk * 0.5 + cloud * 1.5, 0.3f, 0.32f, 0.38f, 0.45f * fd); }   // (the storm's cloud mass, lit from inside)
                         for (int k = 0; k < bolts; k++)
                         {
-                            double at = Fh(f.Seed, k, 0) * (life - 0.4), ba = age - at; if (ba < 0 || ba > 0.22) continue;
+                            double at = Fh(f.Seed, k, 0) * (life - 0.8), ba = age - at; if (ba < 0 || ba > 0.45) continue;   // (each bolt lit near half a second: seen, not a blink)
                             float flick = (float)(0.6 + 0.4 * Math.Sin(ba * 90 + k));
                             double a0 = Fh(f.Seed, k, 1) * 6.283, d0 = Math.Sqrt(Fh(f.Seed, k, 2)) * rk * 0.9, bx = Math.Cos(a0) * d0, by = Math.Sin(a0) * d0;
-                            P(bx, by, 0, cloud * 1.6, 0.6f, 0.7f, 1f, 0.5f * flick * st);                     // the flash round its foot
-                            P(bx, by, cloud, cloud * 2.2, 0.55f, 0.6f, 0.9f, 0.35f * flick * st);             // and in the cloud
+                            P(bx, by, 0, cloud * 2.6, 0.6f, 0.7f, 1f, 0.7f * flick * st);                     // the flash round its foot
+                            { double ring = cloud * (0.5 + 6 * ba); for (int q = 0; q < 48; q++) { double aq = q * 6.283 / 48; P(bx + Math.Cos(aq) * ring, by + Math.Sin(aq) * ring, 0.02, cloud * 0.25, 0.75f, 0.85f, 1f, (float)(0.6 * (1 - ba / 0.45)) * st); } }   // its shockwave going out across the ground
+                            P(bx, by, cloud, cloud * 3.2, 0.55f, 0.6f, 0.9f, 0.45f * flick * st);             // and in the cloud
                             double x = bx + (Fh(f.Seed, k, 3) - 0.5) * cloud * 0.6, y = by + (Fh(f.Seed, k, 4) - 0.5) * cloud * 0.6, z = cloud;
                             const int Steps = 14;
                             for (int s = 1; s <= Steps; s++)
@@ -104,12 +110,12 @@ namespace Universe.Shell
                                 double tz = cloud * (1 - s / (double)Steps), jit = cloud * 0.12;
                                 double x1 = bx + (x - bx) * (1 - s / (double)Steps) + (Fh(f.Seed, k * 31 + s, 5) - 0.5) * jit * 2, y1 = by + (y - by) * (1 - s / (double)Steps) + (Fh(f.Seed, k * 31 + s, 6) - 0.5) * jit * 2;
                                 if (s == Steps) { x1 = bx; y1 = by; tz = 0; }
-                                for (int q = 0; q < 6; q++) { double m = q / 6.0; P(x + (x1 - x) * m, y + (y1 - y) * m, z + (tz - z) * m, cloud * 0.03, 0.85f, 0.9f, 1f, 1.2f * flick * st); }
+                                for (int q = 0; q < 6; q++) { double m = q / 6.0; P(x + (x1 - x) * m, y + (y1 - y) * m, z + (tz - z) * m, cloud * 0.08, 0.85f, 0.9f, 1f, 1.5f * flick * st); }   // (the channel thick enough to read)
                                 if (s == 5 || s == 9)
                                 {
                                     // a branch off to the side, fading
                                     double bx2 = x1 + (Fh(f.Seed, k * 31 + s, 7) - 0.5) * cloud * 0.8, by2 = y1 + (Fh(f.Seed, k * 31 + s, 8) - 0.5) * cloud * 0.8, bz2 = tz - cloud * 0.25;
-                                    for (int q = 0; q < 10; q++) { double m = q / 10.0; P(x1 + (bx2 - x1) * m, y1 + (by2 - y1) * m, tz + (bz2 - tz) * m, cloud * 0.02, 0.7f, 0.8f, 1f, (float)(0.7 * (1 - m)) * flick * st); }
+                                    for (int q = 0; q < 10; q++) { double m = q / 10.0; P(x1 + (bx2 - x1) * m, y1 + (by2 - y1) * m, tz + (bz2 - tz) * m, cloud * 0.05, 0.7f, 0.8f, 1f, (float)(0.8 * (1 - m)) * flick * st); }
                                 }
                                 x = x1; y = y1; z = tz;
                             }
@@ -120,7 +126,7 @@ namespace Universe.Shell
                     {
                         // a violet sweep going out across the ground, and souls of light rising from it, swirling, into the sky
                         double front = rk * Math.Min(1, u * 2.2);
-                        for (int k = 0; k < 140; k++) { double a0 = k * 6.283 / 140; P(Math.Cos(a0) * front, Math.Sin(a0) * front, rk * 0.01, rk * 0.12, 0.45f, 0.15f, 0.7f, 0.45f * fd * st); }
+                        for (int k = 0; k < 140; k++) { double a0 = k * 6.283 / 140; P(Math.Cos(a0) * front, Math.Sin(a0) * front, rk * 0.01, rk * 0.18, 0.45f, 0.15f, 0.7f, 0.7f * fd * st); }
                         int souls = (int)(60 + 200 * f.Str);
                         for (int k = 0; k < souls; k++)
                         {
@@ -145,11 +151,12 @@ namespace Universe.Shell
                         for (int k = 0; k < 220; k++)
                         {
                             double a0 = k * 6.283 / 220 + Fh(f.Seed, k, 1) * 0.05, d = front * (0.85 + 0.15 * Fh(f.Seed, k, 2)), fl = 0.5 + 0.5 * Math.Sin(time * 23 + k * 1.7);
-                            P(Math.Cos(a0) * d, Math.Sin(a0) * d, rk * 0.02 * fl, rk * 0.06, 1f, 0.45f, 0.1f, (float)(0.6 + 0.6 * fl) * fd * st);
+                            P(Math.Cos(a0) * d, Math.Sin(a0) * d, rk * 0.03 * fl, rk * 0.11, 1f, 0.45f, 0.1f, (float)(0.8 + 0.7 * fl) * fd * st);
                             double sr = ((time * 0.7 + Fh(f.Seed, k, 3)) % 1.0);
-                            P(Math.Cos(a0) * d * 0.95, Math.Sin(a0) * d * 0.95, rk * 0.25 * sr, rk * 0.015, 1f, 0.7f, 0.3f, (float)(1 - sr) * 0.7f * fd * st);
+                            P(Math.Cos(a0) * d * 0.95, Math.Sin(a0) * d * 0.95, rk * 0.35 * sr, rk * 0.03, 1f, 0.7f, 0.3f, (float)(1 - sr) * 0.7f * fd * st);
                         }
-                        for (int k = 0; k < 40; k++) { double a0 = Fh(f.Seed, k, 4) * 6.283, d = Math.Sqrt(Fh(f.Seed, k, 5)) * front; P(Math.Cos(a0) * d, Math.Sin(a0) * d, rk * (0.1 + 0.4 * ((time * 0.2 + Fh(f.Seed, k, 6)) % 1)), rk * 0.25, 0.3f, 0.25f, 0.22f, 0.25f * fd); }
+                        for (int k = 0; k < 40; k++) { double a0 = Fh(f.Seed, k, 4) * 6.283, d = Math.Sqrt(Fh(f.Seed, k, 5)) * front; P(Math.Cos(a0) * d, Math.Sin(a0) * d, rk * (0.1 + 0.6 * ((time * 0.2 + Fh(f.Seed, k, 6)) % 1)), rk * 0.4, 0.3f, 0.25f, 0.22f, 0.3f * fd); }   // (its smoke a tall column)
+                        { double glow = front * 0.7; P(0, 0, rk * 0.02, Math.Max(glow, rk * 0.2), 1f, 0.4f, 0.08f, 0.35f * fd * st); }   // (the burnt ground glowing behind the front)
                         break;
                     }
                     case "cold":
@@ -164,8 +171,8 @@ namespace Universe.Shell
                         else if (f.Kind == "quake") { r = 1f; g = 0.55f; b = 0.2f; }
                         else if (f.Kind.StartsWith("wave:")) { var c3 = f.Kind.Substring(5).Split(','); r = float.Parse(c3[0], System.Globalization.CultureInfo.InvariantCulture); g = float.Parse(c3[1], System.Globalization.CultureInfo.InvariantCulture); b = float.Parse(c3[2], System.Globalization.CultureInfo.InvariantCulture); }
                         double front = rk * Math.Min(1, u * 1.6);
-                        for (int k = 0; k < 180; k++) { double a0 = k * 6.283 / 180; P(Math.Cos(a0) * front, Math.Sin(a0) * front, rk * 0.01, rk * 0.1, r, g, b, 0.55f * fd * st); }
-                        for (int k = 0; k < 120; k++) { double a0 = Fh(f.Seed, k, 1) * 6.283, d = Math.Sqrt(Fh(f.Seed, k, 2)) * front; P(Math.Cos(a0) * d, Math.Sin(a0) * d, rk * 0.005, rk * 0.12, r, g, b, 0.18f * fd * st); }
+                        for (int k = 0; k < 180; k++) { double a0 = k * 6.283 / 180; P(Math.Cos(a0) * front, Math.Sin(a0) * front, rk * 0.01, rk * 0.16, r, g, b, 0.8f * fd * st); }
+                        for (int k = 0; k < 120; k++) { double a0 = Fh(f.Seed, k, 1) * 6.283, d = Math.Sqrt(Fh(f.Seed, k, 2)) * front; P(Math.Cos(a0) * d, Math.Sin(a0) * d, rk * 0.005, rk * 0.16, r, g, b, 0.28f * fd * st); }
                         if (f.Kind == "water") for (int k = 0; k < 300; k++) { double a0 = Fh(f.Seed, k, 3) * 6.283, d = Math.Sqrt(Fh(f.Seed, k, 4)) * rk, fall = (time * 0.8 + Fh(f.Seed, k, 5)) % 1; for (int q = 0; q < 3; q++) P(Math.Cos(a0) * d, Math.Sin(a0) * d, rk * 0.3 * (1 - fall) + q * rk * 0.01, rk * 0.006, 0.6f, 0.75f, 1f, 0.5f * fd); }
                         if (f.Kind == "quake") for (int k = 0; k < 150; k++) { double a0 = Fh(f.Seed, k, 3) * 6.283, d = Math.Sqrt(Fh(f.Seed, k, 4)) * rk * 0.3, rise = rk * 0.5 * ((time * 0.3 + Fh(f.Seed, k, 5)) % 1); P(Math.Cos(a0) * d, Math.Sin(a0) * d, rise, rk * 0.05, 1f, 0.4f, 0.1f, (float)(0.7 * (1 - rise / (rk * 0.5))) * fd); }
                         if (f.Kind == "cold") for (int k = 0; k < 200; k++) { double a0 = Fh(f.Seed, k, 3) * 6.283, d = Math.Sqrt(Fh(f.Seed, k, 4)) * rk, fall = (time * 0.25 + Fh(f.Seed, k, 5)) % 1; P(Math.Cos(a0) * d, Math.Sin(a0) * d, rk * 0.25 * (1 - fall), rk * 0.008, 1f, 1f, 1f, 0.6f * fd); }

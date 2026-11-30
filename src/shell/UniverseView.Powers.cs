@@ -73,8 +73,26 @@ namespace Universe.Shell
             else if (p.Contains("island")) { k = 1; hk = Math.Max(hk, Math.Max(0, -_ground.GroundAt(x, y, z)) + 0.3 + 0.5 * str); }   // (out of the sea: its top above the water)
             else if (p.Contains("sinkhole")) { k = 4; rkm = Math.Max(0.05, rkm * 0.2); hk = Math.Min(2, rkm * 0.8); }
             else if (p.Contains("earthquake")) { k = 2; hk = Math.Min(0.3, 0.02 + 0.03 * str); }   // (a quake: a low scarp where the ground dropped)
-            if (k == 0) return;
+            if (k == 0) { WeatherPowers(p, x, y, z, rkm, str); return; }
             _wWorld.Impacts.Shape(x, y, z, rkm, k, hk);
+        }
+        // the weather and sea powers' touch on the world itself, region by region, fading over its own years: fire, heat and starshine
+        // warm it, cold and snow chill it (snow and a glacier lay ice), rain and water wet it, drought dries it, the sea raised or lowered
+        private void WeatherPowers(string p, double x, double y, double z, double rkm, double str)
+        {
+            var wx = _wWorld.Weather; if (wx == null || _wWorld.Regions == null) return;
+            double reach = Math.Max(0.05, rkm / Math.Max(1, _ground.Radius) * 3), s = 0.3 + str;   // (its reach as an angle, wider than the drawn effect: the weather spreads)
+            double heat = 0, rain = 0, ice = 0;
+            if (p.Contains("fire") || p.Contains("heat") || p.Contains("starshine")) heat = 6 * s;
+            else if (p.Contains("cold")) heat = -6 * s;
+            else if (p.Contains("snow")) { heat = -3 * s; ice = 0.4 * s; }
+            else if (p.Contains("glacier")) { heat = -4 * s; ice = 0.8 * s; }
+            else if (p.Contains("drought")) { heat = 2 * s; rain = -0.6 * s; }
+            else if (p.Contains("rain") || p.Contains("water") || p.Contains("storm") || p.Contains("hurricane") || p.Contains("lake") || p.Contains("river")) rain = 0.5 * s;
+            else if (p.Contains("climate-nudge")) heat = 3 * s;
+            if (p.Contains("sea-level")) wx.SeaNudgeM += 20 * s;                         // (the sea raised by tens of metres)
+            if (heat == 0 && rain == 0 && ice == 0) return;
+            wx.Nudge(_wWorld.Regions, x, y, z, reach, heat, rain, ice);
         }
 
         private static double Fh(int seed, int k, int j) { return DetMath.Hash01(DetMath.Hash((ulong)seed, (ulong)k, 0xF7UL), (ulong)j); }

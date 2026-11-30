@@ -755,7 +755,8 @@ namespace Universe.Gen
         /// fluids they drive make most ore; a stagnant lid has far fewer deposits.</summary>
         public bool Tectonic { get { return Solid && HasWater && Radius > 3000 && Radius < 12000; } }
 
-        public sealed class FieldKind { public string Id, Name, Where; public float R, G, B; public bool Buried; }
+        public sealed class FieldKind { public string Id, Name, Where; public float R, G, B; public bool Buried; /// <summary>How deep it lies, typically (km): what it takes to mine it (placers and surface ores first, deep ones later).</summary>
+            public double DepthKm; }
         public static readonly List<FieldKind> Fields = new List<FieldKind>();
         /// <summary>What each kind of world's air is made of, from content.</summary>
         public static readonly Dictionary<string, string> Air = new Dictionary<string, string>();
@@ -766,6 +767,10 @@ namespace Universe.Gen
         private static readonly float[,] FieldColour = { { 0.2f, 0.5f, 1f }, { 1f, 0.92f, 0.1f }, { 1f, 0.6f, 0.1f }, { 0.2f, 0.95f, 0.6f }, { 1f, 0.75f, 0f },
             { 0.75f, 0.4f, 1f }, { 1f, 0.5f, 0.8f }, { 1f, 0.88f, 0.45f }, { 1f, 1f, 1f }, { 0.95f, 0.32f, 0.12f }, { 0.8f, 0.1f, 0.1f }, { 0.45f, 0.9f, 1f },
             { 0.65f, 0.65f, 0.25f }, { 0.55f, 0.55f, 0.58f }, { 0.95f, 0.2f, 0.95f }, { 0.2f, 0.75f, 0.25f }, { 0.75f, 0.97f, 1f } };
+        // how deep each lies, typically (km), by real mining: sea water and ice at the surface, placers and laterites in the top metres,
+        // evaporites, coal and sediment-hosted copper some hundreds of metres, orogenic gold and porphyries down to a kilometre or two, oil and
+        // gas to several, kimberlite pipes and layered intrusions reached a kilometre or more down
+        private static readonly double[] FieldDepthKm = { 0, 0.05, 0.3, 1.5, 1, 0.8, 0.5, 0.01, 0.2, 0.02, 0.1, 1, 1.5, 0.5, 3, 0.5, 0 };
         private static readonly bool[] FieldBuried = { false, false, false, true, false, true, true, false, false, false, false, true, true, true, true, true, false };
 
         /// <summary>Reads every field's name and where it is found from content/resource-fields.unt.</summary>
@@ -778,7 +783,7 @@ namespace Universe.Gen
             foreach (var e in content.Entries) if ((e.Kind == "planet" || e.Kind == "giant") && e.Props.ContainsKey("air")) Air[e.Id] = e.Get("air", "");
             for (int i = 0; i < FieldIds.Length; i++)
             {
-                var k = new FieldKind { Id = FieldIds[i], Name = FieldIds[i], Where = "", R = FieldColour[i, 0], G = FieldColour[i, 1], B = FieldColour[i, 2], Buried = FieldBuried[i] };
+                var k = new FieldKind { Id = FieldIds[i], Name = FieldIds[i], Where = "", R = FieldColour[i, 0], G = FieldColour[i, 1], B = FieldColour[i, 2], Buried = FieldBuried[i], DepthKm = FieldDepthKm[i] };
                 foreach (var e in content.Entries)
                     if (e.Id == FieldIds[i] && (e.Kind == "deposit" || e.Kind == "field")) { k.Name = e.Name; k.Where = e.Get("where", e.Get("says", "")); }
                 Fields.Add(k);

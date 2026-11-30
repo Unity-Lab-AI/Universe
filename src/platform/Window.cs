@@ -238,7 +238,9 @@ namespace Universe.Platform
                 int sw = Win32.GetSystemMetrics(0), sh = Win32.GetSystemMetrics(1);   // the screen size
                 width = 640; height = 360; x = sw - width - 8; y = sh - height - 56;
             }
-            Handle = Win32.CreateWindowEx(quiet ? Win32.WS_EX_NOACTIVATE : 0u, ClassName, title, Win32.WS_OVERLAPPEDWINDOW | (quiet ? 0u : Win32.WS_VISIBLE),
+            // (WS_EX_APPWINDOW, 0x40000: always a taskbar button, so it minimizes to the taskbar like any program; a no-activate window
+            // without it had minimized to a little title box of its own above the taskbar)
+            Handle = Win32.CreateWindowEx((quiet ? Win32.WS_EX_NOACTIVATE : 0u) | 0x40000u, ClassName, title, Win32.WS_OVERLAPPEDWINDOW | (quiet ? 0u : Win32.WS_VISIBLE),
                 x, y, width, height,
                 IntPtr.Zero, IntPtr.Zero, instance, IntPtr.Zero);
             if (Handle == IntPtr.Zero)

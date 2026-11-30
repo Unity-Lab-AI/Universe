@@ -753,7 +753,10 @@ namespace Universe.Gen
         /// <summary>Whether its crust moves in plates (as Earth's) or is one stagnant lid (as Mars', Venus', Mercury's): plates need a rocky
         /// world big enough to stay hot inside (about 3,000 to 12,000 km in radius) with water to soften its rock. Plate edges and the
         /// fluids they drive make most ore; a stagnant lid has far fewer deposits.</summary>
-        public bool Tectonic { get { return Solid && HasWater && Radius > 3000 && Radius < 12000; } }
+        public bool Tectonic { get { return PlatesMove ?? (Solid && HasWater && Radius > 3000 && Radius < 12000); } }
+        /// <summary>The world's own inside, when it is simulated (src/sim/PlanetCore.cs Plates): whether its plates move now; it overrides the
+        /// rule of size and water above, and changes as the world cools (its ores the fewer once its plates stop).</summary>
+        public bool? PlatesMove;
 
         public sealed class FieldKind { public string Id, Name, Where; public float R, G, B; public bool Buried; /// <summary>How deep it lies, typically (km): what it takes to mine it (placers and surface ores first, deep ones later).</summary>
             public double DepthKm; }

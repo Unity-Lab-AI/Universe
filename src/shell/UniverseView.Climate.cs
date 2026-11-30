@@ -308,6 +308,7 @@ namespace Universe.Shell
                 if (!ReferenceEquals(_seaFor, _ground)) { _seaFor = _ground; _ground.SeaDropKm = drop; _ground.MountainScale = (x, y, z) => pw.Surface.Scale(Universe.Sim.PlanetRegions.RegionAt(x, y, z)); _seaAt = _lastDrawTime; System.Threading.Interlocked.Increment(ref _ground.Generation); }
                 else if (Math.Abs(_ground.SeaDropKm - drop) > 1e-3 && GroundMayChange(Math.Abs(_ground.SeaDropKm - drop) * 50, _seaAt)) { _ground.SeaDropKm = drop; _seaAt = _lastDrawTime; System.Threading.Interlocked.Increment(ref _ground.Generation); }   // (a few metres of sea moves a low coast by hundreds: seen as fifty times its height)
             }
+            if (_ground.PlatesMove != _wCore.Plates) { _ground.PlatesMove = _wCore.Plates; System.Threading.Interlocked.Increment(ref _ground.Generation); }   // (its ores by whether its plates move now)
             if (_wCore.Plates)
             {
                 // the plates drawn on its ground and the ground moved with them (src/sim/PlanetPlates.cs Back, as on Universe's worlds): each

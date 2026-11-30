@@ -37,6 +37,16 @@ namespace Universe.Sim
         /// <summary>Radiation at the ground beyond the world's own background (in times that background): a stellar flare, cosmic rays,
         /// a nearby supernova raise it; it falls back with a half-life of 10 years. Life reads it (harm, and the mutations it drives).</summary>
         public double Radiation;
+        /// <summary>The weather read smoothly anywhere on the world from its wavelet equations (src/sim/WeatherField.cs), not by its blocky
+        /// regions: what 0 temperature (C), 1 rain, 2 ice, 3 fog, 4 flood. Remade when the weather has moved on since it was last made.</summary>
+        public double FieldAt(PlanetRegions regions, int what, double x, double y, double z)
+        {
+            double[] src = what == 0 ? TempC : what == 1 ? Rain : what == 2 ? Ice : what == 3 ? Fog : Flood;
+            if (_fields == null || !(_fieldsAge == _nudgeAge || double.IsNaN(_fieldsAge) && double.IsNaN(_nudgeAge))) { _fields = new WeatherField[5]; _fieldsAge = _nudgeAge; }
+            var f = _fields[what]; if (f == null) _fields[what] = f = WeatherField.From(regions, src);
+            return f.At(x, y, z);
+        }
+        private WeatherField[] _fields; private double _fieldsAge = double.NaN;
         public void Stir(PlanetRegions regions, double x, double y, double z, double reachRad, double amount)
         {
             double cr = System.Math.Cos(System.Math.Min(System.Math.PI, System.Math.Max(reachRad, 0.05)));

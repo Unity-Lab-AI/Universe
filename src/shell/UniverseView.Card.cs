@@ -285,7 +285,13 @@ namespace Universe.Shell
                 L.Add("on: " + GroundKind());
                 L.Add("place: " + (Math.Asin(_ty) * 180 / Math.PI).ToString("0.#") + " lat, " + (Math.Atan2(_tz, _tx) * 180 / Math.PI).ToString("0.#") + " long");
                 if (_planet >= 0 && _system != null && _planet < _system.Bodies.Count && !_system.Bodies[_planet].Giant) { double latR = Math.Asin(Math.Max(-1, Math.Min(1, _ty))); L.Add("the year's mean here about " + Kelvin(Climate.SurfaceK(WorldMeanK(_planet), latR, WorldKind(_planet).Tau > 0) - HeightCoolingK(_planet, Math.Max(0, gh)))); L.Add("now about " + Kelvin(NowK(_planet, latR, Math.Max(0, gh), LocalHour())) + " (its season by its " + TiltDeg(_planet).ToString("0") + " degree tilt, its hour; its day swinging " + DaySwingK(_planet).ToString("0") + " K)"); }   // (by its latitude: UniverseView.Climate.cs)
-                if (!sea && _planet >= 0 && _system != null && _planet < _system.Bodies.Count && !_system.Bodies[_planet].Giant) { var cz = ClimateZone(_planet, Math.Asin(Math.Max(-1, Math.Min(1, _ty))), Math.Max(0, gh)); if (cz != null) L.Add("climate: " + cz); }   // (UniverseView.Climate.cs)
+                if (!sea && _planet >= 0 && _system != null && _planet < _system.Bodies.Count && !_system.Bodies[_planet].Giant) { var cz = ClimateZone(_planet, Math.Asin(Math.Max(-1, Math.Min(1, _ty))), Math.Max(0, gh)); if (cz != null) L.Add("climate: " + cz); }
+                if (!sea && _wWorld != null && _wWorld.Weather != null && _wWorld.Regions != null && _wBody != null && _system != null && _planet >= 0 && _planet < _system.Bodies.Count && _wBody.Id != 0)
+                {
+                    // the weather at the spot, read from its wavelet equations (smooth across the world, not by its regions: src/sim/WeatherField.cs)
+                    var wx = _wWorld.Weather; double tc = wx.FieldAt(_wWorld.Regions, 0, _tx, _ty, _tz), rn = wx.FieldAt(_wWorld.Regions, 1, _tx, _ty, _tz), fg = wx.FieldAt(_wWorld.Regions, 3, _tx, _ty, _tz), fl = wx.FieldAt(_wWorld.Regions, 4, _tx, _ty, _tz);
+                    L.Add("weather here: " + tc.ToString("0") + " C, rain " + (rn * 100).ToString("0") + "% of Earth's mean" + (fg > 0.1 ? ", fog" : "") + (fl > 0.1 ? ", flooded" : ""));
+                }   // (UniverseView.Climate.cs)
                 L.Add(sea ? "depth: " + (-gh * 1000).ToString("N0") + " m of water" : "height: " + (gh * 1000).ToString("N0") + " m above the sea");
                 if (sea && _planet >= 0) SeaLines(L, _planet, Math.Asin(Math.Max(-1, Math.Min(1, _ty))), -gh * 1000);   // (its tides and its current here: UniverseView.Climate.cs)
                 L.Add(sea ? "water over sand and mud" : ice ? "ice and packed snow" : gh > 3 ? "bare rock and scree" : gh > 1 ? "rock and thin soil" : "soil, sand and stone");

@@ -45,6 +45,10 @@ namespace Universe.Sim
         public double StarMass = 1;
         /// <summary>A god's hand on the star (star-brighten, star-dim): its light times this, lasting (saved).</summary>
         public double StarFactor = 1;
+        /// <summary>The ozone over the world, against Earth's (1: Earth's shield; 0: none): how much of its star's ultraviolet reaches
+        /// the ground (a share, Shield). Made from its oxygen (an oxygen-rich air builds a shield), and by a god's hand (ozone).</summary>
+        public double O3 = 0;
+        public double Shield { get { return Math.Max(0, Math.Min(1, 1 - Math.Exp(-2.5 * O3))); } }
         public void Advance(PlanetCore core, double producers, double microbes, bool hasWater)
         {
             var ev = new System.Text.StringBuilder();
@@ -123,16 +127,18 @@ namespace Universe.Sim
             o.Write(Pressure); o.Write(CO2); o.Write(O2); o.Write(CH4); o.Write(BaseK); o.Write(Runaway); o.Write(_age); o.Write(_iron);
             o.Write(DarkK); o.Write(Snowball); o.Write(_wasOxygen); o.Write(_wasRunaway); o.Write(_wasSnowball); o.Write(_wasThin); o.Write(Events ?? "");   // (version 2: what version 1 left out)
             o.Write(StarFactor);   // (version 3: a god's hand on the star)
-            o.Flush(); return new Chunk { Name = "AIR ", Version = 3, Data = ms.ToArray() };
+            o.Write(O3);   // (version 4: the ozone)
+            o.Flush(); return new Chunk { Name = "AIR ", Version = 4, Data = ms.ToArray() };
         }
 
         public void Load(Chunk c)
         {
-            if (c.Name != "AIR " || c.Version > 3) throw new System.IO.InvalidDataException("not an air chunk this game can read");
+            if (c.Name != "AIR " || c.Version > 4) throw new System.IO.InvalidDataException("not an air chunk this game can read");
             var r = new System.IO.BinaryReader(new System.IO.MemoryStream(c.Data));
             Pressure = r.ReadDouble(); CO2 = r.ReadDouble(); O2 = r.ReadDouble(); CH4 = r.ReadDouble(); BaseK = r.ReadDouble(); Runaway = r.ReadBoolean(); _age = r.ReadDouble(); _iron = r.ReadDouble();
             if (c.Version >= 2) { DarkK = r.ReadDouble(); Snowball = r.ReadBoolean(); _wasOxygen = r.ReadBoolean(); _wasRunaway = r.ReadBoolean(); _wasSnowball = r.ReadBoolean(); _wasThin = r.ReadBoolean(); Events = r.ReadString(); }
             if (c.Version >= 3) StarFactor = r.ReadDouble();
+            if (c.Version >= 4) O3 = r.ReadDouble();
             Work();
         }
     }

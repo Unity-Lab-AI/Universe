@@ -90,6 +90,24 @@ namespace Universe.Shell
             else if (p.Contains("drought")) { heat = 2 * s; rain = -0.6 * s; }
             else if (p.Contains("rain") || p.Contains("water") || p.Contains("storm") || p.Contains("hurricane") || p.Contains("lake") || p.Contains("river")) rain = 0.5 * s;
             else if (p.Contains("climate-nudge")) heat = 3 * s;
+            else if (p.Contains("lightning")) heat = 1.5 * s;                             // (its strikes heating where they fall)
+            else if (p.Contains("wind")) rain = -0.25 * s;                                // (the air moving: drying the ground)
+            else if (p.Contains("ocean-current")) heat = 3 * s;                                 // (a warm current along its coasts: their climate milder)
+            // the ground and the sea round the spot (src/sim/PlanetWeather.cs Touch): a tidal wave floods the low coast, fog lies on it, the
+            // soil made more fertile, laid with minerals or salted; and a tornado scours a track across the ground
+            {
+                double flood = p.Contains("tidal-wave") ? 0.8 * s : 0, fog = p.Contains("fog") ? 0.7 * s : 0, fert = p.Contains("fertile") ? 0.5 * s : 0, mins = p.Contains("minerals") ? 0.5 * s : 0, salt = p.Contains("salt") ? 0.5 * s : 0;
+                if (flood + fog + fert + mins + salt > 0) wx.Touch(_wWorld.Regions, x, y, z, reach, flood, fog, fert, mins, salt);
+                if (p.Contains("tornado"))
+                {
+                    // its track: a line of shallow scours a few times its width long, the way it ran (east, from its seed)
+                    double ex = -z, ez = x, el = Math.Sqrt(ex * ex + ez * ez); if (el < 1e-9) { ex = 1; ez = 0; el = 1; } ex /= el; ez /= el;
+                    double step = rkm * 0.4 / Math.Max(1, _ground.Radius);
+                    for (int q = -3; q <= 3; q++) _wWorld.Impacts.Shape(x + ex * step * q, y, z + ez * step * q, Math.Max(0.05, rkm * 0.15), 2, Math.Min(0.02, 0.005 + 0.01 * s));
+                    rain = -0.1 * s;
+                }
+            }
+            if (_wWorld.Air != null && p.Contains("ozone")) _wWorld.Air.O3 = Math.Min(3, _wWorld.Air.O3 + 0.5 * s);   // (the ultraviolet shield thickened)
             if (p.Contains("sea-level")) wx.SeaNudgeM += 20 * s;                         // (the sea raised by tens of metres)
             // the air powers: the world's whole air changed (it carries the change forward as it runs: CO2 settling back toward the balance
             // rain on rock keeps, over hundreds of thousands of years)

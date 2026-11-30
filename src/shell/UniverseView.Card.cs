@@ -288,9 +288,9 @@ namespace Universe.Shell
                 if (!sea && _planet >= 0 && _system != null && _planet < _system.Bodies.Count && !_system.Bodies[_planet].Giant) { var cz = ClimateZone(_planet, Math.Asin(Math.Max(-1, Math.Min(1, _ty))), Math.Max(0, gh)); if (cz != null) L.Add("climate: " + cz); }
                 if (!sea && _wWorld != null && _wWorld.Weather != null && _wWorld.Regions != null && _wBody != null && _system != null && _planet >= 0 && _planet < _system.Bodies.Count && _wBody.Id != 0)
                 {
-                    // the weather at the spot, read from its wavelet equations (smooth across the world, not by its regions: src/sim/WeatherField.cs)
-                    var wx = _wWorld.Weather; double tc = wx.FieldAt(_wWorld.Regions, 0, _tx, _ty, _tz), rn = wx.FieldAt(_wWorld.Regions, 1, _tx, _ty, _tz), fg = wx.FieldAt(_wWorld.Regions, 3, _tx, _ty, _tz), fl = wx.FieldAt(_wWorld.Regions, 4, _tx, _ty, _tz);
-                    L.Add("weather here: " + tc.ToString("0") + " C, rain " + (rn * 100).ToString("0") + "% of Earth's mean" + (fg > 0.1 ? ", fog" : "") + (fl > 0.1 ? ", flooded" : ""));
+                    // the weather at the spot, read from its wavelet equations (its rain, fog and flood: the heat is the card's own, by its latitude and hour, above) (smooth across the world, not by its regions: src/sim/WeatherField.cs)
+                    var wx = _wWorld.Weather; double rn = wx.FieldAt(_wWorld.Regions, 1, _tx, _ty, _tz), fg = wx.FieldAt(_wWorld.Regions, 3, _tx, _ty, _tz), fl = wx.FieldAt(_wWorld.Regions, 4, _tx, _ty, _tz);
+                    L.Add("weather here: rain " + (rn * 100).ToString("0") + "% of Earth's mean" + (fg > 0.1 ? ", fog" : "") + (fl > 0.1 ? ", flooded" : ""));
                 }   // (UniverseView.Climate.cs)
                 L.Add(sea ? "depth: " + (-gh * 1000).ToString("N0") + " m of water" : "height: " + (gh * 1000).ToString("N0") + " m above the sea");
                 if (sea && _planet >= 0) SeaLines(L, _planet, Math.Asin(Math.Max(-1, Math.Min(1, _ty))), -gh * 1000);   // (its tides and its current here: UniverseView.Climate.cs)

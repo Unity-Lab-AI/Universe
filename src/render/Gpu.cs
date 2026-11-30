@@ -343,7 +343,7 @@ namespace Universe.Render
         private void DrawOverlay()
         {
             if (_overlaid || Overlay == null) return; _overlaid = true;
-            try { Overlay(_list, Rtv(_frameIndex), Width, Height); } catch (Exception ex) { Universe.Program.WriteLog("the 2D layer: " + ex.Message); }
+            try { Overlay(_list, Rtv(_frameIndex), Width, Height); } catch (Exception ex) { Universe.Program.WriteLog("the 2D layer: " + ex.GetType().Name + ": " + ex.Message + " · at " + Universe.Platform.Scenes.FirstFrame(ex)); }
         }
         /// <summary>The overlay in screenshots too (--shot, --shots, --ui-test: so the widgets can be checked in a picture); never in a clip.</summary>
         public bool OverlayInShots;

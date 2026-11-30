@@ -106,7 +106,13 @@ namespace Universe.Platform
         private void Failed(IScene s, string part, Exception e)
         {
             string k = s.Name + "|" + part; int at; if (_saidAt.TryGetValue(k, out at) && unchecked(Environment.TickCount - at) < 1000) return; _saidAt[k] = Environment.TickCount;
-            try { Universe.Program.WriteLog("the " + s.Name + " scene failed in " + part + " · " + e.GetType().Name + ": " + e.Message); } catch { }
+            try { Universe.Program.WriteLog("the " + s.Name + " scene failed in " + part + " · " + e.GetType().Name + ": " + e.Message + " · at " + FirstFrame(e)); } catch { }
+        }
+        /// <summary>Where an exception came from: the first line of its stack (its method, file and line), so a failure says where.</summary>
+        public static string FirstFrame(Exception e)
+        {
+            string st = e != null ? e.StackTrace : null; if (string.IsNullOrEmpty(st)) return "(no stack)";
+            string l = st.Split((char)10)[0].Trim(); return l.StartsWith("at ") ? l.Substring(3) : l;
         }
         /// <summary>Lets every scene go, top first (the program closing).</summary>
         public void Clear() { while (_stack.Count > 0) { var s = Top; s.Leave(); s.Dispose(); _stack.RemoveAt(_stack.Count - 1); } _later.Clear(); }

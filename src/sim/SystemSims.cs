@@ -113,19 +113,22 @@ namespace Universe.Sim
             o.Write(all.Count); foreach (var kv in all) { o.Write(kv.Key); o.Write(kv.Value.Version); o.Write(kv.Value.Data.Length); o.Write(kv.Value.Data); }
             var rocks = new SortedDictionary<ulong, SmallBodies>(_rocksWaiting); foreach (var kv in _rocks) rocks[kv.Key] = kv.Value;   // (version 2: the small bodies)
             o.Write(rocks.Count); foreach (var kv in rocks) { o.Write(kv.Key); kv.Value.Write(o); }
-            o.Flush(); return new Chunk { Name = "SSYS", Version = 2, Data = ms.ToArray() };
+            foreach (var kv in rocks) { o.Write(kv.Value.Captured.Count); foreach (long cid in kv.Value.Captured) o.Write(cid); }   // (version 3: the rocks caught as moons)
+            o.Flush(); return new Chunk { Name = "SSYS", Version = 3, Data = ms.ToArray() };
         }
         /// <summary>Puts the saved systems back: each waits for whoever opens it to give its system.</summary>
         public void Load(Chunk c)
         {
             _inGalaxy.Clear();
-            if (c.Name != "SSYS" || c.Version > 2) throw new System.IO.InvalidDataException("not a systems chunk this game can read");
+            if (c.Name != "SSYS" || c.Version > 3) throw new System.IO.InvalidDataException("not a systems chunk this game can read");
             var r = new System.IO.BinaryReader(new System.IO.MemoryStream(c.Data));
             foreach (var s in _open.Values) if (s.Live != null) s.Live.OnTick = false;
             _open.Clear(); _waiting.Clear();
             int n = r.ReadInt32(); for (int i = 0; i < n; i++) { ulong id = r.ReadUInt64(); var ch = new Chunk { Name = "GRAV", Version = r.ReadUInt32() }; int len = r.ReadInt32(); ch.Data = r.ReadBytes(len); _waiting[id] = ch; }
             _rocks.Clear(); _rocksWaiting.Clear();
-            if (c.Version >= 2) { int m = r.ReadInt32(); for (int i = 0; i < m; i++) { ulong id = r.ReadUInt64(); _rocksWaiting[id] = SmallBodies.Read(r); } }
+            var order = new List<ulong>();
+            if (c.Version >= 2) { int m = r.ReadInt32(); for (int i = 0; i < m; i++) { ulong id = r.ReadUInt64(); _rocksWaiting[id] = SmallBodies.Read(r); order.Add(id); } }
+            if (c.Version >= 3) foreach (var id in order) { int k = r.ReadInt32(); for (int j = 0; j < k; j++) _rocksWaiting[id].Captured.Add(r.ReadInt64()); }
         }
     }
 }

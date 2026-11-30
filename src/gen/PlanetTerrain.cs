@@ -695,7 +695,10 @@ namespace Universe.Gen
             double wx = 0.5 * Waveform.Octaves(x, y, z, _seed + 11u, 2.5, 1, 0.5, 2.5 * Math.Pow(2, 3 + extra)), wz = 0.5 * Waveform.Octaves(x, y, z, _seed + 12u, 2.5, 1, 0.5, 2.5 * Math.Pow(2, 3 + extra));
             double curl = 0.5 * Waveform.Octaves(x + wx * 0.6, y, z + wz * 0.6, _seed + 13u, 7, 1, 0.5, 7 * Math.Pow(2, 2 + extra));
             double yy = y + wx * 0.06 + curl * 0.05;
-            double band = Math.Sin(yy * _tk.Bands + curl * 4) * 0.5 + 0.5;
+            // its belts and zones by its spin: the jets that make them are spaced by the Rhines scale, so a faster-turning giant has more,
+            // narrower bands (their count as the root of its spin, against a giant's middling 13-hour day)
+            double bands = Math.Max(3, _tk.Bands * Math.Sqrt(13.0 / Math.Max(3, Math.Min(60, _tk.DayHours))));
+            double band = Math.Sin(yy * bands + curl * 4) * 0.5 + 0.5;
             double fine = 0.5 + 0.5 * Waveform.Octaves(x + wx, y * 6, z + wz, _seed + 14u, 12, 1, 0.5, 12 * Math.Pow(2, 2 + extra));
             band = band * 0.8 + fine * 0.2;
             // its dark belts and light zones, in this kind's colours (terrain.unt)

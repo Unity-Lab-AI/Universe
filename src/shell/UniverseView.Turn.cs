@@ -23,13 +23,14 @@ namespace Universe.Shell
             var bas = g.StructBase; int n = bas.Length; if (_turnBuf.Length < n) _turnBuf = new StarVertex[n];
             Array.Copy(bas, _turnBuf, n);
             double ride = camR > 0 ? d / camR : 0; int start = 0;
-            foreach (var f in g.Features)
+            for (int fi = 0; fi < g.Features.Count; fi++)   // (by index: each record given room for its middle as made, the list never changed while it is walked)
             {
-                if (f.Length < 7) continue;
-                if (f.Length < 9) { var e = new double[9]; Array.Copy(f, e, 7); e[7] = f[0]; e[8] = f[2]; g.Features[g.Features.IndexOf(f)] = e; }
+                var f = g.Features[fi]; if (f.Length < 7 || f.Length >= 9) continue;
+                var e = new double[9]; Array.Copy(f, e, 7); e[7] = f[0]; e[8] = f[2]; g.Features[fi] = e;
             }
             foreach (var f in g.Features)
             {
+                if (f.Length < 9) continue;
                 int end = Math.Min(n, (int)f[6]); int kind = (int)f[4];
                 double bx = f[7], bz = f[8], rc = Math.Sqrt(bx * bx + bz * bz);
                 if (kind == 0 || d == 0 || rc < 1e-4) { f[0] = bx; f[2] = bz; start = end; continue; }   // (the halo's globulars, and the middle itself: as they are)

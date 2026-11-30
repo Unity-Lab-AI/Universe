@@ -16,6 +16,11 @@ namespace Universe.Platform
         public int Width { get { Win32.RECT r; Win32.GetClientRect(Handle, out r); return r.Right - r.Left; } }
         public int Height { get { Win32.RECT r; Win32.GetClientRect(Handle, out r); return r.Bottom - r.Top; } }
         public bool Resized;
+        [DllImport("user32.dll")] private static extern bool IsIconic(IntPtr h);
+        /// <summary>The window is minimized (its inside nothing): the picture keeps its size till it comes back.</summary>
+        public bool Minimized { get { return IsIconic(Handle); } }
+        /// <summary>Whether the picture should be made again to the window's size now: it differs, and the window is not minimized.</summary>
+        public bool NeedsResize(int w, int h) { return !Minimized && Width > 1 && Height > 1 && (Resized || w != RenderWidth || h != RenderHeight); }
         /// <summary>How many pixels the game draws per window pixel (0.5 to 2); the picture is stretched to fit the window.</summary>
         public double RenderScale { get { return Input.Scale; } set { Input.Scale = Math.Max(0.5, Math.Min(2, value)); Resized = true; } }
         public int RenderWidth { get { return Math.Max(1, (int)(Width * Input.Scale)); } }

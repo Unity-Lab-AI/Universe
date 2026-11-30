@@ -372,6 +372,23 @@ namespace Universe.Gen
                     }
                     sys.Bodies.Add(mo);
                 }
+                // a giant impact's moon: now and then (about one rocky world in eight) a body the size of a small planet struck it early on,
+                // and the debris thrown out gathered into one large moon (as Earth's, a quarter its width) on a wide orbit, within its Hill
+                // sphere; from its own place, so every other part of the system stays as it was
+                if (!giant)
+                {
+                    var gr = new Rng(seed ^ ((ulong)(planetIndex + 1) * 0xD1B54A32D192ED03UL));
+                    double hill = Units.Au(a) * Math.Pow(Math.Max(1e-30, b.MassKg / 1.989e30) / (3 * Math.Max(0.08, mass)), 1.0 / 3);
+                    if (gr.NextDouble() < 0.125 && hill * 0.5 > b.RadiusUnits * 20)
+                    {
+                        var big = new Body { Parent = planetIndex, OrbitUnits = Math.Min(hill * 0.4, b.RadiusUnits * gr.Range(30f, 60f)), RadiusUnits = b.RadiusUnits * gr.Range(0.2f, 0.3f), Phase = gr.NextDouble() * Math.PI * 2 };
+                        var bk = WorldKind(content, "moon", a / sys.HabitableAu, a / sys.FrostLineAu, sys.Luminosity, gr);
+                        big.Kind = bk.Label; big.Terrain = bk.Id; big.MakeUp = bk.MakeUp; big.MakeUpDry = bk.MakeUpDry; big.Interest = bk.Interest * 0.7;
+                        big.R = bk.Dot[0]; big.G = bk.Dot[1]; big.B = bk.Dot[2]; big.MassKg = MassOf(big.RadiusUnits, bk.Density);
+                        double am = big.OrbitUnits / Units.Au(1), mm = Math.Max(1e-30, (b.MassKg + big.MassKg) / 1.989e30); big.Period = Math.Sqrt(am * am * am / mm);
+                        sys.Bodies.Add(big);
+                    }
+                }
             }
             sys.Planets = count;
             foreach (var b in sys.Bodies)

@@ -124,8 +124,10 @@ namespace Universe.Render
             var vp = new Viewport { X = x, Y = y, W = w, H = h, MinZ = 0, MaxZ = 1 };
             var r = new Rect { L = x, T = y, R = x + w, B = y + h };
             _pso(_list, _pipe.Pipeline); _rs(_list, _pipe.RootSignature);
+            constants[27] = MeshDrawer.WaveAddress != 0 ? 1 : 0;                       // (misc.w: whether the waveform is bound, so it is never read unbound)
             _consts(_list, 0, BillboardPipeline.ConstantCount, constants, 0);
             _srv(_list, 1, buffer.GpuAddress);
+            _srv(_list, 2, MeshDrawer.WaveAddress != 0 ? MeshDrawer.WaveAddress : buffer.GpuAddress);   // (t1: the waveform; with none yet, a real buffer bound and never read)
             _topo(_list, 4); // triangle list
             _vp(_list, 1, ref vp); _sc(_list, 1, ref r);
             _draw(_list, 6, (uint)count, 0, 0); GpuLog.Draw(count);

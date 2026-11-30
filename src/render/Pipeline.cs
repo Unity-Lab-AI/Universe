@@ -29,7 +29,7 @@ cbuffer C : register(b0)
     row_major float4x4 viewProj;
     float4 right;   // xyz camera right; w: a hole's parts, how long they flew with gravity off (0: still flying, webA.w)
     float4 up;      // xyz camera up; w: a disc galaxy's turn so far, the distance at its rim speed (its own units; 0 none)
-    float4 misc;    // x time, y size scale, z style (0 glow, otherwise faceted)
+    float4 misc;    // x time, y size scale, z style (0 glow, otherwise faceted), w 1 when the waveform (t1) is bound (set by the draw)
     float4 screen;  // x width, y height (of this tile, in pixels), z minimum size per unit of distance, w maximum (0: none)
     float4 extra;   // x: how much dimmer (0 full bright, 1 gone); y: a hole's inner orbit pace; z: gravity off, how far each galaxy star has flown (0: never off); w: which part of a hole
     float4 lensA;   // a black hole's light bending: xy where it is on screen (-1..1), z its Einstein ring (same units, up the screen), w its distance
@@ -38,6 +38,23 @@ cbuffer C : register(b0)
 };
 struct Star { float3 pos; float size; float4 color; };
 StructuredBuffer<Star> stars : register(t0);
+StructuredBuffer<float> wave : register(t1);   // the waveform (stored CDF 9/7 octaves), read only when misc.w says it is bound
+static const int WT = 128;
+float wvmirror(float p) { float m = fmod(p, 2.0 * (WT - 1)); if (m < 0) m += 2.0 * (WT - 1); return m > WT - 1 ? 2.0 * (WT - 1) - m : m; }
+float wvtile(uint k, float u, float v)
+{
+    u = wvmirror(u * WT); v = wvmirror(v * WT);
+    int x0 = (int)u, y0 = (int)v, x1 = min(WT - 1, x0 + 1), y1 = min(WT - 1, y0 + 1); float fx = u - x0, fy = v - y0;
+    int b = (int)(k % 6) * WT * WT;
+    return lerp(lerp(wave[b + y0 * WT + x0], wave[b + y0 * WT + x1], fx), lerp(wave[b + y1 * WT + x0], wave[b + y1 * WT + x1], fx), fy);
+}
+// the waveform at a point of a cloud (three of its octaves, read across the three planes): its detail, as every field's
+float wvfield(float3 p, uint key)
+{
+    float sum = 0, amp = 1, f = 0.35;
+    for (uint o = 0; o < 3u; o++) { sum += amp * (wvtile(key + o, p.x * f, p.y * f) + wvtile(key + o + 1u, p.y * f, p.z * f) + wvtile(key + o + 2u, p.z * f, p.x * f)) / 3; amp *= 0.5; f *= 2; }
+    return sum;
+}
 struct VO { float4 pos : SV_Position; float2 uv : TEXCOORD0; float4 col : COLOR0; };
 
 static const float2 corners[6] = { float2(-1,-1), float2(-1,1), float2(1,1), float2(-1,-1), float2(1,1), float2(1,-1) };
@@ -164,6 +181,7 @@ VO VS(uint vid : SV_VertexID, uint iid : SV_InstanceID)
                 q = float3(q.x * c1 + q.z * s1, q.y, -q.x * s1 + q.z * c1);
                 q = float3(q.x, q.y * c2 - q.z * s2, q.y * s2 + q.z * c2);
             }
+            if (misc.w > 0.5) q += float3(wvfield(q * 3 + 1.7, ns0 % 6u), wvfield(q * 3 + 5.3, (ns0 + 1u) % 6u), wvfield(q * 3 + 9.1, (ns0 + 2u) % 6u)) * 0.09;   // (its gas worked by the waveform: the same detail as every field's)
             orbR = abs(s.size); nebSprite = abs(s.size);                                  // (its points' own size, a share of its radius)
             s.pos = q; s.size = abs(s.size); s.color.rgb *= br; s.color.a = 1; best = 3;
         }

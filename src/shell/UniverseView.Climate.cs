@@ -362,7 +362,7 @@ namespace Universe.Shell
             double deg = la * 180 / Math.PI;
             bool dry = deg > 18 && deg < 35, edge = dry && (deg < 22 || deg > 31);    // (the sinking air of the Hadley cells: desert at its heart, steppe at its edges)
             if (dry) return (edge ? "steppe (Koppen BS" : "desert (Koppen BW") + (avg >= 18 ? "h): hot and dry" : "k): cold and dry");
-            if (cold >= 18) return deg < 10 ? "tropical rainforest (Koppen Af): hot, rain all year" : "tropical savanna (Koppen Aw): hot, a dry season";
+            if (cold >= 18) return deg < 10 ? "tropical wet (Koppen Af): hot, rain all year" : "tropical wet and dry (Koppen Aw): hot, a dry season";   // (named by heat and rain, never by plants: life is not a world's default)
             string summerWord = warm >= 22 ? "a hot summer" : "a warm summer";
             if (cold > 0) return "temperate (Koppen C" + (warm >= 22 ? "fa" : "fb") + "): mild winters, " + summerWord;
             return "continental (Koppen D" + (warm >= 22 ? "fa" : warm >= 10 ? "fb" : "fc") + "): cold winters, " + summerWord;

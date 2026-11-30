@@ -959,7 +959,7 @@ namespace Universe.Gen
         // points round the world, one pass along it finding every stretch of sea between its coasts), each sea point's share of the way
         // across its basin from its western shore; a gyre's water heaped against its western shore runs fast and warm poleward there
         // (westward intensification: the Gulf Stream, the Kuroshio), a deep warm blue; along a subtropical eastern shore the deep cold
-        // water rises (Ekman's transport), and at the equator where the trade winds part the water, greener with the life it feeds ──
+        // water rises (Ekman's transport), and at the equator where the trade winds part the water, greener with the life it feeds, once there is life ──
         private float[] _basin; private readonly object _basinLock = new object(); private const int BasinW = 720, BasinH = 360;
         private volatile bool _makingBasins;
         private void MakeBasins()
@@ -992,7 +992,8 @@ namespace Universe.Gen
             double wbc = la > 15 && la < 45 ? Math.Max(0, 1 - share / 0.1) * Math.Sin((la - 15) / 30 * Math.PI) : 0;
             // the upwellings: the eastmost tenth from 15 to 40 degrees, and within 5 degrees of the equator
             double up = Math.Max(la > 15 && la < 40 ? Math.Max(0, (share - 0.9) / 0.1) : 0, la < 5 ? 1 - la / 5 : 0);
-            r = (float)(r * (1 - 0.3 * wbc)); g = (float)(g * (1 - 0.15 * wbc) + 0.07 * up); b = (float)(b * (1 + 0.25 * wbc) - 0.04 * up);
+            r = (float)(r * (1 - 0.3 * wbc)); double green = LifeHasLived ? up : 0;   // (the upwelling greens only with life to feed: a dead world's sea has none, and green is never a world's default)
+            g = (float)(g * (1 - 0.15 * wbc) + 0.07 * green); b = (float)(b * (1 + 0.25 * wbc) - 0.04 * green);
         }
 
         public double GroundAt(double x, double y, double z, double cellKm) { _cellAtLeast = cellKm; try { return GroundAt(x, y, z); } finally { _cellAtLeast = 0; } }

@@ -97,6 +97,7 @@ namespace Universe.Shell
             // soil made more fertile, laid with minerals or salted; and a tornado scours a track across the ground
             {
                 double flood = p.Contains("tidal-wave") ? 0.8 * s : 0, fog = p.Contains("fog") ? 0.7 * s : 0, fert = p.Contains("fertile") ? 0.5 * s : 0, mins = p.Contains("minerals") ? 0.5 * s : 0, salt = p.Contains("salt") ? 0.5 * s : 0;
+                if (p.Contains("primordial-soup") || p.Contains("soup")) wx.Stir(_wWorld.Regions, x, y, z, reach, 0.6 * s);   // (organics stirred into the sea)
                 if (flood + fog + fert + mins + salt > 0) wx.Touch(_wWorld.Regions, x, y, z, reach, flood, fog, fert, mins, salt);
                 if (p.Contains("tornado"))
                 {

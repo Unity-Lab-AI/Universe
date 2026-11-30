@@ -31,6 +31,14 @@ namespace Universe.Sim
         /// lasting (no fading): Fertile (more or less fertile soil, a share), Minerals (more or less minerals laid in it, a share), Salt
         /// (salt in it, 0..1). Life reads these by region.</summary>
         public readonly double[] Flood, Fog, Fertile, Minerals, Salt;
+        /// <summary>The sea's chemistry for life's start, region by region (0..1): the organic soup a god stirred into its waters (amino
+        /// acids, sugars, lipids), thinning slowly as it settles and breaks down (a half-life of 500 years). Life reads it by region.</summary>
+        public readonly double[] Soup;
+        public void Stir(PlanetRegions regions, double x, double y, double z, double reachRad, double amount)
+        {
+            double cr = System.Math.Cos(System.Math.Min(System.Math.PI, System.Math.Max(reachRad, 0.05)));
+            for (int i = 0; i < Soup.Length; i++) { double rx, ry, rz; regions.RegionCentre(i, out rx, out ry, out rz); double c = rx * x + ry * y + rz * z; if (c < cr) continue; Soup[i] = System.Math.Min(1, Soup[i] + amount * (c - cr) / System.Math.Max(1e-6, 1 - cr)); }
+        }
         /// <summary>A touch on the regions within reach for the fields above (each added, by strength, strongest at the middle).</summary>
         public void Touch(PlanetRegions regions, double x, double y, double z, double reachRad, double flood, double fog, double fertile, double minerals, double salt)
         {
@@ -55,7 +63,7 @@ namespace Universe.Sim
                 HeatNudgeC[i] += heatC * w; RainNudge[i] = System.Math.Max(-0.95, RainNudge[i] + rain * w); IceNudge[i] = System.Math.Min(1, IceNudge[i] + ice * w);
             }
         }
-        public PlanetWeather(int regions, double tideM) { Flood = new double[regions]; Fog = new double[regions]; Fertile = new double[regions]; Minerals = new double[regions]; Salt = new double[regions]; HeatNudgeC = new double[regions]; RainNudge = new double[regions]; IceNudge = new double[regions]; TempC = new double[regions]; Rain = new double[regions]; Ice = new double[regions]; Upwelling = new double[regions]; TideM = tideM; }
+        public PlanetWeather(int regions, double tideM) { Soup = new double[regions]; Flood = new double[regions]; Fog = new double[regions]; Fertile = new double[regions]; Minerals = new double[regions]; Salt = new double[regions]; HeatNudgeC = new double[regions]; RainNudge = new double[regions]; IceNudge = new double[regions]; TempC = new double[regions]; Rain = new double[regions]; Ice = new double[regions]; Upwelling = new double[regions]; TideM = tideM; }
 
         /// <summary>Works out every region's weather at the planet's age. <paramref name="seasonPhase"/>: 0 to 1 through the year,
         /// or a negative number when time runs too fast for seasons to show.</summary>
@@ -67,7 +75,7 @@ namespace Universe.Sim
             double wetAir = hasWater && !air.Snowball && !air.Runaway ? Math.Max(0.1, Universe.Core.DetMath.Exp((tg - 15) / 15)) : 0;   // warmer air holds more water
             int n = TempC.Length, iced = 0, hurricaneRegions = 0;
             // the powers' touches fade back over the world's own years (half in 50)
-            if (!double.IsNaN(_nudgeAge) && age > _nudgeAge) { double k = Universe.Core.DetMath.Exp(-(age - _nudgeAge) * 0.693 / 50); for (int i = 0; i < n; i++) { HeatNudgeC[i] *= k; RainNudge[i] *= k; IceNudge[i] *= k; } SeaNudgeM *= k; double kq = Universe.Core.DetMath.Exp(-(age - _nudgeAge) * 0.693 / 0.25); for (int i = 0; i < n; i++) { Flood[i] *= kq; Fog[i] *= kq; } }   // (a flood and a fog gone in about a year: a quarter-year half-life)
+            if (!double.IsNaN(_nudgeAge) && age > _nudgeAge) { double k = Universe.Core.DetMath.Exp(-(age - _nudgeAge) * 0.693 / 50); for (int i = 0; i < n; i++) { HeatNudgeC[i] *= k; RainNudge[i] *= k; IceNudge[i] *= k; } SeaNudgeM *= k; double kq = Universe.Core.DetMath.Exp(-(age - _nudgeAge) * 0.693 / 0.25); for (int i = 0; i < n; i++) { Flood[i] *= kq; Fog[i] *= kq; } double ks = Universe.Core.DetMath.Exp(-(age - _nudgeAge) * 0.693 / 500); for (int i = 0; i < n; i++) Soup[i] *= ks; }   // (a flood and a fog gone in about a year: a quarter-year half-life)
             _nudgeAge = age;
             for (int i = 0; i < n; i++)
             {
@@ -128,15 +136,17 @@ namespace Universe.Sim
             o.Write(IceShare); o.Write(HurricanesPerYear); o.Write(TiltDeg); o.Write(Events ?? ""); o.Write(_wasGlacial);
             o.Write(HeatNudgeC.Length); for (int i = 0; i < HeatNudgeC.Length; i++) { o.Write(HeatNudgeC[i]); o.Write(RainNudge[i]); o.Write(IceNudge[i]); } o.Write(SeaNudgeM);   // (version 2: the powers' touches)
             for (int i = 0; i < Flood.Length; i++) { o.Write(Flood[i]); o.Write(Fog[i]); o.Write(Fertile[i]); o.Write(Minerals[i]); o.Write(Salt[i]); }   // (version 3: flood, fog and the ground's makeup)
-            o.Flush(); return new Universe.Core.Chunk { Name = "WTHR", Version = 3, Data = ms.ToArray() };
+            for (int i = 0; i < Soup.Length; i++) o.Write(Soup[i]);   // (version 4: the sea's soup)
+            o.Flush(); return new Universe.Core.Chunk { Name = "WTHR", Version = 4, Data = ms.ToArray() };
         }
         public void Load(Universe.Core.Chunk c)
         {
-            if (c.Name != "WTHR" || c.Version > 3) throw new System.IO.InvalidDataException("not a weather chunk this game can read");
+            if (c.Name != "WTHR" || c.Version > 4) throw new System.IO.InvalidDataException("not a weather chunk this game can read");
             var r = new System.IO.BinaryReader(new System.IO.MemoryStream(c.Data));
             IceShare = r.ReadDouble(); HurricanesPerYear = r.ReadDouble(); TiltDeg = r.ReadDouble(); Events = r.ReadString(); _wasGlacial = r.ReadBoolean();
             if (c.Version >= 2) { int n = r.ReadInt32(); for (int i = 0; i < n; i++) { double h = r.ReadDouble(), ra = r.ReadDouble(), ic = r.ReadDouble(); if (i < HeatNudgeC.Length) { HeatNudgeC[i] = h; RainNudge[i] = ra; IceNudge[i] = ic; } } SeaNudgeM = r.ReadDouble(); }
             if (c.Version >= 3) for (int i = 0; i < Flood.Length; i++) { Flood[i] = r.ReadDouble(); Fog[i] = r.ReadDouble(); Fertile[i] = r.ReadDouble(); Minerals[i] = r.ReadDouble(); Salt[i] = r.ReadDouble(); }
+            if (c.Version >= 4) for (int i = 0; i < Soup.Length; i++) Soup[i] = r.ReadDouble();
         }
     }
 }

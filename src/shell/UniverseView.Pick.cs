@@ -12,6 +12,8 @@ namespace Universe.Shell
     internal sealed partial class UniverseView
     {
         private bool _topDown; private double _singAt = -1;
+        /// <summary>The seam for life's voice in the song: the game adds its living kinds' partials into the place's coefficients.</summary>
+        partial void GameSong(double[] co);
         // the time block, once (it had been pasted in three places, and its last two statements had slipped into a comment: the star's
         // swelling with gravity off never reached the world's laws, nor the time the matter view's clock): the years to draw from the
         // world (stepped once a frame by the program's loop, never by a view), the swelling into the laws, the clock to the matter view
@@ -398,6 +400,7 @@ namespace Universe.Shell
                 _singAt = _lastDrawTime; Sound.Start();
                 double sx = _ox * 0.01, sy = _oy * 0.01, sz = _oz * 0.01; var co = new double[8];
                 for (int k = 0; k < 8; k++) co[k] = Waveform.Layer(sx * (1 << k), sy * (1 << k), sz * (1 << k), (long)_seed, k, 8);
+                GameSong(co);   // (the game's life adds its own voices here, by its crowds: no body in Universe)
                 Sound.Sing(co, _matterScale > 0 || _spaceScale > 0 ? 330 : _ground != null ? 110 : _system != null ? 73 : 41);
             }
             if (_topDown)

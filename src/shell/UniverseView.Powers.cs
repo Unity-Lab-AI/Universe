@@ -152,6 +152,21 @@ namespace Universe.Shell
                 if (_system != null && _system.Live != null && _planet >= 0 && _planet < _system.Bodies.Count) _system.Live.Nudge(_planet, _system.Bodies[_planet].Parent, -0.03 * s);
                 if (_wWorld.Weather != null && _wWorld.Regions != null) _wWorld.Weather.Nudge(_wWorld.Regions, x, y, z, Math.PI, 2 * s, 0, 0);
             }
+            // a wormhole opened over the spot: what pours through from another world (a body of ice and rock falling out of it, its crater,
+            // its water raising the sea a little, the radiation of the throat at the ground); a genebank meteorite or a life-seed: a small rock
+            // carrying life's makings strikes at the spot (its crater), stirs organics into the water round it, and tells life it was seeded
+            // there ("life.seeded": the world, the spot, the strength, the kind) for the life sim to seed from
+            if (p.Contains("wormhole"))
+            {
+                _wWorld.Impacts.StrikeAt(x, y, z, 0.2 + 1.5 * s, 30, _wWorld.Life);
+                if (_wWorld.Weather != null) { _wWorld.Weather.SeaNudgeM += 2 * s; _wWorld.Weather.Radiation += 1 * s; }
+            }
+            if (p.Contains("genebank") || p.Contains("life-seed"))
+            {
+                _wWorld.Impacts.StrikeAt(x, y, z, 0.01 + 0.05 * s, 12, _wWorld.Life);
+                if (_wWorld.Weather != null && _wWorld.Regions != null) _wWorld.Weather.Stir(_wWorld.Regions, x, y, z, Math.Max(0.05, rkm / Math.Max(1, _ground.Radius) * 3), 0.5 * s);
+                World.Events.Emit(World.Tick, "life.seeded", WorldValue.OfId(_wBody.Id), WorldValue.Of(x), WorldValue.Of(y), WorldValue.Of(z), WorldValue.Of(s), WorldValue.Of(p.Contains("genebank") ? "genebank-meteorite" : "life-seed"));
+            }
             if (air != null && p.Contains("star-brighten")) air.StarFactor = Math.Min(3, air.StarFactor * (1 + 0.05 * s));
             if (air != null && p.Contains("star-dim")) air.StarFactor = Math.Max(0.3, air.StarFactor * (1 - 0.05 * s));
             if (air != null)

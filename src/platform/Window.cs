@@ -39,7 +39,10 @@ namespace Universe.Platform
         /// <summary>How busy the card was, last measured (0 to 1).</summary>
         public static double GpuBusy;
         public static string GpuName = ""; public static long GpuMB;
-        public int MenuCommand; // the last menu item picked, 0 when none
+        /// <summary>The oldest menu item picked and not yet handled (0: none); setting it to 0 takes that one off. Picks wait their turn
+        /// in order, so two in one frame are both handled (one had been lost).</summary>
+        public int MenuCommand { get { lock (_cmds) return _cmds.Count > 0 ? _cmds.Peek() : 0; } set { lock (_cmds) { if (value == 0) { if (_cmds.Count > 0) _cmds.Dequeue(); } else _cmds.Enqueue(value); } } }
+        private readonly Queue<int> _cmds = new Queue<int>();
 
         public const int CmdExit = 1, CmdAskNow = 2, CmdClearMarks = 3;
 

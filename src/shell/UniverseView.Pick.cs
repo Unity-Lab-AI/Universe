@@ -387,9 +387,9 @@ namespace Universe.Shell
             }
             if (_tour != null && !Loading) TourStep(input, dt, w, h);   // (the tour begins once the universe is made)
             _markDt = dt; if (!Loading) { if (_fly != null) FlyStep(input, dt, w, h); if (!gameKeys) MarkKeys(input); }
-            // T: the god's view, looking straight down (on a world: at its middle, the ground under you; in a system: down onto the plane its
-            // worlds go round in), held as you move until T is pressed again
-            if (!Loading && !gameKeys && input.WasPressed('T')) _topDown = !_topDown;
+            // V: the god's view, looking straight down (on a world: at its middle, the ground under you; in a system: down onto the plane its
+            // worlds go round in), held as you move until V is pressed again
+            if (!Loading && !gameKeys && input.WasPressed('V')) _topDown = !_topDown;
             if (_topDown)
             {
                 if (_ground != null) { double tx, ty, tz; CamFromPlanet(out tx, out ty, out tz); SetLook(-tx, -ty, -tz); }

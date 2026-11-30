@@ -127,6 +127,7 @@ namespace Universe
             var window = native ? new Window(Universe.Shell.PreviewText.AppName, 0, 0, false, true) : new Window(Universe.Shell.PreviewText.AppName, 1600, 900, small && !big);   // (--small: a timed check small and out of the way)
             { int sci = Array.IndexOf(args, "--scale"); int pct; if (sci >= 0 && sci + 1 < args.Length && int.TryParse(args[sci + 1], out pct)) { window.RenderScale = pct / 100.0; window.Resized = false; } }   // --scale <percent>: render scale
             window.Input.IgnoreReal = smokeMs >= 0;          // timed checks never take the person's keyboard or mouse
+            double chosenScale = double.NaN;   // (the sharpness chosen: the 30 fps floor goes below it only while it must)
             Gpu gpu;
             try { gpu = new Gpu(window.Handle, window.RenderWidth, window.RenderHeight); if (shotPath != null || shotsEvery > 0) gpu.OverlayInShots = true;   /* (test pictures show the widgets too) */ Universe.Render.ClipWriters.Device = gpu.Device; var g0 = gpu; Universe.Render.ClipWriters.BeforeCardRelease = () => { g0.Recorder = null; g0.WaitIdle(); }; }   // (the .cdf97w's wavelet runs on the same card)
             catch (Exception ex) { WriteLog("gpu error · " + ex.Message); window.Close(); return 2; }
@@ -392,7 +393,7 @@ namespace Universe
                 else if (cmd >= Window.CmdTimeBase && cmd < Window.CmdTimeBase + 16 && world != null) world.SetTime(cmd - Window.CmdTimeBase);
                 else if (cmd > Window.CmdDragBase && cmd <= Window.CmdDragBase + 10) { Settings.Set("drag-speed", cmd - Window.CmdDragBase); menuDirty = true; }
                 else if (cmd >= Window.CmdGpuBase && cmd < Window.CmdGpuBase + Window.GpuPercents.Length) { Window.GpuUse = Window.GpuPercents[cmd - Window.CmdGpuBase] / 100.0; Settings.Set("gpu-use", Window.GpuPercents[cmd - Window.CmdGpuBase]); menuDirty = true; }
-                else if (cmd >= Window.CmdScaleBase && cmd < Window.CmdScaleBase + Window.ScalePercents.Length) { window.RenderScale = Window.ScalePercents[cmd - Window.CmdScaleBase] / 100.0; menuDirty = true; }
+                else if (cmd >= Window.CmdScaleBase && cmd < Window.CmdScaleBase + Window.ScalePercents.Length) { window.RenderScale = Window.ScalePercents[cmd - Window.CmdScaleBase] / 100.0; chosenScale = window.RenderScale; menuDirty = true; }
                 // the documents open in their own viewer window, beside the game
                 else if (cmd == Window.CmdDocs) DocViewer.Show(window.Handle, PreviewText.Docs(), 0);
                 else if (cmd == Window.CmdAbout) DocViewer.Show(window.Handle, PreviewText.Docs(), 1);
@@ -599,6 +600,15 @@ namespace Universe
                     lastTitle = string.Format("{0} · {1:0} fps · universe " + Seed, world != null && !showElements ? world.Title : style != null ? style.Title : microbes != null ? microbes.Title : elements != null ? elements.Title : planet != null ? planet.Title : deep == null ? viewer.Title : deep.Title, frames / titleTimer);
                     window.SetTitle(lastTitle);
                     Window.Fps = frames / titleTimer; titleTimer = 0; frames = 0;
+                    // the 30 fps floor: when the graphics card takes longer than a thirtieth of a second a frame, the picture is drawn a tenth
+                    // smaller (to half the window's size at least) until it is quick again, then grown back toward the sharpness you chose;
+                    // never while a clip is filmed or test pictures are taken (they keep the size they were asked for)
+                    if (rec == null && shotPath == null && shotsEvery <= 0 && gpu.GpuMs > 0)
+                    {
+                        if (double.IsNaN(chosenScale)) chosenScale = window.RenderScale;
+                        if (gpu.GpuMs > 31 && window.RenderScale > 0.51) window.RenderScale = Math.Max(0.5, window.RenderScale * 0.9);
+                        else if (gpu.GpuMs < 18 && window.RenderScale < chosenScale - 0.01) window.RenderScale = Math.Min(chosenScale, window.RenderScale / 0.9);
+                    }
                 }
                 Universe.Platform.Stats.Phases = world != null && !showElements ? world.CpuPhases : null;
                 Universe.Platform.Stats.Frame(gpu.GpuMs, world != null && world.AtGround, world != null ? world.GroundBacklog : 0, gpu.VideoMemory, gpu.AdapterName);   // (the stats on screen, sampled twice a second)

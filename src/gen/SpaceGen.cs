@@ -371,6 +371,22 @@ namespace Universe.Gen
                 b.Terrain = k.Id; b.Giant = giant; b.Kind = k.Label; b.MakeUp = k.MakeUp; b.MakeUpDry = k.MakeUpDry; b.Interest = k.Interest;
                 b.RadiusUnits = Units.Km(k.SpreadLo != k.SpreadHi ? k.SizeKm * rng.Range((float)k.SpreadLo, (float)k.SpreadHi) : k.SizeKm * k.SpreadLo);
                 b.R = k.Dot[0]; b.G = k.Dot[1]; b.B = k.Dot[2]; b.MassKg = MassOf(b.RadiusUnits, k.Density);
+                // a hypothetical kind now and then (content/planets.unt planet-hypothetical: about one rocky world in fifty, each marked so): carbon,
+                // coreless, helium, a hycean world near the habitable zone, a chthonian core close in; its make-up said from the content, its
+                // ground drawn as its kind's (from its own place, so the rest of the system stays as it was)
+                if (!giant)
+                {
+                    double hu = DetMath.Hash01(seed ^ ((ulong)(i + 1) * 0xA24BAED4963EE407UL), 0x4859UL);
+                    if (hu < 0.02)
+                    {
+                        var opts = new List<string> { "carbon", "coreless", "helium" };
+                        if (a / sys.HabitableAu > 0.7 && a / sys.HabitableAu < 2.5) opts.Add("hycean");
+                        if (a < 0.1) opts.Add("chthonian");
+                        string pid = opts[(int)(hu / 0.02 * opts.Count) % opts.Count];
+                        foreach (var e in content.OfKind("planets.unt", "planet"))
+                            if (e.Id == pid && e.Get("real", "yes") == "hypothetical") { b.Kind = e.Name + " (hypothetical)"; b.MakeUp = new[] { e.Get("says", "") }; b.MakeUpDry = b.MakeUp; b.Interest *= 1.5; break; }
+                    }
+                }
                 b.Locked = a < LockAu(content) * Math.Pow(mass, 1 / 3.0);                      // close enough to its star to be tidally locked: its day is its year
                 // rings by its template's chance (rings-chance), from its own place, so the seed's other worlds stay as they were
                 { ulong rh = (seed ^ (ulong)(i + 1) * 0x9E3779B97F4A7C15UL) * 0xBF58476D1CE4E5B9UL; rh ^= rh >> 31; b.Rings = (rh >> 11) * (1.0 / 9007199254740992.0) < k.RingChance; }

@@ -231,6 +231,38 @@ rings-colour: 0.6 0.56 0.52
 moon-weight: 1
 density-g-cc: 4.6
 
+@terrain carbon-world
+# a hypothetical carbon planet (content/planets.unt carbon): born from a disk richer in carbon than oxygen, its rock carbides and graphite,
+#   diamond deep down; dark grey-black ground with a faint metallic sheen, tar-brown hydrocarbon seas where any are, a hazy brown sky
+air-bar: 0.5
+optical-depth: 0.4
+albedo: 0.08
+name: A carbon world
+radius-km: 6000
+cloud-km: 8
+air-km: 90
+cloud-colour: 0.45 0.38 0.3
+cloud-thickness: 0.6
+base-k: 280
+land-share: 0.5
+dry: yes
+river-colour: 0.22 0.16 0.1
+ground: -1.2 0.2 0.18 0.16; 2.0 0.16 0.15 0.15 tinted; 99 0.3 0.3 0.32 tinted
+forms: hypothetical
+label: Carbon planet
+weight: 0
+size-km: 6371
+size-spread: 0.6..1.6
+moons: 0..2
+dot-colour: 0.3 0.28 0.27
+interest: 3
+makeup: rock: silicon carbide, titanium carbide and graphite, diamond deep down; air: carbon monoxide and methane haze
+air-colour: 0.55 0.42 0.3 .. 0.65 0.5 0.36
+rock-colour: 0.14 0.13 0.13 .. 0.24 0.23 0.24
+volcano-count: 10
+moon-weight: 0
+density-g-cc: 4.2
+
 @terrain tidally-locked
 air-bar: 1.0
 optical-depth: 0.83

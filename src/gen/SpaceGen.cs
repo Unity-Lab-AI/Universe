@@ -402,7 +402,8 @@ namespace Universe.Gen
                         if (a < 0.1) opts.Add("chthonian");
                         string pid = opts[(int)(hu / 0.02 * opts.Count) % opts.Count];
                         foreach (var e in content.OfKind("planets.unt", "planet"))
-                            if (e.Id == pid && e.Get("real", "yes") == "hypothetical") { b.Kind = e.Name + " (hypothetical)"; b.MakeUp = new[] { e.Get("says", "") }; b.MakeUpDry = b.MakeUp; b.Interest *= 1.5; if (pid == "carbon") { var ck = WorldKind(content, null, 0, 0, 0, null, "carbon-world"); if (ck.Id == "carbon-world" && ck.Dot != null) { b.Terrain = ck.Id; b.R = ck.Dot[0]; b.G = ck.Dot[1]; b.B = ck.Dot[2]; b.MassKg = MassOf(b.RadiusUnits, ck.Density); } } break; }
+                            if (e.Id == pid && e.Get("real", "yes") == "hypothetical") { b.Kind = e.Name + " (hypothetical)"; b.MakeUp = new[] { e.Get("says", "") }; b.MakeUpDry = b.MakeUp; b.Interest *= 1.5; string lookId = pid == "carbon" ? "carbon-world" : pid == "hycean" ? "ocean" : pid == "chthonian" ? "lava" : null;   // (a hycean world all sea; a chthonian core baked bare beside its star)
+                                if (lookId != null) { var ck = WorldKind(content, null, 0, 0, 0, null, lookId); if (ck.Id == lookId && ck.Dot != null) { b.Terrain = ck.Id; b.R = ck.Dot[0]; b.G = ck.Dot[1]; b.B = ck.Dot[2]; b.MassKg = MassOf(b.RadiusUnits, ck.Density); } } break; }
                     }
                 }
                 b.Locked = a < LockAu(content) * Math.Pow(mass, 1 / 3.0);                      // close enough to its star to be tidally locked: its day is its year

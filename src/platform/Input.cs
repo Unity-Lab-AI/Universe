@@ -60,6 +60,26 @@ namespace Universe.Platform
         /// <summary>Timed test runs ignore the real keyboard and mouse, so the person at the computer is never disturbed by them, and never throws them off.</summary>
         public bool IgnoreReal;
 
+        /// <summary>Edge pan: set each frame by the main loop (the window at the front, the view's size in game pixels) and by the
+        /// widgets (the pointer over a panel, or a panel holding the mouse).</summary>
+        public bool Foreground, OverPanel; public int ViewW, ViewH;
+        /// <summary>The mouse at the window's edge pans the view as W A S D do: right and forward in -1..1 (forward at the top edge),
+        /// zero unless the window is at the front, the pointer is over no panel, and the setting edge-pan is on (it is by default).
+        /// The pan starts two hundredths of the view (at least 6 pixels) from the edge and is full at the edge.</summary>
+        public void EdgePan(out double right, out double forward)
+        {
+            right = 0; forward = 0;
+            if (IgnoreReal || !Foreground || OverPanel || LeftDown || RightDown || ViewW <= 0 || ViewH <= 0 || !Settings.Get("edge-pan", true)) return;
+            double band = Math.Max(6, Math.Min(ViewW, ViewH) * 0.02);
+            right = Edge(MouseX, ViewW, band); forward = -Edge(MouseY, ViewH, band);
+        }
+        private static double Edge(int p, int size, double band)
+        {
+            if (p < band) return -Math.Min(1, (band - p) / band);
+            if (p > size - 1 - band) return Math.Min(1, (p - (size - 1 - band)) / band);
+            return 0;
+        }
+
         /// <summary>When the window last came to the front (Environment.TickCount): the click or keys that bring it back are not meant for the game.</summary>
         public int ActivatedAt = Environment.TickCount - 100000;
         /// <summary>Came to the front within the last half second.</summary>

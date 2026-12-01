@@ -207,6 +207,7 @@ namespace Universe.Platform
             if (input == null) return false;
             int mx = input.MouseX, my = input.MouseY; bool down = input.LeftDown, took = false;
             var over = HitTest(mx, my); MouseX = mx; MouseY = my;
+            input.OverPanel = over != null || _held != null;                                   // (no edge pan with the pointer on a panel)
             if (!ReferenceEquals(over, Hover)) { if (Hover != null) Hover.Hovered = false; Hover = over; if (over != null) over.Hovered = true; }
             if (down && !_wasDown && over != null)
             {

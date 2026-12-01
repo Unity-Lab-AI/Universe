@@ -11,6 +11,7 @@
 | **Mouse wheel** | Fly toward what the mouse points at. You slow as you come close, so you never crash and never stop |
 | **Ctrl + wheel** | Eight times faster |
 | **W A S D** | Forward, back, left and right, at a speed that suits what is nearest |
+| **Mouse at the window's edge** | Pans the same way: top forward, bottom back, the sides left and right (not over a panel) |
 | **Q / E** | Down and up |
 | **Shift** | Hold to fly four times faster |
 | **Left click** | Pick a galaxy, star, world, spot on the ground, grain or atom. The camera turns to it and the wheel flies you there |

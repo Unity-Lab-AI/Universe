@@ -549,6 +549,7 @@ namespace Universe.Shell
                 // W A S D, Q and E: fly like a first-person game, at a speed scaled to the nearest thing (half its distance a
                 // second, Shift four times faster), so it feels the same among galaxies as a metre above the ground
                 double mf = (input.IsDown(0x57) ? 1 : 0) - (input.IsDown(0x53) ? 1 : 0), mr = (input.IsDown(0x44) ? 1 : 0) - (input.IsDown(0x41) ? 1 : 0), mu = (input.IsDown(0x45) ? 1 : 0) - (input.IsDown(0x51) ? 1 : 0);
+{ double er, ef; input.EdgePan(out er, out ef); mr = Math.Max(-1, Math.Min(1, mr + er)); mf = Math.Max(-1, Math.Min(1, mf + ef)); }   // the mouse at the window's edge pans as W A S D do
                 if (mf != 0 || mr != 0 || mu != 0)
                 {
                     _tKind = -1;                                                       // flying yourself lets go of the pick
@@ -623,6 +624,7 @@ namespace Universe.Shell
                 if (input.Wheel > 0) _matter.Landmarks(_matterScale, _tour == null);                     // (the wheel goes down onto the landmark at each size: an atom, its nucleus, a nucleon, a quark; never between them into nothing)
                 {
                     double mf = (input.IsDown(0x57) ? 1 : 0) - (input.IsDown(0x53) ? 1 : 0), mr = (input.IsDown(0x44) ? 1 : 0) - (input.IsDown(0x41) ? 1 : 0), mu = (input.IsDown(0x45) ? 1 : 0) - (input.IsDown(0x51) ? 1 : 0);
+{ double er, ef; input.EdgePan(out er, out ef); mr = Math.Max(-1, Math.Min(1, mr + er)); mf = Math.Max(-1, Math.Min(1, mf + ef)); }   // the mouse at the window's edge pans as W A S D do
                     if (mf != 0 || mr != 0 || mu != 0)
                     {
                         double sp = _matterScale * 0.6 * 0.5 * dt * (input.IsDown(0x10) ? 4 : 1);   // half your height a second, as above the ground

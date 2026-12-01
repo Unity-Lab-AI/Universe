@@ -278,6 +278,8 @@ namespace Universe.Platform
         }
 
         [DllImport("user32.dll")] private static extern IntPtr GetForegroundWindow();
+        /// <summary>True while this window is the one at the front (has the keyboard).</summary>
+        public bool Foreground { get { return Handle != IntPtr.Zero && GetForegroundWindow() == Handle; } }
         [DllImport("user32.dll")] private static extern bool SetForegroundWindow(IntPtr h);
         [DllImport("user32.dll")] private static extern bool BringWindowToTop(IntPtr h);
         [DllImport("user32.dll")] private static extern IntPtr SetCapture(IntPtr h);

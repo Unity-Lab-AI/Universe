@@ -193,6 +193,7 @@ Every law's numbers are in `content/physics.unt`. **Change them, and you change 
 | **Mouse wheel** | Fly toward what the mouse points at; you slow as you close in |
 | **Ctrl + wheel** | Eight times faster |
 | **W A S D, Q / E** | Fly like a first-person game; **Shift** for four times faster |
+| **Mouse at the window's edge** | Pans as W A S D do (top forward, sides left and right), only with the window in front and the pointer off the panels; setting `edge-pan` (on by default) |
 | **Left click** | Pick anything: a galaxy, star, world, spot, grain or atom |
 | **Right click** | Let go |
 | **Drag** | Circle what you picked, or look around |

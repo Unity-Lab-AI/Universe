@@ -40,6 +40,7 @@
     Mouse wheel ......... fly toward what the mouse points at
     Ctrl + wheel ........ eight times as fast
     W A S D, Q / E ...... fly; hold Shift for four times as fast
+    mouse at the edge ... pans as W A S D do (setting edge-pan, on by default)
     Left click .......... pick a galaxy, star, world, spot, grain or atom
     Right click ......... let go of what you picked
     Left drag ........... circle round what you picked, or look around

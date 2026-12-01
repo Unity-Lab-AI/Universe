@@ -115,6 +115,33 @@ namespace Universe.Shell
             double l = Math.Sqrt(dx * dx + dy * dy + dz * dz); if (l < radius) t = Math.Max(Units.Km(10), t);   // (inside it already: the point ahead under the mouse)
             tx = _ax + _ox + dir.X * t; ty = _ay + _oy + dir.Y * t; tz = _az + _oz + dir.Z * t; trad = 0;
         }
+        /// <summary>Where the line of sight <paramref name="dir"/> meets the ground of the world you are at (its hills and basins, the
+        /// sea where there is sea): the unit direction from the planet's centre. False with no world, or the line missing it.</summary>
+        private bool GroundUnder(Vec3 dir, out double gx, out double gy, out double gz)
+        {
+            gx = gy = gz = 0; if (_ground == null) return false;
+            double x, y, z; CamFromPlanet(out x, out y, out z);
+            // follow the line down to the real ground: step out along it, growing with the distance, until it passes below the
+            // ground, then close in on the crossing
+            double alt0 = Math.Max(1e-9, AboveGround() / Units.Km(1)), t0 = 0, t1 = alt0 * 0.05, far = Math.Sqrt(Math.Max(0, (x * x + y * y + z * z) - _ground.Radius * _ground.Radius)) * 1.2 + 50;
+            Func<double, double> above = t =>
+            {
+                double hx = x + dir.X * t, hy = y + dir.Y * t, hz = z + dir.Z * t, l = Math.Sqrt(hx * hx + hy * hy + hz * hz);
+                return l - _ground.Radius - (_ground.Solid ? Surface(hx / l, hy / l, hz / l) : 0);
+            };
+            bool hit = false;
+            for (int step = 0; step < 400 && t1 < far; step++)
+            {
+                if (above(t1) <= 0) { hit = true; break; }
+                t0 = t1; t1 += Math.Max(alt0 * 0.02, t1 * 0.04);
+            }
+            if (!hit) return false;
+            for (int q = 0; q < 40; q++) { double tm = (t0 + t1) * 0.5; if (above(tm) > 0) t0 = tm; else t1 = tm; }
+            double ex = x + dir.X * t1, ey = y + dir.Y * t1, ez = z + dir.Z * t1, el = Math.Sqrt(ex * ex + ey * ey + ez * ez);
+            gx = ex / el; gy = ey / el; gz = ez / el; return true;
+        }
+
+        private bool _paintOn; private double _paintX, _paintY, _paintZ;
         private void Pick(Vec3 dir, int mx, int my)
         {
             _tSn = null;
@@ -172,27 +199,8 @@ namespace Universe.Shell
             if (_ground != null)
             {
                 // the ground: where the line under the mouse meets the planet
-                double x, y, z; CamFromPlanet(out x, out y, out z);
-                // follow the line of sight down to the real ground (its hills and basins, the sea where there is sea): step out
-                // along it, growing with the distance, until it passes below the ground, then close in on the crossing
-                double alt0 = Math.Max(1e-9, AboveGround() / Units.Km(1)), t0 = 0, t1 = alt0 * 0.05, far = Math.Sqrt(Math.Max(0, (x * x + y * y + z * z) - _ground.Radius * _ground.Radius)) * 1.2 + 50;
-                Func<double, double> above = t =>
-                {
-                    double hx = x + dir.X * t, hy = y + dir.Y * t, hz = z + dir.Z * t, l = Math.Sqrt(hx * hx + hy * hy + hz * hz);
-                    return l - _ground.Radius - (_ground.Solid ? Surface(hx / l, hy / l, hz / l) : 0);
-                };
-                bool hit = false;
-                for (int step = 0; step < 400 && t1 < far; step++)
-                {
-                    if (above(t1) <= 0) { hit = true; break; }
-                    t0 = t1; t1 += Math.Max(alt0 * 0.02, t1 * 0.04);
-                }
-                if (hit)
-                {
-                    for (int q = 0; q < 40; q++) { double tm = (t0 + t1) * 0.5; if (above(tm) > 0) t0 = tm; else t1 = tm; }
-                    double hx = x + dir.X * t1, hy = y + dir.Y * t1, hz = z + dir.Z * t1, l = Math.Sqrt(hx * hx + hy * hy + hz * hz);
-                    _tKind = 3; _tx = hx / l; _ty = hy / l; _tz = hz / l; _tName = "a spot on " + GroundKind(); GroundClicked(_tx, _ty, _tz); return;
-                }
+                double gx, gy, gz;
+                if (GroundUnder(dir, out gx, out gy, out gz)) { _tKind = 3; _tx = gx; _ty = gy; _tz = gz; _tName = "a spot on " + GroundKind(); GroundClicked(_tx, _ty, _tz); return; }
             }
             if (_system != null)
             {
@@ -511,7 +519,23 @@ namespace Universe.Shell
             if (input.WasPressed(0x48)) { _hud.Visible = !_hud.Visible; MenuChanged = true; }   // H: the scale on screen, on or off
             if (input.WasPressed(0x42) && (_matterScale > 0 || _spaceScale > 0)) _matter.PickNearest("bonded-atom");   // B: glide across the bond to the next atom
             if (input.WasPressed(Win32.VK_ESCAPE)) { bool handled = false; EscapePressed(ref handled); if (!handled) return false; }   // (the game's pause menu first, if it has one)
-            if (input.LeftDown && (input.MouseDX != 0 || input.MouseDY != 0))
+            // painting: with a brush in the game's hand, a left drag over a world's ground is a stroke (GroundPainted at every step of
+            // a fiftieth of your height over the ground, or a degree of the world at most), and does not turn the camera
+            bool painting = false;
+            if (input.LeftDown && _ground != null && _matterScale <= 0 && _spaceScale <= 0 && !Touring) GroundPaintWanted(ref painting);
+            if (painting)
+            {
+                double gx, gy, gz;
+                if (GroundUnder(MouseRay(input.MouseX, input.MouseY, w, h), out gx, out gy, out gz))
+                {
+                    double stepRad = Math.Min(Math.PI / 180, Math.Max(1e-12, AboveGround() / Units.Km(1) * 0.02 / _ground.Radius));
+                    double ddx = gx - _paintX, ddy = gy - _paintY, ddz = gz - _paintZ;
+                    if (!_paintOn || ddx * ddx + ddy * ddy + ddz * ddz >= stepRad * stepRad) { _paintOn = true; _paintX = gx; _paintY = gy; _paintZ = gz; GroundPainted(gx, gy, gz); }
+                }
+                _dragged = true;                                                          // (a stroke is never a click as well)
+            }
+            else _paintOn = false;
+            if (!painting && input.LeftDown && (input.MouseDX != 0 || input.MouseDY != 0))
             {
                 // one rule for dragging at every scale: the camera goes the way the mouse goes (drag down, the view pans down;
                 // drag left, it turns left), by as much as the mouse moved across the view; with something picked, the camera

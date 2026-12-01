@@ -150,6 +150,17 @@ namespace Universe.Sim
                 double season = seasonPhase >= 0 ? TiltDeg / 90 * 25 * y * Universe.Core.DetMath.Cos(tw * seasonPhase) : 0;   // summer in one half while it is winter in the other
                 TempC[i] = tg + 40 * (life.RegionWarmth(i) - 0.62) + season + HeatNudgeC[i];
                 Rain[i] = Math.Max(0.05, Math.Min(1.6, (0.6 + 0.9 * Universe.Core.DetMath.Cos(lat * 6)) * wetAir)) * (1 + RainNudge[i]);
+                {
+                    // mountains change the rain: air pushed up a range drops its rain on the side the wind comes from, and the far side lies in its
+                    // rain shadow, dry (the Andes, the Himalaya): by how much higher the land upwind stands than here (km)
+                    int up = life.Upwind(i);
+                    if (up >= 0)
+                    {
+                        double rise = life.Land[i] - life.Land[up];
+                        if (rise > 0.3) Rain[i] *= 1 + Math.Min(0.6, rise * 0.4);                          // the windward slope
+                        else if (rise < -0.3) Rain[i] *= Math.Max(0.25, Universe.Core.DetMath.Exp(rise * 0.7));   // the lee: its rain shadow
+                    }
+                }
                 Ice[i] = air.Snowball ? 1 : Math.Max(IceNudge[i], Math.Max(0, Math.Min(1, (-TempC[i] - 2) / 10)));
                 if (Ice[i] > 0.5) iced++;
                 if (life.RegionSea(i) > 0.6 && TempC[i] > 26.5 && lat > 0.087 && lat < 0.35) hurricaneRegions++;

@@ -33,6 +33,19 @@ namespace Universe.Sim
         /// <summary>This world's regions: how wet (1 sea, less on land, least high up), how warm (most at the middle, least at the
         /// poles and on mountains) and how lit (deep water dim), each the mean over its part of 4,000 spots of its own ground.</summary>
         public readonly double[] Wet = new double[Count], Warm = new double[Count], Light = new double[Count];
+        /// <summary>Each region's mean land height above the sea (km; 0 for sea), for the mountains' rain shadow.</summary>
+        public readonly double[] Land = new double[Count];
+        /// <summary>The region the wind comes from (by its belt: the trade winds from the east below 30 degrees, the westerlies from the
+        /// west to 60, the polar easterlies beyond), the neighbour lying most that way; -1 if none.</summary>
+        public int Upwind(int i)
+        {
+            double x = PX[i], y = PY[i], z = PZ[i], lat = Math.Abs(Math.Asin(Math.Max(-1, Math.Min(1, y)))) * 180 / Math.PI;
+            double ex = -z, ez = x, el = Math.Sqrt(ex * ex + ez * ez); if (el < 1e-9) return -1; ex /= el; ez /= el;
+            double sgn = lat < 30 || lat > 60 ? 1 : -1;                      // from the east, or from the west
+            int best = -1; double bd = 0.2;
+            foreach (int j in Near[i]) { double dx = PX[j] - x, dz = PZ[j] - z, dy = PY[j] - y, dl = Math.Sqrt(dx * dx + dy * dy + dz * dz); if (dl <= 0) continue; double d = sgn * (dx * ex + dz * ez) / dl; if (d > bd) { bd = d; best = j; } }
+            return best;
+        }
 
         public PlanetRegions(Func<double, double, double, double> groundAt)
         {
@@ -52,9 +65,10 @@ namespace Universe.Sim
                 Wet[i] += g < 0 ? 1 : Math.Max(0, 0.5 - g * 0.2);          // seas are wet; low land is damp, high land is dry
                 Warm[i] += 1 - Math.Abs(y) - Math.Max(0, g) * 0.06;        // warm at the middle, cold at the poles and on mountains
                 Light[i] += g < -2 ? 0.3 : 1;                               // deep water is dim
+                Land[i] += Math.Max(0, g);
                 cnt[i]++;
             }
-            for (int i = 0; i < Count; i++) { double c = Math.Max(1, cnt[i]); Wet[i] /= c; Warm[i] /= c; Light[i] /= c; }
+            for (int i = 0; i < Count; i++) { double c = Math.Max(1, cnt[i]); Wet[i] /= c; Warm[i] /= c; Light[i] /= c; Land[i] /= c; }
         }
 
         public int RegionCount { get { return Count; } }

@@ -150,6 +150,10 @@ namespace Universe
                 window.RenderScale = gpu.AdapterMemoryMB < 1500 ? 0.5 : 0.75;
                 gpu.Resize(window.RenderWidth, window.RenderHeight); window.Resized = false;
             }
+            // the player's own choices from the last run (Settings: render scale, full screen), unless a test run's --scale says otherwise
+            if (Array.IndexOf(args, "--scale") < 0 && Settings.Get("render-scale", 0) > 0) { window.RenderScale = Settings.Get("render-scale", 100) / 100.0; gpu.Resize(window.RenderWidth, window.RenderHeight); window.Resized = false; }
+            Window.ChosenScale = window.RenderScale;
+            if (Settings.Get("full-screen", false) && smokeMs < 0 && shotPath == null) window.SetFullScreen(true);
             // how much of the card to use: kept from last time, else from its video memory (small cards start light, strong ones higher)
             Window.GpuName = gpu.AdapterName ?? ""; Window.GpuMB = gpu.AdapterMemoryMB;
             {
@@ -362,7 +366,8 @@ namespace Universe
                 }
                 int cmd = window.MenuCommand; window.MenuCommand = 0;
 #if UNIVERSE
-                if (cmd == 0 && world != null) cmd = world.TakeHudCommand();   // (picked in the HUD's menu, as the menu bar's were)
+                if (cmd == 0 && world != null) cmd = world.TakeHudCommand();
+                if (cmd == 0) cmd = Window.TakeAsked();   // (asked for by the game's Settings)   // (picked in the HUD's menu, as the menu bar's were)
 #endif
                 bool askNow = false;
                 if (cmd == Window.CmdExit) { endReason = "closed with the Exit button"; window.Close(); }
@@ -400,7 +405,8 @@ namespace Universe
                 else if (cmd >= Window.CmdTimeBase && cmd < Window.CmdTimeBase + 16 && world != null) world.SetTime(cmd - Window.CmdTimeBase);
                 else if (cmd > Window.CmdDragBase && cmd <= Window.CmdDragBase + 10) { Settings.Set("drag-speed", cmd - Window.CmdDragBase); menuDirty = true; }
                 else if (cmd >= Window.CmdGpuBase && cmd < Window.CmdGpuBase + Window.GpuPercents.Length) { Window.GpuUse = Window.GpuPercents[cmd - Window.CmdGpuBase] / 100.0; Settings.Set("gpu-use", Window.GpuPercents[cmd - Window.CmdGpuBase]); menuDirty = true; }
-                else if (cmd >= Window.CmdScaleBase && cmd < Window.CmdScaleBase + Window.ScalePercents.Length) { window.RenderScale = Window.ScalePercents[cmd - Window.CmdScaleBase] / 100.0; chosenScale = window.RenderScale; menuDirty = true; }
+                else if (cmd >= Window.CmdScaleBase && cmd < Window.CmdScaleBase + Window.ScalePercents.Length) { window.RenderScale = Window.ScalePercents[cmd - Window.CmdScaleBase] / 100.0; chosenScale = window.RenderScale; Window.ChosenScale = chosenScale; Settings.Set("render-scale", Window.ScalePercents[cmd - Window.CmdScaleBase]); menuDirty = true; }
+                else if (cmd == Window.CmdFullScreen) { window.SetFullScreen(!Window.IsFullScreen); Settings.Set("full-screen", Window.IsFullScreen); menuDirty = true; }
                 // the documents open in their own viewer window, beside the game
                 else if (cmd == Window.CmdDocs) DocViewer.Show(window.Handle, PreviewText.Docs(), 0);
                 else if (cmd == Window.CmdAbout) DocViewer.Show(window.Handle, PreviewText.Docs(), 1);

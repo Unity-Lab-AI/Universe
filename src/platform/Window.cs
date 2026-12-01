@@ -23,6 +23,43 @@ namespace Universe.Platform
         public bool NeedsResize(int w, int h) { return !Minimized && Width > 1 && Height > 1 && (Resized || w != RenderWidth || h != RenderHeight); }
         /// <summary>How many pixels the game draws per window pixel (0.5 to 2); the picture is stretched to fit the window.</summary>
         public double RenderScale { get { return Input.Scale; } set { Input.Scale = Math.Max(0.5, Math.Min(2, value)); Resized = true; } }
+        /// <summary>For the game's Settings (it has no window of its own): ask for a menu command as if picked from the menu, done on the next
+        /// frame: a render scale (CmdScaleBase + i, i into ScalePercents), full screen (CmdFullScreen), or any other.</summary>
+        public static void Ask(int cmd) { lock (_asked) _asked.Enqueue(cmd); }
+        private static readonly System.Collections.Generic.Queue<int> _asked = new System.Collections.Generic.Queue<int>();
+        /// <summary>The next asked command, or 0 (Program takes them one a frame).</summary>
+        public static int TakeAsked() { lock (_asked) return _asked.Count > 0 ? _asked.Dequeue() : 0; }
+        /// <summary>The render scale the player chose (1 = the window's own pixels), and whether the window is full screen now; for the game's Settings to show.</summary>
+        public static double ChosenScale = 1; public static bool IsFullScreen;
+        public const int CmdFullScreen = 233;
+        [DllImport("user32.dll", EntryPoint = "GetWindowLongW")] private static extern int GetWindowLong(IntPtr h, int i);
+        [DllImport("user32.dll", EntryPoint = "SetWindowLongW")] private static extern int SetWindowLong(IntPtr h, int i, int v);
+        [DllImport("user32.dll")] private static extern IntPtr MonitorFromWindow(IntPtr h, uint flags);
+        [StructLayout(LayoutKind.Sequential)] private struct MonInfo { public int Size; public int L, T, R, B, WL, WT, WR, WB; public uint Flags; }
+        [DllImport("user32.dll")] private static extern bool GetMonitorInfo(IntPtr m, ref MonInfo i);
+        [DllImport("user32.dll")] private static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int cx, int cy, uint flags);
+        private int _savedStyle;
+        /// <summary>Full screen on the monitor the window is on (a borderless window over the whole of it, the taskbar too; display settings
+        /// untouched), or back to the normal maximized window.</summary>
+        public void SetFullScreen(bool on)
+        {
+            if (Handle == IntPtr.Zero || on == IsFullScreen) return;
+            const int GWL_STYLE = -16; const uint SWP_FRAMECHANGED = 0x20, SWP_NOZORDER = 0x4, SWP_NOOWNERZORDER = 0x200;
+            if (on)
+            {
+                _savedStyle = GetWindowLong(Handle, GWL_STYLE);
+                var mi = new MonInfo { Size = Marshal.SizeOf(typeof(MonInfo)) }; GetMonitorInfo(MonitorFromWindow(Handle, 2 /* nearest */), ref mi);
+                SetWindowLong(Handle, GWL_STYLE, (int)((uint)_savedStyle & ~0x00CF0000u) | unchecked((int)0x80000000u) | 0x10000000);   // (no caption, frame or buttons: WS_POPUP | WS_VISIBLE)
+                SetWindowPos(Handle, IntPtr.Zero, mi.L, mi.T, mi.R - mi.L, mi.B - mi.T, SWP_FRAMECHANGED | SWP_NOZORDER | SWP_NOOWNERZORDER);
+            }
+            else
+            {
+                SetWindowLong(Handle, GWL_STYLE, _savedStyle != 0 ? _savedStyle : (int)(Win32.WS_OVERLAPPEDWINDOW | Win32.WS_VISIBLE));
+                SetWindowPos(Handle, IntPtr.Zero, 0, 0, 0, 0, SWP_FRAMECHANGED | SWP_NOZORDER | SWP_NOOWNERZORDER | 0x1 | 0x2);
+                Win32.ShowWindow(Handle, Win32.SW_SHOWMAXIMIZED);
+            }
+            IsFullScreen = on; Resized = true;
+        }
         public int RenderWidth { get { return Math.Max(1, (int)(Width * Input.Scale)); } }
         public int RenderHeight { get { return Math.Max(1, (int)(Height * Input.Scale)); } }
         public static readonly int[] ScalePercents = { 50, 75, 100, 150, 200 };

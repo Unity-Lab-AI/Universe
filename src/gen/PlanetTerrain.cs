@@ -410,7 +410,17 @@ namespace Universe.Gen
             if (double.IsNaN(h)) h = GroundAt(x, y, z, 0.5);
             return Math.Abs(y) > IceLineAt(x, y, z, h);
         }
-        public GrainField.Mix GrainMix(double x, double y, double z) { if (!Solid) return null; if (IcyAt(x, y, z, double.NaN) && GrainField.For("ice") != null) return GrainField.For("ice"); return GrainField.For(MixId ?? Kind) ?? GrainField.For("desert"); }   // (the same choice the matter view makes)
+        public GrainField.Mix GrainMix(double x, double y, double z)
+        {
+            if (!Solid) return null; if (IcyAt(x, y, z, double.NaN) && GrainField.For("ice") != null) return GrainField.For("ice");
+            var m = GrainField.For(MixId ?? Kind) ?? GrainField.For("desert");
+            // an element the god laid here (set by the view from the world's regions): in the grains as a mineral of its own, by its share
+            if (LaidAt != null && m != null) { string sym; double sh; float[] col; if (LaidAt(x, y, z, out sym, out sh, out col) && sh >= 0.01) m = GrainField.WithElement(m, sym, sh, col); }
+            return m;
+        }
+        /// <summary>The element laid at a spot (its symbol, its share of the ground, its colour), most laid first; null: none laid on this world.</summary>
+        public delegate bool LaidLookup(double x, double y, double z, out string symbol, out double share, out float[] colour);
+        public LaidLookup LaidAt;   // (the same choice the matter view makes)
         // the ground's finest detail: the top of its grains, coming in as the detail grows finer than a couple of grains, so
         // zooming in, the ground itself breaks into its grains (each its own mineral, shape and shade), never a layer laid over it
         private double Grains(double x, double y, double z, double h, int layers, ref float r, ref float g, ref float b, float glow)

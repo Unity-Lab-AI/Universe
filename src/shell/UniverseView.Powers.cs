@@ -228,9 +228,38 @@ namespace Universe.Shell
 
         private static double Fh(int seed, int k, int j) { return DetMath.Hash01(DetMath.Hash((ulong)seed, (ulong)k, 0xF7UL), (ulong)j); }
 
+        // the ground's grains told of the elements laid on the world you are at (the grains show the top one as a mineral of its own)
+        private void HookLaid()
+        {
+            if (_ground == null) return;
+            var ww = _wWorld; var body = _wBody;
+            if (ww == null || ww.Weather == null || ww.Regions == null || ww.Weather.Laid.Count == 0) { _ground.LaidAt = null; return; }
+            var wx = ww.Weather; var regs = ww.Regions;
+            _ground.LaidAt = (double x, double y, double z, out string sym, out double sh, out float[] col) =>
+            {
+                sym = null; sh = 0; col = null;
+                var l = wx.LaidAt(regs, x, y, z); if (l.Count == 0) return false;
+                sym = l[0].Key; sh = l[0].Value; col = ElementColour(sym); return true;
+            };
+        }
+        private readonly Dictionary<string, float[]> _elColour = new Dictionary<string, float[]>(StringComparer.OrdinalIgnoreCase);
+        private float[] ElementColour(string symbol)
+        {
+            float[] c; if (_elColour.TryGetValue(symbol, out c)) return c;
+            c = new[] { 0.7f, 0.7f, 0.7f };
+            foreach (var e in _content.OfKind("elements.unt", "element"))
+            {
+                if (!string.Equals(e.Get("symbol", e.Id), symbol, StringComparison.OrdinalIgnoreCase)) continue;
+                var p = e.Get("colour", "").Split(' '); float r, g, b;
+                if (p.Length == 3 && float.TryParse(p[0], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out r) && float.TryParse(p[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out g) && float.TryParse(p[2], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out b)) c = new[] { r, g, b };
+                break;
+            }
+            _elColour[symbol] = c; return c;
+        }
+
         private void DrawPowers(Mat4 view, Mat4 proj, double cx, double cy, double cz, int w, int h, double time)
         {
-            HearPowers();
+            HearPowers(); HookLaid();
             for (int i = _powFx.Count - 1; i >= 0; i--) if (time - _powFx[i].T0 > _powFx[i].Life || time < _powFx[i].T0 - 1) _powFx.RemoveAt(i);
             if (_powFx.Count == 0 || _ground == null || _wBody == null) return;
             var v = _fxV; v.Clear(); double R = _ground.Radius;

@@ -13,6 +13,18 @@ namespace Universe
         static long _frameT0;                                  // when the frame being made began (the processor's time on it, for the stats on screen)
 
         private static ulong Seed;
+        /// <summary>The stored waveforms and, after them, every ground mix's minerals (GrainField.Palette), packed for the card.</summary>
+        private static StarVertex[] PackWaves()
+        {
+            var wd0 = Universe.Core.Waveform.All(); var pal = Universe.Gen.GrainField.Palette(); var wd = new float[wd0.Length + pal.Length]; Array.Copy(wd0, wd, wd0.Length); Array.Copy(pal, 0, wd, wd0.Length, pal.Length);
+            var packed = new StarVertex[(wd.Length + 7) / 8];
+            for (int q = 0; q < packed.Length; q++)
+            {
+                Func<int, float> at = k => q * 8 + k < wd.Length ? wd[q * 8 + k] : 0f;
+                packed[q] = new StarVertex { X = at(0), Y = at(1), Z = at(2), Size = at(3), R = at(4), G = at(5), B = at(6), A = at(7) };
+            }
+            return packed;
+        }
         private static UploadBuffer _waveBuf;                // the stored waveforms on the card (kept for the whole run)                 // this launch's universe (new each launch; --seed N plays one again)
         [STAThread]
         private static int Main(string[] args)
@@ -163,13 +175,7 @@ namespace Universe
                         Universe.Gen.PlanetTerrain.LoadFields(content);
                         {
                             // the stored waveforms onto the card, once: the detail worked out per pixel reads them there
-                            var wd0 = Universe.Core.Waveform.All(); var pal = Universe.Gen.GrainField.Palette(); var wd = new float[wd0.Length + pal.Length]; Array.Copy(wd0, wd, wd0.Length); Array.Copy(pal, 0, wd, wd0.Length, pal.Length);   // and after them every ground mix's minerals, for the grains worked out on the card
-                            var packed = new StarVertex[(wd.Length + 7) / 8];
-                            for (int q = 0; q < packed.Length; q++)
-                            {
-                                Func<int, float> at = k => q * 8 + k < wd.Length ? wd[q * 8 + k] : 0f;
-                                packed[q] = new StarVertex { X = at(0), Y = at(1), Z = at(2), Size = at(3), R = at(4), G = at(5), B = at(6), A = at(7) };
-                            }
+                            var packed = PackWaves();   // and after them every ground mix's minerals, for the grains worked out on the card
                             _waveBuf = new UploadBuffer(gpu.Device, (long)packed.Length * System.Runtime.InteropServices.Marshal.SizeOf(typeof(StarVertex)));
                             _waveBuf.Write(packed, packed.Length); MeshDrawer.WaveAddress = _waveBuf.GpuAddress;
                         }
@@ -447,6 +453,7 @@ namespace Universe
                 if (clickAt >= 0 && clock.Total >= clickAt) { window.Input.MouseX = (int)(clickX * gpu.Width); window.Input.MouseY = (int)(clickY * gpu.Height); window.Input.LeftClicked = true; clickAt = -1; }
                 window.Input.Glide(clock.Delta, window.Input.IsDown(0x11));      // the wheel glides in smoothly; hold Ctrl: eight times as fast, in every view
                 if (showElements && window.Input.WasPressed(0x1B)) { scenes.Pop(); scenes.Settle(); showElements = false; }   // Escape: back from the periodic table to the universe, where you were
+                if (Universe.Gen.GrainField.PaletteDirty && _waveBuf != null) { Universe.Gen.GrainField.PaletteDirty = false; var pw = PackWaves(); _waveBuf.Write(pw, pw.Length); }   // (a ground with an element laid in it given its slot: the card told)
                 window.Input.Foreground = window.Foreground; window.Input.ViewW = gpu.Width; window.Input.ViewH = gpu.Height; window.Input.OverPanel = false;   // (for edge pan)
                 if (world != null && !showElements) world.Ui.Route(window.Input);   // (the widgets take the mouse first: what they take, the world never sees)
                 if (world != null && !showElements) { if (clipPlayer != null) { clipPlayer.Before(world, clock.Delta); world.ClipNote = clipPlayer.Note; } Universe.Render.GpuLog.Pass = "the world's tick"; world.World.Run(clock.Delta); Universe.Render.GpuLog.Pass = "the view's step"; scenes.Step(new Universe.Platform.InputFrame(window.Input, gpu.Width, gpu.Height), clock.Delta); if (worldScene != null && worldScene.WantsClose) window.Close();   /* (the world stepped by the clock, then the scenes) */ { var uc = rec as Universe.Render.UniverseClipWriter; if (uc != null) { uc.Paused = recForTour && (world.TourPaused || world.Loading); if (!uc.Paused) { uc.Advance(clock.Delta); uc.Point(world); uc.Camera = world.CameraNow(); } } } if (clipPlayer != null) { clipPlayer.After(world); world.ClipNote = clipPlayer.Note; if (clipPlayer.Finished) { WriteLog("universe clip played to its end (" + clipPlayer.Mismatches + " frames whose scene was not the one recorded)"); clipPlayer = null; world.ClipNote = null; } } }   // (the universe clip: the camera's point each frame, no pixels)

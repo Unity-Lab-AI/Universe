@@ -25,7 +25,8 @@ namespace Universe.Gen
         public static float[] Palette()
         {
             var p = new float[Order.Count * PalStride];
-            foreach (var m in Order)
+            Mix[] all; lock (Mixes) all = Order.ToArray();
+            foreach (var m in all)
             {
                 int b = m.Index * PalStride, n = Math.Min(PalMinerals, m.Share.Length); double total = 0, run = 0; foreach (var v in m.Share) total += v;
                 p[b] = n;
@@ -67,6 +68,39 @@ namespace Universe.Gen
                 mx.ClassSize = csz.ToArray(); mx.ClassCover = ccv.ToArray();
                 mx.Index = Order.Count; Order.Add(mx); Mixes[e.Id] = mx;
             }
+            // the slots kept free for a ground with an element laid in it (the god's element brush): filled as they are asked for (WithElement)
+            _laidBase = Order.Count;
+            for (int k = 0; k < LaidSlots; k++) Order.Add(new Mix { Id = "(free)", Minerals = new[] { "quartz" }, Share = new[] { 1.0 }, Colour = new[] { new[] { 0.7f, 0.7f, 0.7f } }, Size = 1e-6, Index = _laidBase + k });
+        }
+
+        /// <summary>How many grounds with a laid element the card holds at once (the oldest let go past that).</summary>
+        public const int LaidSlots = 64;
+        private static int _laidBase = -1, _laidNext;
+        private static readonly Dictionary<string, Mix> Laid = new Dictionary<string, Mix>();
+        /// <summary>True when a slot has been filled since the card was last given the palette (Program writes it again then, and clears this).</summary>
+        public static volatile bool PaletteDirty;
+        /// <summary>A ground's mix with an element laid in it: its own minerals at (1 - share) of the whole and the element (its symbol, as a
+        /// mineral of its own, in its own colour) at share; the share kept to whole percent so a ground's few levels share their slots.
+        /// In a slot of its own on the card (the oldest of <see cref="LaidSlots"/> reused); the base back when there is no room.</summary>
+        public static Mix WithElement(Mix b, string symbol, double share, float[] colour)
+        {
+            if (b == null || string.IsNullOrEmpty(symbol) || _laidBase < 0) return b;
+            int pct = (int)Math.Round(Math.Max(0, Math.Min(1, share)) * 100); if (pct <= 0) return b;
+            string id = b.Id + "+" + symbol + ":" + pct; Mix m;
+            lock (Mixes)
+            {
+                if (Laid.TryGetValue(id, out m)) return m;
+                int n = Math.Min(b.Minerals.Length, PalMinerals - 1); double total = 0; for (int q = 0; q < n; q++) total += b.Share[q];
+                var mins = new string[n + 1]; var sh = new double[n + 1]; var cs = new float[n + 1][];
+                for (int q = 0; q < n; q++) { mins[q] = b.Minerals[q]; sh[q] = total > 0 ? b.Share[q] / total * (1 - pct / 100.0) : 0; cs[q] = b.Colour[q]; }
+                mins[n] = symbol; sh[n] = pct / 100.0; cs[n] = colour ?? new[] { 0.7f, 0.7f, 0.7f };
+                int slot = _laidBase + _laidNext; _laidNext = (_laidNext + 1) % LaidSlots;
+                string gone = null; foreach (var kv in Laid) if (kv.Value.Index == slot) { gone = kv.Key; break; }
+                if (gone != null) Laid.Remove(gone);
+                m = new Mix { Id = id, Minerals = mins, Share = sh, Colour = cs, Size = b.Size, ClassSize = b.ClassSize, ClassCover = b.ClassCover, Index = slot };
+                Order[slot] = m; Laid[id] = m; PaletteDirty = true;
+            }
+            return m;
         }
 
         public static Mix For(string id) { Mix m; if (id == null) return null; lock (Mixes) { if (Mixes.TryGetValue(id, out m)) return m; Varied.TryGetValue(id, out m); return m; } }

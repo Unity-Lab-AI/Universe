@@ -1,0 +1,159 @@
+# Universe content · chemistry: how elements laid on a world combine with its air, its water and each other
+#
+# Each @reaction turns elements lying in a world's ground (laid there by the god's element brush, src/sim/PlanetWeather.cs Laid)
+# into a compound, region by region, as the world's own years pass (PlanetWeather.React), when the world has what it needs:
+#   needs:   the elements it takes, by symbol (two: they combine one for one, the scarcer one setting how much)
+#   o2:      the least oxygen in the air it needs (a share of the air; Earth today 0.21)
+#   co2:     the least carbon dioxide it needs (times 280 ppm, the air before industry)
+#   water:   yes if it needs liquid water on the world
+#   years:   how long half of what can react takes to react (with water, if it does not need it, it goes ten times faster)
+#   forms:   the compound made, in words for the card
+#   nutrient: yes if life can feed on it (phosphate, nitrate, sulfate, potash)
+# An element with no reaction that fits stays as it was laid (gold, platinum, the noble gases).
+# Rates are the real ones' order: sodium and potassium in water at once, iron rusting in years, limestone forming over centuries.
+
+@reaction salt
+name: Salt
+needs: Na Cl
+years: 0.01
+forms: halite (rock salt)
+
+@reaction sylvite
+name: Potash salt
+needs: K Cl
+years: 0.01
+forms: sylvite (potash salt)
+nutrient: yes
+
+@reaction lye
+name: Sodium in water
+needs: Na
+water: yes
+years: 0.001
+forms: sodium hydroxide, washed down to the sea as soda
+
+@reaction potash
+name: Potassium in water
+needs: K
+water: yes
+years: 0.001
+forms: potash (potassium carbonate)
+nutrient: yes
+
+@reaction rust
+name: Rust
+needs: Fe
+o2: 0.01
+years: 20
+forms: hematite (iron rust)
+
+@reaction pyrite
+name: Fool's gold
+needs: Fe S
+years: 50
+forms: pyrite (fool's gold)
+
+@reaction patina
+name: Copper patina
+needs: Cu
+o2: 0.01
+co2: 0.5
+water: yes
+years: 30
+forms: malachite (green copper patina)
+
+@reaction limestone
+name: Limestone
+needs: Ca
+co2: 0.5
+water: yes
+years: 200
+forms: calcite (limestone)
+
+@reaction gypsum
+name: Gypsum
+needs: Ca S
+o2: 0.01
+water: yes
+years: 20
+forms: gypsum (calcium sulfate)
+nutrient: yes
+
+@reaction sulfate
+name: Sulfur in air
+needs: S
+o2: 0.01
+years: 30
+forms: sulfates (sulfuric acid rain, then sulfate in the soil)
+nutrient: yes
+
+@reaction phosphate
+name: Phosphorus
+needs: P
+o2: 0.001
+years: 1
+forms: phosphate (apatite), food for life
+nutrient: yes
+
+@reaction nitrate
+name: Nitrogen fixed
+needs: N
+o2: 0.05
+water: yes
+years: 100
+forms: nitrates, food for life
+nutrient: yes
+
+@reaction magnesia
+name: Magnesium burning
+needs: Mg
+o2: 0.01
+years: 0.1
+forms: periclase (magnesium oxide)
+
+@reaction alumina
+name: Aluminium skin
+needs: Al
+o2: 0.001
+years: 0.01
+forms: alumina (corundum skin)
+
+@reaction silica
+name: Silicon
+needs: Si
+o2: 0.001
+years: 5
+forms: silica (quartz)
+
+@reaction zinc
+name: Zinc
+needs: Zn
+o2: 0.01
+years: 50
+forms: zinc oxide
+
+@reaction uraninite
+name: Uranium
+needs: U
+o2: 0.001
+years: 100
+forms: uraninite (uranium oxide, pitchblende)
+
+@reaction tarnish
+name: Silver tarnish
+needs: Ag S
+years: 10
+forms: acanthite (black silver tarnish)
+
+@reaction cinnabar
+name: Cinnabar
+needs: Hg S
+years: 10
+forms: cinnabar (mercury sulfide)
+
+@reaction charcoal
+name: Carbon burning
+needs: C
+o2: 0.15
+years: 500
+forms: carbon dioxide, given to the air

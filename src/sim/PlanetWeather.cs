@@ -93,6 +93,49 @@ namespace Universe.Sim
             for (int i = 0; i < Mined.Length; i++) { double rx, ry, rz; regions.RegionCentre(i, out rx, out ry, out rz); double c = rx * x + ry * y + rz * z; if (c > bc) { bc = c; best = i; } }
             return best >= 0 ? Mined[best] : 0;
         }
+        /// <summary>One way elements laid on a world combine (content/chemistry.unt): what it needs, how fast, what it makes.</summary>
+        public sealed class Reaction { public string Id, Forms; public string[] Needs = new string[0]; public double O2, Co2, Years = 1; public bool Water, Nutrient; }
+        /// <summary>Every reaction, from content/chemistry.unt (loaded once by the view).</summary>
+        public static readonly System.Collections.Generic.List<Reaction> Reactions = new System.Collections.Generic.List<Reaction>();
+        /// <summary>The compounds the laid elements have made, by reaction id: per region, their share of the ground (0 to 1). Lasting.</summary>
+        public readonly System.Collections.Generic.SortedDictionary<string, double[]> Formed = new System.Collections.Generic.SortedDictionary<string, double[]>(System.StringComparer.Ordinal);
+        /// <summary>Compounds first made since this was last said (the reaction ids, comma-separated); the planet's sims say it as planet.chemistry and clear it.</summary>
+        public string ChemNew = "";
+        // the laid elements react with the air, the water and each other over years (dt), each region on its own: the share that can react
+        // (the scarcest element it needs) going over at its own pace, half in its years (ten times faster in water if it does not need water)
+        private void React(double dt, PlanetAir air, bool hasWater)
+        {
+            if (Laid.Count == 0 || Reactions.Count == 0 || dt <= 0) return;
+            bool wet = hasWater && air != null && !air.Snowball;
+            foreach (var re in Reactions)
+            {
+                if (re.Needs.Length == 0 || (re.Water && !wet) || (air != null && (air.O2 < re.O2 || air.CO2 < re.Co2))) continue;
+                var ins = new double[re.Needs.Length][]; bool all = true;
+                for (int q = 0; q < re.Needs.Length; q++) if (!Laid.TryGetValue(re.Needs[q], out ins[q])) { all = false; break; }
+                if (!all) continue;
+                double years = re.Water || !wet ? re.Years : re.Years * 0.1, k = 1 - Universe.Core.DetMath.Exp(-dt * 0.693 / System.Math.Max(1e-6, years));
+                double[] made; bool fresh = !Formed.TryGetValue(re.Id, out made); bool any = false;
+                for (int i = 0; i < Flood.Length; i++)
+                {
+                    double can = double.MaxValue; for (int q = 0; q < ins.Length; q++) can = System.Math.Min(can, i < ins[q].Length ? ins[q][i] : 0);
+                    if (can < 1e-6) continue;
+                    double take = can * k; for (int q = 0; q < ins.Length; q++) ins[q][i] -= take;
+                    if (made == null) made = new double[Flood.Length];
+                    made[i] = System.Math.Min(1, made[i] + take * ins.Length); any = true;
+                }
+                if (any && fresh) { Formed[re.Id] = made; ChemNew = ChemNew.Length == 0 ? re.Id : ChemNew + "," + re.Id; }
+            }
+        }
+        /// <summary>The compounds formed at a spot (its region), each with its share, largest first; shares under a thousandth left out.</summary>
+        public System.Collections.Generic.List<System.Collections.Generic.KeyValuePair<string, double>> FormedAt(PlanetRegions regions, double x, double y, double z)
+        {
+            var list = new System.Collections.Generic.List<System.Collections.Generic.KeyValuePair<string, double>>(); if (Formed.Count == 0) return list;
+            int best = -1; double bc = -2;
+            for (int i = 0; i < Flood.Length; i++) { double rx, ry, rz; regions.RegionCentre(i, out rx, out ry, out rz); double c = rx * x + ry * y + rz * z; if (c > bc) { bc = c; best = i; } }
+            if (best < 0) return list;
+            foreach (var kv in Formed) if (best < kv.Value.Length && kv.Value[best] >= 0.001) list.Add(new System.Collections.Generic.KeyValuePair<string, double>(kv.Key, kv.Value[best]));
+            list.Sort((p, q) => q.Value.CompareTo(p.Value)); return list;
+        }
         public readonly System.Collections.Generic.SortedDictionary<string, double[]> Laid = new System.Collections.Generic.SortedDictionary<string, double[]>(System.StringComparer.Ordinal);
         public readonly System.Collections.Generic.Dictionary<string, double> HalfLifeYears = new System.Collections.Generic.Dictionary<string, double>(System.StringComparer.Ordinal);
         /// <summary>Lays an element in the regions within reach (unit direction, reach in radians), strongest at the middle; amount a share of the ground.</summary>
@@ -141,6 +184,7 @@ namespace Universe.Sim
             int n = TempC.Length, iced = 0, hurricaneRegions = 0;
             // the powers' touches fade back over the world's own years (half in 50)
             if (!double.IsNaN(_nudgeAge) && age > _nudgeAge) { double k = Universe.Core.DetMath.Exp(-(age - _nudgeAge) * 0.693 / 50); for (int i = 0; i < n; i++) { HeatNudgeC[i] *= k; RainNudge[i] *= k; IceNudge[i] *= k; } SeaNudgeM *= k; double kq = Universe.Core.DetMath.Exp(-(age - _nudgeAge) * 0.693 / 0.25); for (int i = 0; i < n; i++) { Flood[i] *= kq; Fog[i] *= kq; } double ks = Universe.Core.DetMath.Exp(-(age - _nudgeAge) * 0.693 / 500); for (int i = 0; i < n; i++) Soup[i] *= ks; Radiation *= Universe.Core.DetMath.Exp(-(age - _nudgeAge) * 0.693 / 10); }   // (a flood and a fog gone in about a year: a quarter-year half-life)
+            if (!double.IsNaN(_nudgeAge) && age > _nudgeAge) React(age - _nudgeAge, air, hasWater);   // (the laid elements combining: content/chemistry.unt)
             if (!double.IsNaN(_nudgeAge) && age > _nudgeAge)
                 foreach (var kv in Laid) { double hl; if (!HalfLifeYears.TryGetValue(kv.Key, out hl) || hl <= 0) continue; double k = Universe.Core.DetMath.Exp(-(age - _nudgeAge) * 0.693 / hl); for (int i = 0; i < kv.Value.Length; i++) kv.Value[i] *= k; }   // (a radioactive element laid decays by its half-life)
             _nudgeAge = age;
@@ -218,11 +262,12 @@ namespace Universe.Sim
             o.Write(Radiation);   // (version 5: radiation)
             o.Write(Laid.Count); foreach (var kv in Laid) { o.Write(kv.Key); for (int i = 0; i < Flood.Length; i++) o.Write(i < kv.Value.Length ? kv.Value[i] : 0); }   // (version 6: the elements laid)
             o.Write(Mined != null); if (Mined != null) for (int i = 0; i < Flood.Length; i++) o.Write(i < Mined.Length ? Mined[i] : 0);   // (version 7: the deposits worked out)
-            o.Flush(); return new Universe.Core.Chunk { Name = "WTHR", Version = 7, Data = ms.ToArray() };
+            o.Write(Formed.Count); foreach (var kv in Formed) { o.Write(kv.Key); for (int i = 0; i < Flood.Length; i++) o.Write(i < kv.Value.Length ? kv.Value[i] : 0); }   // (version 8: the compounds formed)
+            o.Flush(); return new Universe.Core.Chunk { Name = "WTHR", Version = 8, Data = ms.ToArray() };
         }
         public void Load(Universe.Core.Chunk c)
         {
-            if (c.Name != "WTHR" || c.Version > 7) throw new System.IO.InvalidDataException("not a weather chunk this game can read");
+            if (c.Name != "WTHR" || c.Version > 8) throw new System.IO.InvalidDataException("not a weather chunk this game can read");
             var r = new System.IO.BinaryReader(new System.IO.MemoryStream(c.Data));
             IceShare = r.ReadDouble(); HurricanesPerYear = r.ReadDouble(); TiltDeg = r.ReadDouble(); Events = r.ReadString(); _wasGlacial = r.ReadBoolean();
             if (c.Version >= 2) { int n = r.ReadInt32(); for (int i = 0; i < n; i++) { double h = r.ReadDouble(), ra = r.ReadDouble(), ic = r.ReadDouble(); if (i < HeatNudgeC.Length) { HeatNudgeC[i] = h; RainNudge[i] = ra; IceNudge[i] = ic; } } SeaNudgeM = r.ReadDouble(); }
@@ -233,6 +278,8 @@ namespace Universe.Sim
             Mined = null;
             if (c.Version >= 6) { int ne = r.ReadInt32(); for (int e = 0; e < ne; e++) { string sym = r.ReadString(); var a = new double[Flood.Length]; for (int i = 0; i < Flood.Length; i++) a[i] = r.ReadDouble(); Laid[sym] = a; } }
             if (c.Version >= 7 && r.ReadBoolean()) { Mined = new double[Flood.Length]; for (int i = 0; i < Flood.Length; i++) Mined[i] = r.ReadDouble(); }
+            Formed.Clear();
+            if (c.Version >= 8) { int nf = r.ReadInt32(); for (int e = 0; e < nf; e++) { string id = r.ReadString(); var a = new double[Flood.Length]; for (int i = 0; i < Flood.Length; i++) a[i] = r.ReadDouble(); Formed[id] = a; } }
         }
     }
 }

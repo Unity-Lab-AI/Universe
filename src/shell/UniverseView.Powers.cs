@@ -46,6 +46,14 @@ namespace Universe.Shell
         private void HearPowers()
         {
             if (_fxHeard) return; _fxHeard = true;
+            lock (Universe.Sim.PlanetWeather.Reactions)
+                if (Universe.Sim.PlanetWeather.Reactions.Count == 0)
+                    foreach (var e in _content.OfKind("chemistry.unt", "reaction"))
+                    {
+                        double o2 = 0, co2 = 0, yr = 1, lo, hi;
+                        if (e.TryRange("o2", out lo, out hi)) o2 = lo; if (e.TryRange("co2", out lo, out hi)) co2 = lo; if (e.TryRange("years", out lo, out hi)) yr = lo;
+                        Universe.Sim.PlanetWeather.Reactions.Add(new Universe.Sim.PlanetWeather.Reaction { Id = e.Id, Forms = e.Get("forms", e.Id), Needs = e.Get("needs", "").Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries), O2 = o2, Co2 = co2, Years = yr, Water = e.Get("water", "no") == "yes", Nutrient = e.Get("nutrient", "no") == "yes" });
+                    }
             World.Events.Hear("power.applied", e => { _lastPower = (e.Args[0].S ?? "").ToLowerInvariant(); }); World.Events.Hear("power.applied", e => AddFx(FxKind(e.Args[0].S), e.Args[1].Id, e.Args[2].D, e.Args[3].D, e.Args[4].D, e.Args[5].L, e.Args[6].L));
             World.Events.Hear("element.laid", e => { if (e.Args.Length >= 7) LayElement(e.Args[0].Id, e.Args[1].D, e.Args[2].D, e.Args[3].D, e.Args[4].L, e.Args[5].L, e.Args[6].S); });
             World.Events.Hear("field.mined", e =>

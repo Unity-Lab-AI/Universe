@@ -27,6 +27,15 @@ namespace Universe.Shell
         } finally { _recDepth--; } }
         // the grains within reach of (cx, cz), where they lie in the matter's frame (east, up, north from the spot), cached
         private double _gcx2 = double.NaN, _gcz2, _greach2; private readonly List<GrainRec> _gnear2 = new List<GrainRec>();
+        /// <summary>A grain's mineral by its id; an element laid by the god's element brush (its symbol in the mix) is a grain of that
+        /// element itself, native, in its colour from content/elements.unt (no crystal cell given: drawn as its atoms).</summary>
+        private Mineral MineralOf(string id)
+        {
+            Mineral m; if (id == null) return null; if (_minerals.TryGetValue(id, out m)) return m;
+            Element el; if (!_elements.TryGetValue(id, out el)) return null;
+            m = new Mineral { Id = id, Name = "Native " + el.Name.ToLowerInvariant() + " (laid)", Formula = el.Symbol, Atoms = new[] { el.Symbol }, R = el.R, G = el.G, B = el.B, Lustre = 1 };
+            _minerals[id] = m; return m;
+        }
         private List<GrainRec> NearGrains(double cx, double cz, double reach)
         {
             bool small = reach <= Grain * 4.5;                                           // round the point you dive into, or all in view
@@ -45,7 +54,7 @@ namespace Universe.Shell
                 {
                     double ox = (g.Dx - _sx) * _R, oy = (g.Dy - _sy) * _R, oz = (g.Dz - _sz) * _R;
                     double x = ox * _ax + oy * _ay + oz * _az, z = ox * _nx + oy * _ny + oz * _nz;
-                    Mineral m; _minerals.TryGetValue(_gm.Minerals[g.Mineral], out m);
+                    Mineral m = MineralOf(_gm.Minerals[g.Mineral]);
                     rec = new GrainRec { Key = g.Key, X = x, Z = z, Y = _he * x + _hn * z - g.Depth, Rad = g.Rad, M = m, Shade = g.Shade, Layer = (int)(g.Key & 1) };   // on the land's own slope
                     if (_grains.Count > 200000) _grains.Clear();
                     _grains[g.Key] = rec;

@@ -103,7 +103,7 @@ namespace Universe.Gen
             return m;
         }
 
-        public static Mix For(string id) { Mix m; if (id == null) return null; lock (Mixes) { if (Mixes.TryGetValue(id, out m)) return m; Varied.TryGetValue(id, out m); return m; } }
+        public static Mix For(string id) { Mix m; if (id == null) return null; lock (Mixes) { if (Mixes.TryGetValue(id, out m)) return m; if (Varied.TryGetValue(id, out m)) return m; Laid.TryGetValue(id, out m); return m; } }   // (a ground with an element laid in it too)
         // each body's own mix, kept by its whole seed (never two bodies on one entry), under a lock (worked out on worker threads), and
         // only so many kept: past that the oldest set is let go and made again when asked for (the same seed gives the same mix)
         private static readonly Dictionary<string, Mix> Varied = new Dictionary<string, Mix>();

@@ -343,6 +343,13 @@ namespace Universe.Shell
                     { double mined; string fid = FieldHere(_tx, _ty, _tz, out mined); if (fid != null) L.Add("deposit here: " + fid.Replace('-', ' ') + (mined >= 0.01 ? ", " + (mined * 100).ToString("0") + "% worked out" : "")); else if (mined >= 1) L.Add("deposit here: worked out"); }   // (content/resource-fields.unt field-deplete)
                     { var fm = wx.FormedAt(_wWorld.Regions, _tx, _ty, _tz); if (fm.Count > 0) { var sb = new System.Text.StringBuilder("formed here: "); for (int q = 0; q < fm.Count && q < 3; q++) { string nm = fm[q].Key; foreach (var re in Universe.Sim.PlanetWeather.Reactions) if (re.Id == nm) { nm = re.Forms; break; } sb.Append(q > 0 ? "; " : "").Append(nm).Append(' ').Append((fm[q].Value * 100).ToString(fm[q].Value < 0.01 ? "0.0" : "0")).Append('%'); } L.Add(sb.ToString()); } }   // (the laid elements' compounds: content/chemistry.unt)
                     { var laid = wx.LaidAt(_wWorld.Regions, _tx, _ty, _tz); if (laid.Count > 0) { var sb = new System.Text.StringBuilder("laid here: "); for (int q = 0; q < laid.Count && q < 4; q++) sb.Append(q > 0 ? ", " : "").Append(laid[q].Key).Append(' ').Append((laid[q].Value * 100).ToString(laid[q].Value < 0.01 ? "0.0" : "0")).Append('%'); L.Add(sb.ToString()); } }   // (the element brush's elements, a share of the ground)
+                    if (_wWorld.Air != null)
+                    {
+                        // the rock's weathering here (the carbon-silicate thermostat's own law, src/sim/PlanetAir.cs Balance): rain on rock with the air's
+                        // CO2 turns silicates to clay and carries the carbon to the sea as limestone, faster when warm and wet; against Earth's mean
+                        double tc = wx.FieldAt(_wWorld.Regions, 0, _tx, _ty, _tz), wr = Math.Max(0, rn) * Math.Exp(Math.Min(20, (tc - 15) / 13.7)) * Math.Pow(Math.Max(1e-6, _wWorld.Air.CO2), 0.3);
+                        L.Add("weathering here: " + (wr >= 0.01 ? (wr < 10 ? wr.ToString("0.0#") : wr.ToString("0")) + " times Earth's mean" : "next to none") + (wr >= 2 && tc > 20 ? ": deep red laterite soil, its silicates long gone" : wr >= 0.3 ? ": rock to clay, its carbon washed to the sea as limestone" : tc < -10 ? ": frozen, the rock barely touched" : ": dry, the rock barely touched"));
+                    }
                     L.Add("weather here: rain " + (rn * 100).ToString("0") + "% of Earth's mean" + (fg > 0.1 ? ", fog" : "") + (fl > 0.1 ? ", flooded" : ""));
                 }   // (UniverseView.Climate.cs)
                 L.Add(sea ? "depth: " + (-gh * 1000).ToString("N0") + " m of water" : "height: " + (gh * 1000).ToString("N0") + " m above the sea");

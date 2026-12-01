@@ -22,7 +22,7 @@ internal static class Setup
     private const string Tagline = "One universe you can zoom through without a break: from the cosmic web of galaxies down to the quarks inside a proton.";
 #else
     private const string AppName = "Universe";
-    private const string Tagline = "The universe of Universe, a 3D god game of life (universe preview): from the cosmic web of galaxies down to the quarks.";
+    private const string Tagline = "The universe of Universe, a 3D god game of life (universe preview): from the cosmic web of galaxies down to the quarks.\n\nRated 18+: this is an 18 plus game.";
 #endif
     private const string Version = "0.1.5";
     private const string Publisher = "Unity AI Lab";

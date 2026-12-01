@@ -7,7 +7,7 @@ using System;
 using Universe.Core;
 using Universe.Platform;
 #if !UNIVERSE
-using DnaAnd.Game;   // (the game's own namespace in its build)
+using Universe.Game;   // (the game's own namespace in its build)
 #endif
 
 namespace Universe.Shell

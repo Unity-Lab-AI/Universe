@@ -199,6 +199,15 @@ namespace Universe.Platform
         public int MouseX { get; private set; }
         public int MouseY { get; private set; }
         public Widget Hover { get; private set; }
+        private Widget _moved;   // what a drag moves: the pressed widget if it can be dragged, else its nearest ancestor that can
+        /// <summary>A panel drags by any part of it: a press on a line, a text block, an icon or a button inside a draggable panel moves the
+        /// panel (its nearest draggable ancestor); a text box keeps its drag to itself (its selection). Null: nothing to move.</summary>
+        private static Widget DragTarget(Widget w)
+        {
+            if (w is TextBoxWidget) return w.Draggable ? w : null;
+            while (w != null && !w.Draggable) w = w.Parent;
+            return w;
+        }
 
         /// <summary>Gives the mouse to the widgets first, each frame before the world: whatever a widget takes is cleared from the input,
         /// so the world never acts on it (a press, a drag, a click, the wheel over a widget). True when the widgets took anything.</summary>
@@ -222,13 +231,14 @@ namespace Universe.Platform
                 if (down)
                 {
                     if (!_dragging && (Math.Abs(mx - _pressX) > 4 || Math.Abs(my - _pressY) > 4)) _dragging = true;
-                    if (_dragging && _held.Draggable) _held.DragBy(mx - _lastX, my - _lastY);
+                    if (_dragging && _moved == null) _moved = DragTarget(_held);
+                    if (_dragging && _moved != null) _moved.DragBy(mx - _lastX, my - _lastY);
                     _lastX = mx; _lastY = my;
                 }
                 else
                 {
                     // let go: a drop where it lands (on a widget that takes it), else a click on what was pressed
-                    var h = _held; _held = null;
+                    var h = _moved ?? _held; _held = null; _moved = null;
                     if (_dragging)
                     {
                         var target = Root.HitTestExcept(mx, my, h);

@@ -114,15 +114,16 @@ namespace Universe.Sim
                 for (int q = 0; q < re.Needs.Length; q++) if (!Laid.TryGetValue(re.Needs[q], out ins[q])) { all = false; break; }
                 if (!all) continue;
                 double years = re.Water || !wet ? re.Years : re.Years * 0.1, k = 1 - Universe.Core.DetMath.Exp(-dt * 0.693 / System.Math.Max(1e-6, years));
-                double[] made; bool fresh = !Formed.TryGetValue(re.Id, out made); bool any = false;
+                double[] made; bool fresh = !Formed.TryGetValue(re.Id, out made); bool any = false; double burnt = 0;
                 for (int i = 0; i < Flood.Length; i++)
                 {
                     double can = double.MaxValue; for (int q = 0; q < ins.Length; q++) can = System.Math.Min(can, i < ins[q].Length ? ins[q][i] : 0);
                     if (can < 1e-6) continue;
                     double take = can * k; for (int q = 0; q < ins.Length; q++) ins[q][i] -= take;
                     if (made == null) made = new double[Flood.Length];
-                    made[i] = System.Math.Min(1, made[i] + take * ins.Length); any = true;
+                    made[i] = System.Math.Min(1, made[i] + take * ins.Length); any = true; burnt += take;
                 }
+                if (re.Forms.Contains("given to the air") && air != null && burnt > 0) air.CO2 += burnt / Flood.Length * 20;   // (carbon burnt into the air: a whole world's ground of it would raise the air's CO2 twentyfold)
                 if (any && fresh) { Formed[re.Id] = made; ChemNew = ChemNew.Length == 0 ? re.Id : ChemNew + "," + re.Id; }
             }
         }

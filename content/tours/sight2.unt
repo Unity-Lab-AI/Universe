@@ -62,8 +62,8 @@ caption: Held over its disk (V: straight down)
 
 @stop neb
 do: pick
-target: nebula
-caption: A nebula
+target: dark-nebula
+caption: A dark nebula, making stars
 
 @stop to-neb
 do: shot

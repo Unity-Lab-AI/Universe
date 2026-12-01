@@ -653,14 +653,16 @@ namespace Universe.Shell
                     }
                     break;
                 case "nebula":
+                case "dark-nebula":   // (only a dark one, the cold cloud that makes stars; any nebula if the galaxy near you has none)
                     if (_near >= 0 && _near < _galaxies.Count && _features != null)
                     {
                         // the nearest nebula of the galaxy you are in (emission, reflection, planetary, a supernova's remnant or a dark one)
                         var g = _galaxies[_near]; string[] names = { "a globular cluster", "an open cluster", "an emission nebula", "a reflection nebula", "a planetary nebula", "a supernova remnant", "a dark nebula" };
-                        int bi = -1; double bd = double.MaxValue;
+                        int bi = -1; double bd = double.MaxValue; bool darkOnly = what == "dark-nebula";
+                        bool anyDark = false; if (darkOnly) foreach (var f0 in _features) if ((int)f0[4] == 6) { anyDark = true; break; }
                         for (int q = 0; q < _features.Count; q++)
                         {
-                            var fq = _features[q]; int fk = (int)fq[4]; if (fk < 2 || fk > 6) continue;
+                            var fq = _features[q]; int fk = (int)fq[4]; if (fk < 2 || fk > 6 || (darkOnly && anyDark && fk != 6)) continue;
                             double ux, uy, uz; ToUniverse(g, fq[0], fq[1], fq[2], out ux, out uy, out uz);
                             double dx = (ux - _ax) - _ox, dy = (uy - _ay) - _oy, dz = (uz - _az) - _oz, d = dx * dx + dy * dy + dz * dz; if (d < bd) { bd = d; bi = q; }
                         }

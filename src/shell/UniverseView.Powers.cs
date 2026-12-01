@@ -47,8 +47,36 @@ namespace Universe.Shell
         {
             if (_fxHeard) return; _fxHeard = true;
             World.Events.Hear("power.applied", e => { _lastPower = (e.Args[0].S ?? "").ToLowerInvariant(); }); World.Events.Hear("power.applied", e => AddFx(FxKind(e.Args[0].S), e.Args[1].Id, e.Args[2].D, e.Args[3].D, e.Args[4].D, e.Args[5].L, e.Args[6].L));
+            World.Events.Hear("element.laid", e => { if (e.Args.Length >= 7) LayElement(e.Args[0].Id, e.Args[1].D, e.Args[2].D, e.Args[3].D, e.Args[4].L, e.Args[5].L, e.Args[6].S); });
             World.Events.Hear("harvest.reaped", e => { if (e.Args.Length >= 6) AddFx("reap", e.Args[0].Id, e.Args[1].D, e.Args[2].D, e.Args[3].D, e.Args[4].L, e.Args[5].L); });
             World.Events.Hear("life.sparked.at", e => { if (e.Args.Length >= 4) AddFx("spark", e.Args[0].Id, e.Args[1].D, e.Args[2].D, e.Args[3].D, 2, 8); });
+        }
+        // the element brush's physical side: the element itself laid in the ground of the world at the spot (its reach as for minerals,
+        // three times the drawn reach; a fifth of the ground's makeup at the middle at full strength), and its half-life from content
+        private void LayElement(ulong frame, double x, double y, double z, long area, long strength, string symbol)
+        {
+            if (_wWorld == null || _wBody == null || frame != _wBody.Id || _ground == null || _wWorld.Weather == null || _wWorld.Regions == null || string.IsNullOrEmpty(symbol)) return;
+            double l = Math.Sqrt(x * x + y * y + z * z); if (l <= 0 || double.IsNaN(l)) return;
+            double a = Math.Max(1, Math.Min(10, area)), s = Math.Max(1, Math.Min(10, strength)) / 10, rkm = 0.5 * Math.Pow(2, a - 1);
+            var wx = _wWorld.Weather;
+            if (!wx.HalfLifeYears.ContainsKey(symbol)) wx.HalfLifeYears[symbol] = HalfLifeYearsOf(symbol);
+            wx.Lay(_wWorld.Regions, symbol, x / l, y / l, z / l, Math.Max(0.05, rkm / Math.Max(1, _ground.Radius) * 3), 0.2 * s);
+        }
+        /// <summary>An element's half-life in years from content/elements.unt (its symbol), 0 if it has a stable form.</summary>
+        private double HalfLifeYearsOf(string symbol)
+        {
+            foreach (var e in _content.OfKind("elements.unt", "element"))
+            {
+                if (!string.Equals(e.Get("symbol", e.Id), symbol, StringComparison.OrdinalIgnoreCase)) continue;
+                var t = e.Get("half-life", "").Trim().Split(' '); double v;
+                if (t.Length < 2 || !double.TryParse(t[0], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out v)) return 0;
+                string u = string.Join(" ", t, 1, t.Length - 1).ToLowerInvariant(); double m = 1;
+                if (u.StartsWith("million")) m = 1e6; else if (u.StartsWith("billion")) m = 1e9; else if (u.StartsWith("thousand")) m = 1e3;
+                else if (u.StartsWith("day")) m = 1 / 365.25; else if (u.StartsWith("hour")) m = 1 / 8766.0; else if (u.StartsWith("minute")) m = 1 / 525960.0;
+                else if (u.StartsWith("second")) m = 1 / 31557600.0; else if (u.StartsWith("millisecond")) m = 1 / 31557600000.0; else if (u.StartsWith("microsecond")) m = 1 / 31557600000000.0;
+                return v * m;
+            }
+            return 0;
         }
         private void AddFx(string kind, ulong frame, double x, double y, double z, long area, long strength)
         {

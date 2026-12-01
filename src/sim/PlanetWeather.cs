@@ -65,6 +65,33 @@ namespace Universe.Sim
             }
         }
         private double _nudgeAge = double.NaN;
+        /// <summary>The elements laid by the god's element brush, by symbol: per region, the share of the ground they make (0 to 1);
+        /// lasting, except a radioactive one, which decays by its half-life in years (<see cref="HalfLifeYears"/>, set by the view
+        /// from content/elements.unt; none: stable).</summary>
+        public readonly System.Collections.Generic.SortedDictionary<string, double[]> Laid = new System.Collections.Generic.SortedDictionary<string, double[]>(System.StringComparer.Ordinal);
+        public readonly System.Collections.Generic.Dictionary<string, double> HalfLifeYears = new System.Collections.Generic.Dictionary<string, double>(System.StringComparer.Ordinal);
+        /// <summary>Lays an element in the regions within reach (unit direction, reach in radians), strongest at the middle; amount a share of the ground.</summary>
+        public void Lay(PlanetRegions regions, string symbol, double x, double y, double z, double reachRad, double amount)
+        {
+            if (string.IsNullOrEmpty(symbol)) return;
+            double[] a; if (!Laid.TryGetValue(symbol, out a)) Laid[symbol] = a = new double[Flood.Length];
+            double cr = System.Math.Cos(System.Math.Min(System.Math.PI, System.Math.Max(reachRad, 0.05)));
+            for (int i = 0; i < a.Length; i++)
+            {
+                double rx, ry, rz; regions.RegionCentre(i, out rx, out ry, out rz); double c = rx * x + ry * y + rz * z; if (c < cr) continue;
+                a[i] = System.Math.Min(1, a[i] + amount * (c - cr) / System.Math.Max(1e-6, 1 - cr));
+            }
+        }
+        /// <summary>The laid elements at a spot (its region: the one whose middle is nearest), each with its share, largest first; shares under a thousandth left out.</summary>
+        public System.Collections.Generic.List<System.Collections.Generic.KeyValuePair<string, double>> LaidAt(PlanetRegions regions, double x, double y, double z)
+        {
+            var list = new System.Collections.Generic.List<System.Collections.Generic.KeyValuePair<string, double>>(); if (Laid.Count == 0) return list;
+            int best = -1; double bc = -2;
+            for (int i = 0; i < Flood.Length; i++) { double rx, ry, rz; regions.RegionCentre(i, out rx, out ry, out rz); double c = rx * x + ry * y + rz * z; if (c > bc) { bc = c; best = i; } }
+            if (best < 0) return list;
+            foreach (var kv in Laid) if (best < kv.Value.Length && kv.Value[best] >= 0.001) list.Add(new System.Collections.Generic.KeyValuePair<string, double>(kv.Key, kv.Value[best]));
+            list.Sort((p, q) => q.Value.CompareTo(p.Value)); return list;
+        }
         /// <summary>A power's touch on the regions within its reach (unit direction, reach as an angle in radians), by strength.</summary>
         public void Nudge(PlanetRegions regions, double x, double y, double z, double reachRad, double heatC, double rain, double ice)
         {
@@ -89,6 +116,8 @@ namespace Universe.Sim
             int n = TempC.Length, iced = 0, hurricaneRegions = 0;
             // the powers' touches fade back over the world's own years (half in 50)
             if (!double.IsNaN(_nudgeAge) && age > _nudgeAge) { double k = Universe.Core.DetMath.Exp(-(age - _nudgeAge) * 0.693 / 50); for (int i = 0; i < n; i++) { HeatNudgeC[i] *= k; RainNudge[i] *= k; IceNudge[i] *= k; } SeaNudgeM *= k; double kq = Universe.Core.DetMath.Exp(-(age - _nudgeAge) * 0.693 / 0.25); for (int i = 0; i < n; i++) { Flood[i] *= kq; Fog[i] *= kq; } double ks = Universe.Core.DetMath.Exp(-(age - _nudgeAge) * 0.693 / 500); for (int i = 0; i < n; i++) Soup[i] *= ks; Radiation *= Universe.Core.DetMath.Exp(-(age - _nudgeAge) * 0.693 / 10); }   // (a flood and a fog gone in about a year: a quarter-year half-life)
+            if (!double.IsNaN(_nudgeAge) && age > _nudgeAge)
+                foreach (var kv in Laid) { double hl; if (!HalfLifeYears.TryGetValue(kv.Key, out hl) || hl <= 0) continue; double k = Universe.Core.DetMath.Exp(-(age - _nudgeAge) * 0.693 / hl); for (int i = 0; i < kv.Value.Length; i++) kv.Value[i] *= k; }   // (a radioactive element laid decays by its half-life)
             _nudgeAge = age;
             for (int i = 0; i < n; i++)
             {
@@ -151,17 +180,20 @@ namespace Universe.Sim
             for (int i = 0; i < Flood.Length; i++) { o.Write(Flood[i]); o.Write(Fog[i]); o.Write(Fertile[i]); o.Write(Minerals[i]); o.Write(Salt[i]); }   // (version 3: flood, fog and the ground's makeup)
             for (int i = 0; i < Soup.Length; i++) o.Write(Soup[i]);   // (version 4: the sea's soup)
             o.Write(Radiation);   // (version 5: radiation)
-            o.Flush(); return new Universe.Core.Chunk { Name = "WTHR", Version = 5, Data = ms.ToArray() };
+            o.Write(Laid.Count); foreach (var kv in Laid) { o.Write(kv.Key); for (int i = 0; i < Flood.Length; i++) o.Write(i < kv.Value.Length ? kv.Value[i] : 0); }   // (version 6: the elements laid)
+            o.Flush(); return new Universe.Core.Chunk { Name = "WTHR", Version = 6, Data = ms.ToArray() };
         }
         public void Load(Universe.Core.Chunk c)
         {
-            if (c.Name != "WTHR" || c.Version > 5) throw new System.IO.InvalidDataException("not a weather chunk this game can read");
+            if (c.Name != "WTHR" || c.Version > 6) throw new System.IO.InvalidDataException("not a weather chunk this game can read");
             var r = new System.IO.BinaryReader(new System.IO.MemoryStream(c.Data));
             IceShare = r.ReadDouble(); HurricanesPerYear = r.ReadDouble(); TiltDeg = r.ReadDouble(); Events = r.ReadString(); _wasGlacial = r.ReadBoolean();
             if (c.Version >= 2) { int n = r.ReadInt32(); for (int i = 0; i < n; i++) { double h = r.ReadDouble(), ra = r.ReadDouble(), ic = r.ReadDouble(); if (i < HeatNudgeC.Length) { HeatNudgeC[i] = h; RainNudge[i] = ra; IceNudge[i] = ic; } } SeaNudgeM = r.ReadDouble(); }
             if (c.Version >= 3) for (int i = 0; i < Flood.Length; i++) { Flood[i] = r.ReadDouble(); Fog[i] = r.ReadDouble(); Fertile[i] = r.ReadDouble(); Minerals[i] = r.ReadDouble(); Salt[i] = r.ReadDouble(); }
             if (c.Version >= 4) for (int i = 0; i < Soup.Length; i++) Soup[i] = r.ReadDouble();
             if (c.Version >= 5) Radiation = r.ReadDouble();
+            Laid.Clear();
+            if (c.Version >= 6) { int ne = r.ReadInt32(); for (int e = 0; e < ne; e++) { string sym = r.ReadString(); var a = new double[Flood.Length]; for (int i = 0; i < Flood.Length; i++) a[i] = r.ReadDouble(); Laid[sym] = a; } }
         }
     }
 }

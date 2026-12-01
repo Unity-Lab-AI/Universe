@@ -38,6 +38,14 @@ namespace Universe.Core
                 events.Emit(c.Tick, "power.applied", WorldValue.Of(c.Args[0].S ?? ""), WorldValue.OfId(c.Args[1].Id), c.Args[2], c.Args[3], c.Args[4], c.Args[5], c.Args[6]);   // (the power, the frame, the spot x y z, its area and strength: what the cast said)
                 return null;
             }, WorldValue.Kinds.Text, WorldValue.Kinds.Id, WorldValue.Kinds.Double, WorldValue.Kinds.Double, WorldValue.Kinds.Double, WorldValue.Kinds.Long, WorldValue.Kinds.Long);
+            // element.lay: the element brush, one named element laid in the ground round a spot (the frame, the spot x y z, its area and
+            // strength 1 to 10, the element's symbol, as 'Fe' or 'U'). Said as element.laid; the view puts it in the world's regions
+            // (src/sim/PlanetWeather.cs Lay), where it stays, a lab-made one decaying by its half-life
+            w.Commands.Register("element.lay", (c, events) =>
+            {
+                events.Emit(c.Tick, "element.laid", WorldValue.OfId(c.Args[0].Id), c.Args[1], c.Args[2], c.Args[3], c.Args[4], c.Args[5], WorldValue.Of(c.Args[6].S ?? ""));
+                return null;
+            }, WorldValue.Kinds.Id, WorldValue.Kinds.Double, WorldValue.Kinds.Double, WorldValue.Kinds.Double, WorldValue.Kinds.Long, WorldValue.Kinds.Long, WorldValue.Kinds.Text);
         }
     }
 }

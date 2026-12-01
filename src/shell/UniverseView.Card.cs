@@ -327,6 +327,7 @@ namespace Universe.Shell
                 {
                     // the weather at the spot, read from its wavelet equations (its rain, fog and flood: the heat is the card's own, by its latitude and hour, above) (smooth across the world, not by its regions: src/sim/WeatherField.cs)
                     var wx = _wWorld.Weather; double rn = wx.FieldAt(_wWorld.Regions, 1, _tx, _ty, _tz), fg = wx.FieldAt(_wWorld.Regions, 3, _tx, _ty, _tz), fl = wx.FieldAt(_wWorld.Regions, 4, _tx, _ty, _tz);
+                    { var laid = wx.LaidAt(_wWorld.Regions, _tx, _ty, _tz); if (laid.Count > 0) { var sb = new System.Text.StringBuilder("laid here: "); for (int q = 0; q < laid.Count && q < 4; q++) sb.Append(q > 0 ? ", " : "").Append(laid[q].Key).Append(' ').Append((laid[q].Value * 100).ToString(laid[q].Value < 0.01 ? "0.0" : "0")).Append('%'); L.Add(sb.ToString()); } }   // (the element brush's elements, a share of the ground)
                     L.Add("weather here: rain " + (rn * 100).ToString("0") + "% of Earth's mean" + (fg > 0.1 ? ", fog" : "") + (fl > 0.1 ? ", flooded" : ""));
                 }   // (UniverseView.Climate.cs)
                 L.Add(sea ? "depth: " + (-gh * 1000).ToString("N0") + " m of water" : "height: " + (gh * 1000).ToString("N0") + " m above the sea");

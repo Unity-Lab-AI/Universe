@@ -139,6 +139,7 @@ namespace Universe.Shell
                 {
                     // what it is made of, by count of atoms, its own share of the heavier elements (content/stars.unt makeup)
                     var ke = StarKindEntry(_tName.StartsWith("a ") ? _tName.Substring(2) : _tName);
+                    if (_sysFrame != null) { KeyValuePair<double, string> dysonAt; if (Systems.Dyson.TryGetValue(_sysFrame.Id, out dysonAt) && dysonAt.Key > 0) L.Add((dysonAt.Key >= 1 ? "a closed Dyson sphere round it" : "a Dyson swarm round it, " + (dysonAt.Key * 100).ToString("0") + "% of its light caught") + (string.IsNullOrEmpty(dysonAt.Value) ? "" : ", built by " + dysonAt.Value)); }   // (the game's Dyson build: SystemSims.Dyson)
                     if (ke != null) { double metals; string mk = StarMakeUp(ke, _tx, _ty, _tz, out metals); if (mk != null) { var mp = mk.Split(','); L.Add("made of (by atoms): " + string.Join(",", mp, 0, Math.Min(6, mp.Length)) + (mp.Length > 6 ? ", and " + (mp.Length - 6) + " more" : "")); if (ke.Get("makeup", "").StartsWith("hydrogen")) L.Add("past helium " + metals.ToString("0.##") + " times its kind's share; its colour and heat from its mass, not its make-up"); } if (ke.Props.ContainsKey("makeup-note")) L.Add(ke.Get("makeup-note", "")); }
                 }
                 if (open)

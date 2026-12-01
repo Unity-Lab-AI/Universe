@@ -23,6 +23,11 @@ namespace Universe.Sim
         /// <summary>The rocks each system gets.</summary>
         public const int RocksASystem = 512;
         /// <summary>An open system's small bodies (null: not open).</summary>
+        /// <summary>The Dyson builds round systems' stars, by the system's frame: how complete (0 a first few mirrors, 1 a closed sphere) and
+        /// who built it (the game's words). Kept for every system, open or not, and saved.</summary>
+        public readonly SortedDictionary<ulong, KeyValuePair<double, string>> Dyson = new SortedDictionary<ulong, KeyValuePair<double, string>>();
+        /// <summary>How complete the Dyson build round a system's star is (0 none).</summary>
+        public double DysonOf(ulong sysFrame) { KeyValuePair<double, string> d; return Dyson.TryGetValue(sysFrame, out d) ? d.Key : 0; }
         public SmallBodies Rocks(ulong sysFrame) { SmallBodies r; return _rocks.TryGetValue(sysFrame, out r) ? r : null; }
 
         /// <summary>Puts an open system's gravity on the world's tick under its System frame (made at the world's time now if it has
@@ -114,13 +119,14 @@ namespace Universe.Sim
             var rocks = new SortedDictionary<ulong, SmallBodies>(_rocksWaiting); foreach (var kv in _rocks) rocks[kv.Key] = kv.Value;   // (version 2: the small bodies)
             o.Write(rocks.Count); foreach (var kv in rocks) { o.Write(kv.Key); kv.Value.Write(o); }
             foreach (var kv in rocks) { o.Write(kv.Value.Captured.Count); foreach (long cid in kv.Value.Captured) o.Write(cid); }   // (version 3: the rocks caught as moons)
-            o.Flush(); return new Chunk { Name = "SSYS", Version = 3, Data = ms.ToArray() };
+            o.Write(Dyson.Count); foreach (var kv in Dyson) { o.Write(kv.Key); o.Write(kv.Value.Key); o.Write(kv.Value.Value ?? ""); }   // (version 4: the Dyson builds)
+            o.Flush(); return new Chunk { Name = "SSYS", Version = 4, Data = ms.ToArray() };
         }
         /// <summary>Puts the saved systems back: each waits for whoever opens it to give its system.</summary>
         public void Load(Chunk c)
         {
             _inGalaxy.Clear();
-            if (c.Name != "SSYS" || c.Version > 3) throw new System.IO.InvalidDataException("not a systems chunk this game can read");
+            if (c.Name != "SSYS" || c.Version > 4) throw new System.IO.InvalidDataException("not a systems chunk this game can read");
             var r = new System.IO.BinaryReader(new System.IO.MemoryStream(c.Data));
             foreach (var s in _open.Values) if (s.Live != null) s.Live.OnTick = false;
             _open.Clear(); _waiting.Clear();
@@ -129,6 +135,8 @@ namespace Universe.Sim
             var order = new List<ulong>();
             if (c.Version >= 2) { int m = r.ReadInt32(); for (int i = 0; i < m; i++) { ulong id = r.ReadUInt64(); _rocksWaiting[id] = SmallBodies.Read(r); order.Add(id); } }
             if (c.Version >= 3) foreach (var id in order) { int k = r.ReadInt32(); for (int j = 0; j < k; j++) _rocksWaiting[id].Captured.Add(r.ReadInt64()); }
+            Dyson.Clear();
+            if (c.Version >= 4) { int d = r.ReadInt32(); for (int i = 0; i < d; i++) { ulong id = r.ReadUInt64(); double done = r.ReadDouble(); string who = r.ReadString(); Dyson[id] = new KeyValuePair<double, string>(done, who); } }
         }
     }
 }

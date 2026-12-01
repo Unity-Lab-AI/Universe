@@ -49,6 +49,13 @@ namespace Universe.Core
             // field.mine: a deposit worked (the frame, the spot x y z, its area 1 to 10, the share of what is there taken, 0 to 1). Said as
             // field.mined; the view takes it from the world's regions (src/sim/PlanetWeather.cs Mine), and a region worked out has no field
             // left (content/resource-fields.unt field-deplete: civilizations that strip them must move on)
+            // dyson.build: a Dyson build round a system's star raised by its builders (the system's frame, how complete 0 to 1, who built it).
+            // Said as dyson.changed; the view keeps it with the systems (src/sim/SystemSims.cs Dyson), and says dyson.built when it closes
+            w.Commands.Register("dyson.build", (c, events) =>
+            {
+                events.Emit(c.Tick, "dyson.changed", WorldValue.OfId(c.Args[0].Id), WorldValue.Of(System.Math.Max(0, System.Math.Min(1, c.Args[1].D))), WorldValue.Of(c.Args[2].S ?? ""));
+                return null;
+            }, WorldValue.Kinds.Id, WorldValue.Kinds.Double, WorldValue.Kinds.Text);
             w.Commands.Register("field.mine", (c, events) =>
             {
                 events.Emit(c.Tick, "field.mined", WorldValue.OfId(c.Args[0].Id), c.Args[1], c.Args[2], c.Args[3], c.Args[4], c.Args[5]);

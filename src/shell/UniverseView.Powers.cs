@@ -56,6 +56,12 @@ namespace Universe.Shell
                     }
             World.Events.Hear("power.applied", e => { _lastPower = (e.Args[0].S ?? "").ToLowerInvariant(); }); World.Events.Hear("power.applied", e => AddFx(FxKind(e.Args[0].S), e.Args[1].Id, e.Args[2].D, e.Args[3].D, e.Args[4].D, e.Args[5].L, e.Args[6].L));
             World.Events.Hear("element.laid", e => { if (e.Args.Length >= 7) LayElement(e.Args[0].Id, e.Args[1].D, e.Args[2].D, e.Args[3].D, e.Args[4].L, e.Args[5].L, e.Args[6].S); });
+            World.Events.Hear("dyson.changed", e =>
+            {
+                if (e.Args.Length < 3) return; ulong f = e.Args[0].Id; double was = Systems.DysonOf(f), now = Math.Max(0, Math.Min(1, e.Args[1].D));
+                Systems.Dyson[f] = new KeyValuePair<double, string>(now, e.Args[2].S ?? "");
+                if (was < 1 && now >= 1) World.Events.Emit(World.Tick, "dyson.built", WorldValue.OfId(f), WorldValue.Of(e.Args[2].S ?? ""));   // (closed: a full sphere)
+            });
             World.Events.Hear("field.mined", e =>
             {
                 if (e.Args.Length < 6 || _wWorld == null || _wBody == null || e.Args[0].Id != _wBody.Id || _ground == null || _wWorld.Weather == null || _wWorld.Regions == null) return;
@@ -266,6 +272,8 @@ namespace Universe.Shell
             if (_wWorld != null && _wWorld.Weather != null && _wWorld.Regions != null) mined = _wWorld.Weather.MinedAt(_wWorld.Regions, x, y, z);
             int f = _ground.FieldAt(x, y, z); return f >= 0 && f < Universe.Gen.PlanetTerrain.Fields.Count ? Universe.Gen.PlanetTerrain.Fields[f].Id : null;
         }
+        /// <summary>For the game: the frame of the star system you are in (0: none open), the one dyson.build takes.</summary>
+        public ulong OpenSystemFrame { get { return _sysFrame != null && _system != null ? _sysFrame.Id : 0; } }
         private readonly Dictionary<string, float[]> _elColour = new Dictionary<string, float[]>(StringComparer.OrdinalIgnoreCase);
         private float[] ElementColour(string symbol)
         {

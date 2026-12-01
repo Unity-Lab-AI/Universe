@@ -354,6 +354,7 @@ namespace Universe.Gen
                 else if (edgeKind == 1 && h < 0 && t > 0.85) { double k = (t - 0.85) / 0.15; h = h * (1 - k) + (-8 - 3 * k) * k; r = 0.1f; g = 0.12f; b = 0.16f; }
                 else if (edgeKind == 1) { h = Math.Max(h, 0) + 3.5 * s2; double rock = Math.Min(1, s2 * 1.5); r = (float)(r * (1 - rock) + 0.5 * rock); g = (float)(g * (1 - rock) + 0.47 * rock); b = (float)(b * (1 - rock) + 0.43 * rock); }
             }
+            LastEdgeKind = edgeKind; LastEdgeAt = edgeAt;
             { float r0 = r, g0 = g, b0 = b, gl0 = glow;
               LastField = ClassifyField(x, y, z, h, layers, ref r, ref g, ref b, ref glow);
               if (LastField >= 0 && MinedAt != null && MinedAt(x, y, z) >= 1) { r = r0; g = g0; b = b0; glow = gl0; LastField = -1; } }   // (a field worked out: its ground as plain ground again)
@@ -983,6 +984,22 @@ namespace Universe.Gen
         }
 
         /// <summary>The field under a unit direction (with full detail).</summary>
+        /// <summary>The plate edge at the last spot worked out (0 pulling apart, 1 crashing, 2 none) and how far from it (0 on it, 1 or more away).</summary>
+        public int LastEdgeKind = 2; public double LastEdgeAt = 9;
+        /// <summary>Hot water where life can start, at a spot (unit direction): deep-sea vents (black smokers) on a spreading ridge under the
+        /// sea, or round a volcano under it; hot springs and geysers round a volcano on land or in a rift; null: none. (content: the Earth
+        /// template's hot springs, geysers and deep-sea vents.)</summary>
+        public string Springs(double x, double y, double z)
+        {
+            if (!Solid) return null;
+            float r, g, b, gl; double h = Height(x, y, z, 20, out r, out g, out b, out gl); double vol = _volcano; bool active = _activeVent;
+            bool sea = HasWater && h < 0;
+            if (sea && LastEdgeKind == 0 && LastEdgeAt < 0.35) return "deep-sea vents: black smokers along the spreading ridge, hot mineral water where life can start";
+            if (sea && vol > 0.05) return "hydrothermal vents round the drowned volcano";
+            if (!sea && vol > 0.05) return active || vol > 0.4 ? "hot springs and geysers round the volcano" : "hot springs in its old volcanic field";
+            if (!sea && HasWater && LastEdgeKind == 0 && LastEdgeAt < 0.3) return "hot springs along the rift";
+            return null;
+        }
         public int FieldAt(double x, double y, double z) { float r, g, b, gl; Height(x, y, z, 20, out r, out g, out b, out gl); return LastField >= 0 && MinedAt != null && MinedAt(x, y, z) >= 1 ? -1 : LastField; }   // (a field worked out: none left)
         /// <summary>How much of the deposits at a spot have been worked out (0 to 1), set by the view from the world's regions; null: none worked.</summary>
         public Func<double, double, double, double> MinedAt;

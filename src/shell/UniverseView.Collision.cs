@@ -92,7 +92,25 @@ namespace Universe.Shell
         private void DrawCollision(Mat4 vp, Vec3 right, Vec3 up, int w, int h, double time)
         {
             var c = _col; if (c == null || InsideShare() >= 0.5 || c.T <= 0 || !Close()) return;
-            for (int i = 0; i < c.X.Length; i++) { var v = c.Base[i]; v.X = (float)((c.X[i] - _ax) - _ox); v.Y = (float)((c.Y[i] - _ay) - _oy); v.Z = (float)((c.Z[i] - _az) - _oz); c.Drawn[i] = v; }
+            // the starburst: once their discs overlap, their gas crashing together lights new stars between them, young blue-white with pink
+            // knots of glowing hydrogen round them, brightest where both galaxies' stars crowd the middle, by how deep they are into each other
+            double sdx = c.Cx[1] - c.Cx[0], sdy = c.Cy[1] - c.Cy[0], sdz = c.Cz[1] - c.Cz[0], sumR = _galaxies[c.A].Scale + _galaxies[c.B].Scale;
+            double burst = Math.Max(0, Math.Min(1, 1.2 - Math.Sqrt(sdx * sdx + sdy * sdy + sdz * sdz) / Math.Max(1e-30, sumR)));
+            double mx = (c.Cx[0] + c.Cx[1]) * 0.5, my = (c.Cy[0] + c.Cy[1]) * 0.5, mz = (c.Cz[0] + c.Cz[1]) * 0.5, core = Math.Max(1e-30, sumR * 0.6);
+            for (int i = 0; i < c.X.Length; i++)
+            {
+                var v = c.Base[i]; v.X = (float)((c.X[i] - _ax) - _ox); v.Y = (float)((c.Y[i] - _ay) - _oy); v.Z = (float)((c.Z[i] - _az) - _oz);
+                if (burst > 0)
+                {
+                    double ex = c.X[i] - mx, ey = c.Y[i] - my, ez = c.Z[i] - mz, k = burst * Math.Max(0, 1 - Math.Sqrt(ex * ex + ey * ey + ez * ez) / core);
+                    if (k > 0)
+                    {
+                        bool knot = i % 7 == 0; float tr = knot ? 1f : 0.62f, tg = knot ? 0.45f : 0.78f, tb = knot ? 0.7f : 1f, fk = (float)k, boost = 1 + 4 * fk;
+                        v.R = (v.R * (1 - fk) + tr * fk) * boost; v.G = (v.G * (1 - fk) + tg * fk) * boost; v.B = (v.B * (1 - fk) + tb * fk) * boost;
+                    }
+                }
+                c.Drawn[i] = v;
+            }
             c.Buf.Write(c.Drawn, c.Drawn.Length);
             var g = _galaxies[c.A]; double gd = Math.Max(1e-9, Math.Sqrt((g.X - _cx) * (g.X - _cx) + (g.Y - _cy) * (g.Y - _cy) + (g.Z - _cz) * (g.Z - _cz))), gpx = g.Scale / gd * h / (2 * Math.Tan(0.45)), dotPx = Math.Max(1.5, 0.0016 * h);
             float crowd = (float)Math.Max(0.015, Math.Min(1, Math.PI * gpx * gpx * 2 / (c.X.Length * dotPx * dotPx) * 0.35));   // (its light as a galaxy's, never more than it has)

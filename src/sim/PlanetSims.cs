@@ -160,6 +160,7 @@ namespace Universe.Sim
             }
             if (p.Impacts.Total > p.SaidImpacts) { w.Events.Emit(tick, "planet.impact", id, WorldValue.Of(p.Impacts.Last ?? ""), WorldValue.Of((long)(p.Impacts.Total - p.SaidImpacts))); p.SaidImpacts = p.Impacts.Total; }
             if (p.Core.Flips > p.SaidFlips) { w.Events.Emit(tick, "planet.field.flipped", id, WorldValue.Of((long)(p.Core.Flips - p.SaidFlips))); p.SaidFlips = p.Core.Flips; }
+            if (p.Weather.ReactorNew) { w.Events.Emit(tick, "planet.reactor", id, WorldValue.Of((long)p.Weather.Reactors)); p.Weather.ReactorNew = false; }   // (a natural fission reactor started: the strong force)
             if (!string.IsNullOrEmpty(p.Weather.ChemNew)) { w.Events.Emit(tick, "planet.chemistry", id, WorldValue.Of(p.Weather.ChemNew)); p.Weather.ChemNew = ""; }   // (compounds first made from the laid elements: their reaction ids, content/chemistry.unt)
             string we = p.Weather.Events ?? "";
             if (we.Length > 0 && we != p.SaidWeather) w.Events.Emit(tick, "planet.weather", id, WorldValue.Of(we));

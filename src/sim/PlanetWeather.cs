@@ -127,6 +127,28 @@ namespace Universe.Sim
                 if (any && fresh) { Formed[re.Id] = made; ChemNew = ChemNew.Length == 0 ? re.Id : ChemNew + "," + re.Id; }
             }
         }
+        /// <summary>True the first time a natural fission reactor starts on this world (said as planet.reactor, then cleared).</summary>
+        public bool ReactorNew; private bool _reactorEver;
+        /// <summary>How many regions hold a running natural reactor now.</summary>
+        public int Reactors;
+        // the strong force: natural fission (as at Oklo, Gabon, two billion years ago). Uranium laid with water runs as a reactor where its
+        // fissile uranium-235 is rich enough, over 3% of it: the water slows the neutrons so they split the next nuclei. U-235 decays faster than
+        // U-238 (half-lives 704 million and 4.47 billion years), so its share falls with the world's age from about 31% at its birth (0.72% after
+        // 4.5 billion years, as Earth's now); past about 2.8 billion years no reactor can start. A running one burns its uranium (half in a hundred
+        // thousand years), heats its region and raises the radiation
+        private void Fission(double age, double dt, bool hasWater, PlanetAir air)
+        {
+            Reactors = 0; double[] u; if (!hasWater || dt <= 0 || !Laid.TryGetValue("U", out u)) return;
+            double u235 = 0.31 * Universe.Core.DetMath.Exp(-Math.Max(0, age) * (9.8485e-10 - 1.5513e-10)); if (u235 < 0.03) return;
+            double k = 1 - Universe.Core.DetMath.Exp(-dt * 0.693 / 1e5);
+            for (int i = 0; i < u.Length && i < HeatNudgeC.Length; i++)
+            {
+                if (u[i] < 0.01) continue;
+                Reactors++; double burn = u[i] * k; u[i] -= burn;
+                HeatNudgeC[i] = Math.Min(HeatNudgeC[i] + 2, 40);   // (its hot water: kept warm while it runs)
+            }
+            if (Reactors > 0) { Radiation = Math.Max(Radiation, 2 * Reactors); if (!_reactorEver) { _reactorEver = true; ReactorNew = true; } }
+        }
         /// <summary>The compounds formed at a spot (its region), each with its share, largest first; shares under a thousandth left out.</summary>
         public System.Collections.Generic.List<System.Collections.Generic.KeyValuePair<string, double>> FormedAt(PlanetRegions regions, double x, double y, double z)
         {
@@ -185,7 +207,7 @@ namespace Universe.Sim
             int n = TempC.Length, iced = 0, hurricaneRegions = 0;
             // the powers' touches fade back over the world's own years (half in 50)
             if (!double.IsNaN(_nudgeAge) && age > _nudgeAge) { double k = Universe.Core.DetMath.Exp(-(age - _nudgeAge) * 0.693 / 50); for (int i = 0; i < n; i++) { HeatNudgeC[i] *= k; RainNudge[i] *= k; IceNudge[i] *= k; } SeaNudgeM *= k; double kq = Universe.Core.DetMath.Exp(-(age - _nudgeAge) * 0.693 / 0.25); for (int i = 0; i < n; i++) { Flood[i] *= kq; Fog[i] *= kq; } double ks = Universe.Core.DetMath.Exp(-(age - _nudgeAge) * 0.693 / 500); for (int i = 0; i < n; i++) Soup[i] *= ks; Radiation *= Universe.Core.DetMath.Exp(-(age - _nudgeAge) * 0.693 / 10); }   // (a flood and a fog gone in about a year: a quarter-year half-life)
-            if (!double.IsNaN(_nudgeAge) && age > _nudgeAge) React(age - _nudgeAge, air, hasWater);   // (the laid elements combining: content/chemistry.unt)
+            if (!double.IsNaN(_nudgeAge) && age > _nudgeAge) React(age - _nudgeAge, air, hasWater); Fission(age, age - _nudgeAge, hasWater, air);   // (the laid elements combining: content/chemistry.unt)
             if (!double.IsNaN(_nudgeAge) && age > _nudgeAge)
                 foreach (var kv in Laid) { double hl; if (!HalfLifeYears.TryGetValue(kv.Key, out hl) || hl <= 0) continue; double k = Universe.Core.DetMath.Exp(-(age - _nudgeAge) * 0.693 / hl); for (int i = 0; i < kv.Value.Length; i++) kv.Value[i] *= k; }   // (a radioactive element laid decays by its half-life)
             _nudgeAge = age;

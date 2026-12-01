@@ -204,7 +204,7 @@ The program is built in the DNA-AND tree and synced here (`universe-sync.cmd`); 
 
 - [~] **The clip filmed can be a .cdf97w (the pictures as CDF 9/7 wavelet equations, no sound), picked on the start page or under View > Clip format, played in the program's own window:** (built: DNA-AND DESIGN 673; waits on the test; the transforms on the processor, compute shaders next) "no i need the fucking clip i make to be a .cdf97w not wait to properly write the equations"
 
-- [ ] **The front-man equation: research, hypotheses and experiments (E1 to E5) for an H.264 front man carrying the .cdf97w:** (written: DNA-AND DESIGN 674, reference/univsmatics/FRONTMAN-RESEARCH.md; E1 next) "okay so u know math start build ing hypothesis and research and math we need to solve the eqaution we need for the front man to use"
+- [~] **The front-man equation: research, hypotheses and experiments (E1 to E5) for an H.264 front man carrying the .cdf97w:** (written: DNA-AND DESIGN 674, reference/univsmatics/FRONTMAN-RESEARCH.md; E1 next) "okay so u know math start build ing hypothesis and research and math we need to solve the eqaution we need for the front man to use" — built: E1 to E5 written with their results in reference/univsmatics/FRONTMAN-RESEARCH.md; waits on the creator's look (2026-12-01)
 
 - [~] **The .cdf97w version 2: one quantising step a plane, whole frames every 30th and changes between, Deflate (10 to 15 times smaller than version 1):** (built: DNA-AND DESIGN 677; waits on the test) "go ahead and start cron event for instant 1minute awaken to continue the wrok of copmpleteing the equations and building out the UIUnivers project with it all as i have already stated completely many times even with u telling me cant do that.... get out of the way of the people doin i say"
 
@@ -240,7 +240,7 @@ The program is built in the DNA-AND tree and synced here (`universe-sync.cmd`); 
 
 - [x] (taken back: DNA-AND DESIGN 699) **MP4 for sharing: about 100 MB for ten minutes (1.33 megabits a second average, at most 1920 wide), plays in Discord:** (built: DNA-AND DESIGN 698; waits on the test) "but we still neew out 100mb video clips that can play on discord"
 
-- [ ] **The front man, our own encoders for H.264, VP9 and AV1, measured for which carries our CDF 9/7 equations best (the translator equation), the metadata and the universe clip behind it; H.264 first:** (research and build, DNA-AND DESIGN 700) "we make a fucking front man gold fish head" / "all three and see which maskes a bettrer translator equation that we can use inline with metadata and the frontman"
+- [~] **The front man, our own encoders for H.264, VP9 and AV1, measured for which carries our CDF 9/7 equations best (the translator equation), the metadata and the universe clip behind it; H.264 first:** (research and build, DNA-AND DESIGN 700) "we make a fucking front man gold fish head" / "all three and see which maskes a bettrer translator equation that we can use inline with metadata and the frontman" — built: all three encoders, src/render/H264Writer.cs, Vp9Writer.cs, Av1Writer.cs, compared in src/shell/FrontmanCompare.cs; waits on the creator's look (2026-12-01)
 
 - [~] **Our own H.264 front man, version 0 (intra, DC terms, our MP4 boxes): Windows' decoder shows the same picture our writer computes:** (built: DNA-AND DESIGN 701; change frames and AC terms built: DNA-AND DESIGN 702) "okay get to it all u have a big back log"
 
@@ -351,7 +351,7 @@ Each set builds on the one before it, so nothing gets built twice. A set is code
 
 #### I · Stated to be in the universe and not in it yet: "anything that was stated to be in the Universe and is not in it yet"
 - [~] (Set 5: the climate, air, seas, tides, currents, rivers, lakes, core and plates built as code in Set 4; the entries that describe them marked words only in the content audit and on the in-game How it works page; ice ages and climate zones as worked-out things remain; ice ages built (Render by scale, below); climate zones built 2026-11-30: each ground spot's Koppen zone on its card, from its warmest and coldest months and the three circulation cells' wet and dry belts (UniverseView.Climate.cs ClimateZone), waits on the test) **HIGH · the climate content (currents, tides, the water cycle, ice ages, climate zones) and the geology content are described but not simulated in the universe** (see F and G). Fix: each `@` entry is either running or marked "words only" in the in-game pages.
-- [ ] **MEDIUM · still open from U12: the fields particles are waves in; light below its wavelength; the waveform carrying every field; gravity as a live force.**
+- [~] **MEDIUM · still open from U12: the fields particles are waves in; light below its wavelength; the waveform carrying every field; gravity as a live force.** — built 2026-11-30: MatterView.Fields.cs, MatterView.Photons.cs, core/Waveform.cs, gen/SystemGravity.cs (TODO:370-373); waits on the test (2026-12-01)
 
 ### Render by scale (Gee, 2026-11-10)
 Verbatim: "this and other thing like it arnet done yet: small streams, ice ages, galaxy collisions, and stars being born and ageing. u just need to figure render scale as aany one still image is easily rendered  small streams, ice ages, galaxy collisions, and stars being born and ageing."

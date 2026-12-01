@@ -379,6 +379,26 @@ namespace Universe.Gen
                     }
                     sys.Bodies.Add(mo);
                 }
+                // a giant's captured moons (content/moons.unt moon-count, moon-capture): passing asteroids and comets caught long ago, the
+                // most of a giant's moons by number (Jupiter's some 80 of 95), each a rock or ice body a few to some tens of km across, far
+                // out (a tenth to half its Hill sphere), so at any tilt and often backwards (set below by how far out it is); rocky
+                // worlds keep none. More for a heavier giant. From its own place, so the rest of the system stays as it was
+                if (giant)
+                {
+                    var cr = new Rng(seed ^ ((ulong)(planetIndex + 1) * 0x94D049BB133111EBUL));
+                    double hill = Units.Au(a) * Math.Pow(Math.Max(1e-30, b.MassKg / 1.989e30) / (3 * Math.Max(0.08, mass)), 1.0 / 3);
+                    double cLo = Math.Max(b.RadiusUnits * 30, hill * 0.1), cHi = hill * 0.5;
+                    int caught = cHi > cLo ? (int)Math.Round(Math.Min(24, 4 + 8 * Math.Sqrt(b.MassKg / 1.898e27)) * cr.Range(0.6f, 1.2f)) : 0;
+                    for (int m = 0; m < caught; m++)
+                    {
+                        var ck = WorldKind(content, "moon", a / sys.HabitableAu, a / sys.FrostLineAu, sys.Luminosity, cr);
+                        var cm = new Body { Parent = planetIndex, OrbitUnits = cLo + (cHi - cLo) * cr.NextDouble(), RadiusUnits = Units.Km(cr.Range(1.5f, 40f)), Phase = cr.NextDouble() * Math.PI * 2 };
+                        cm.Kind = "captured " + ck.Label; cm.Terrain = ck.Id; cm.MakeUp = ck.MakeUp; cm.MakeUpDry = ck.MakeUpDry; cm.Interest = ck.Interest * 0.2;
+                        cm.R = ck.Dot[0]; cm.G = ck.Dot[1]; cm.B = ck.Dot[2]; cm.MassKg = MassOf(cm.RadiusUnits, ck.Density);
+                        double am = cm.OrbitUnits / Units.Au(1), mm = Math.Max(1e-30, (b.MassKg + cm.MassKg) / 1.989e30); cm.Period = Math.Sqrt(am * am * am / mm);
+                        sys.Bodies.Add(cm);
+                    }
+                }
                 // a giant impact's moon: now and then (about one rocky world in eight) a body the size of a small planet struck it early on,
                 // and the debris thrown out gathered into one large moon (as Earth's, a quarter its width) on a wide orbit, within its Hill
                 // sphere; from its own place, so every other part of the system stays as it was

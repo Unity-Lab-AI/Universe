@@ -74,3 +74,4 @@ Next time:
 - Check the new content entries load (hot Neptune, intermediate and primordial holes): needs a full run.
 - The rest of DNA-AND's Universe rows (build/work/dna-universe-rows.md: PARTLY and OPEN), then Universe's docs/OPEN-WORK.md.
 - The choppy black-hole fall: processor-bound (the world tick, the gas); the gas made lighter, not yet measured.
+- Every giant has its captured moons as well as its regular ones (SpaceGen, content/moons.unt moon-count and moon-capture): 4 to 24 by its mass, rocks and ice 3 to 80 km across, a tenth to half its Hill sphere out, at any tilt and often backwards, "captured" on their card; rocky worlds keep none. Systems with giants number their bodies anew, so a save made before keeps its bodies' sims by the old numbers.

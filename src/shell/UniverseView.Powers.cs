@@ -58,7 +58,7 @@ namespace Universe.Shell
             World.Events.Hear("element.laid", e => { if (e.Args.Length >= 7) LayElement(e.Args[0].Id, e.Args[1].D, e.Args[2].D, e.Args[3].D, e.Args[4].L, e.Args[5].L, e.Args[6].S); });
             World.Events.Hear("dyson.changed", e =>
             {
-                if (e.Args.Length < 3) return; ulong f = e.Args[0].Id; double was = Systems.DysonOf(f), now = Math.Max(0, Math.Min(1, e.Args[1].D));
+                if (e.Args.Length < 3) return; ulong f = e.Args[0].Id; double was = Systems.DysonOf(f), now = Math.Max(was, Math.Max(0, Math.Min(1, e.Args[1].D)));   // (absolute, and never less than it was: a resend after a load keeps the larger)
                 Systems.Dyson[f] = new KeyValuePair<double, string>(now, e.Args[2].S ?? "");
                 if (was < 1 && now >= 1) World.Events.Emit(World.Tick, "dyson.built", WorldValue.OfId(f), WorldValue.Of(e.Args[2].S ?? ""));   // (closed: a full sphere)
             });

@@ -286,11 +286,12 @@ namespace Universe.Sim
             o.Write(Laid.Count); foreach (var kv in Laid) { o.Write(kv.Key); for (int i = 0; i < Flood.Length; i++) o.Write(i < kv.Value.Length ? kv.Value[i] : 0); }   // (version 6: the elements laid)
             o.Write(Mined != null); if (Mined != null) for (int i = 0; i < Flood.Length; i++) o.Write(i < Mined.Length ? Mined[i] : 0);   // (version 7: the deposits worked out)
             o.Write(Formed.Count); foreach (var kv in Formed) { o.Write(kv.Key); for (int i = 0; i < Flood.Length; i++) o.Write(i < kv.Value.Length ? kv.Value[i] : 0); }   // (version 8: the compounds formed)
-            o.Flush(); return new Universe.Core.Chunk { Name = "WTHR", Version = 8, Data = ms.ToArray() };
+            o.Write(_reactorEver);   // (version 9: a natural reactor has run here, so planet.reactor is said once only, across saves)
+            o.Flush(); return new Universe.Core.Chunk { Name = "WTHR", Version = 9, Data = ms.ToArray() };
         }
         public void Load(Universe.Core.Chunk c)
         {
-            if (c.Name != "WTHR" || c.Version > 8) throw new System.IO.InvalidDataException("not a weather chunk this game can read");
+            if (c.Name != "WTHR" || c.Version > 9) throw new System.IO.InvalidDataException("not a weather chunk this game can read");
             var r = new System.IO.BinaryReader(new System.IO.MemoryStream(c.Data));
             IceShare = r.ReadDouble(); HurricanesPerYear = r.ReadDouble(); TiltDeg = r.ReadDouble(); Events = r.ReadString(); _wasGlacial = r.ReadBoolean();
             if (c.Version >= 2) { int n = r.ReadInt32(); for (int i = 0; i < n; i++) { double h = r.ReadDouble(), ra = r.ReadDouble(), ic = r.ReadDouble(); if (i < HeatNudgeC.Length) { HeatNudgeC[i] = h; RainNudge[i] = ra; IceNudge[i] = ic; } } SeaNudgeM = r.ReadDouble(); }
@@ -303,6 +304,7 @@ namespace Universe.Sim
             if (c.Version >= 7 && r.ReadBoolean()) { Mined = new double[Flood.Length]; for (int i = 0; i < Flood.Length; i++) Mined[i] = r.ReadDouble(); }
             Formed.Clear();
             if (c.Version >= 8) { int nf = r.ReadInt32(); for (int e = 0; e < nf; e++) { string id = r.ReadString(); var a = new double[Flood.Length]; for (int i = 0; i < Flood.Length; i++) a[i] = r.ReadDouble(); Formed[id] = a; } }
+            _reactorEver = c.Version >= 9 && r.ReadBoolean();
         }
     }
 }

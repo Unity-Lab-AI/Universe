@@ -154,7 +154,7 @@ namespace Universe.Sim
             if (newQuakes > 0)
             {
                 int from = Math.Max(0, p.Plates.Recent.Count - newQuakes);
-                for (int i = from; i < p.Plates.Recent.Count; i++) { var e = p.Plates.Recent[i]; w.Events.Emit(tick, "planet.quake", id, WorldValue.Of(e.What ?? ""), WorldValue.Of(e.Size)); }
+                for (int i = from; i < p.Plates.Recent.Count; i++) { var e = p.Plates.Recent[i]; w.Events.Emit(tick, "planet.quake", id, WorldValue.Of(e.What ?? ""), WorldValue.Of(e.Size)); if ((e.What ?? "").Contains("eruption")) w.Events.Emit(tick, "planet.eruption", id, WorldValue.Of(e.Size), WorldValue.Of(e.X), WorldValue.Of(e.Y), WorldValue.Of(e.Z), WorldValue.Of(e.What ?? "")); }   // (an eruption said again as its own event: its VEI and where, for life's die-offs)
                 if (newQuakes > p.Plates.Recent.Count) w.Events.Count(tick, "planet.quakes.unsaid", newQuakes - p.Plates.Recent.Count, id);
                 p.SaidQuakes = p.Plates.Total;
             }

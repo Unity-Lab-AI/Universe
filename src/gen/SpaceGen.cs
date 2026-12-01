@@ -252,6 +252,24 @@ namespace Universe.Gen
         /// flexes it on an oval orbit, P = 21/2 (k2/Q) G Mp^2 R^5 n e^2 / a^6 (k2/Q 0.015 for rock, 0.005 for ice; Io's 0.015 gives its 2.5
         /// W/m2). A neighbouring moon on a near whole-number period ratio (2:1, 3:2, 4:3, as Io, Europa and Ganymede) keeps its orbit pumped
         /// oval (at least 0.004) where it would otherwise round off. 0 for a planet.</summary>
+        /// <summary>Where life could be (content/solar-systems.unt system-life-zone, content/moons.unt moon-life): most likely on a world with
+        /// seas and air in its star's habitable zone; possible too in an ocean kept liquid under a moon's ice by its tides, on a moon with
+        /// thick air, or in a warm world's deep ground; null where it could not (a giant's air, molten rock, airless dry rock).</summary>
+        public static string LifeOdds(StarSystem sys, int i)
+        {
+            if (sys == null || i < 0 || i >= sys.Bodies.Count) return null;
+            var b = sys.Bodies[i]; if (b.Giant) return null;
+            var k = PlanetTerrain.TerrainKind(b.Terrain); if (!k.Solid || k.Molten) return null;
+            var top = b.Parent >= 0 ? sys.Bodies[b.Parent] : b;
+            double au = top.OrbitUnits / Units.Au(1), hz = sys.HabitableAu > 0 ? au / sys.HabitableAu : 9;
+            bool inZone = hz > 0.75 && hz < 1.7, icy = (b.Terrain ?? "").Contains("ice") || (b.Terrain ?? "").Contains("snow");
+            if (k.Water && k.AirKm > 20 && inZone) return "life: most likely here: seas and air in its star's habitable zone";
+            if (b.Parent >= 0 && icy && k.Water && TidalFlux(sys, i) >= 0.01) return "life: possible in the ocean kept liquid under its ice by tides";
+            if (b.Parent >= 0 && k.AirKm >= 60) return "life: possible under its thick air, as Titan's";
+            if (k.Water && icy) return "life: possible in water under its ice, if its inside is warm enough";
+            if (k.Water || (k.AirKm > 20 && hz > 0.5 && hz < 2.5)) return "life: possible but hard, outside the habitable zone";
+            return null;
+        }
         public static double TidalFlux(StarSystem sys, int i)
         {
             if (sys == null || i < 0 || i >= sys.Bodies.Count) return 0;

@@ -225,6 +225,7 @@ namespace Universe.Shell
                     }
                 }
                 bool here = _ground != null && _planet == _tIndex;
+                { var lo = SpaceGen.LifeOdds(sy, _tIndex); if (lo != null) L.Add(lo); }   // (where life could be: the habitable zone, ice-shell moons, thick-air moons)
                 foreach (var m in MakeUp(b, here ? _ground.HasWater : PlanetTerrain.TerrainKind(b.Terrain).Water)) L.Add(m);
                 WorldGravityLines(L, b, here ? _ground.HasWater : PlanetTerrain.TerrainKind(b.Terrain).Water);
                 SpaceFieldLine(L, b.Giant ? "giant-atmosphere" : (b.Terrain ?? "").Contains("ice") || (b.Terrain ?? "").Contains("snow") ? "ice-field" : !PlanetTerrain.TerrainKind(b.Terrain).Water && b.Parent >= 0 ? "regolith" : null);   // (what it gives, by what it is made of)

@@ -32,7 +32,10 @@ namespace Universe.Platform
         private int _lastX, _lastY; private bool _haveLast;
 
         /// <summary>For test runs: act as if the key was just pressed.</summary>
-        public void Press(int key) { if (key >= 0 && key < 256) _pressed[key] = true; }
+        public void Press(int key) { if (key >= 0 && key < 256) { _pressed[key] = true; _byTest[key] = true; } }
+        private readonly bool[] _byTest = new bool[256];
+        /// <summary>True if this frame's press of the key came from a test run's --press, not the person at the keyboard.</summary>
+        public bool ByTest(int key) { return key >= 0 && key < 256 && _byTest[key]; }
 
         public bool IsDown(int key) { return key >= 0 && key < 256 && _down[key]; }
         public bool WasPressed(int key) { return key >= 0 && key < 256 && _pressed[key]; }
@@ -52,7 +55,7 @@ namespace Universe.Platform
         /// <summary>Call once at the start of each frame, after messages are pumped.</summary>
         public void EndFrame()
         {
-            Array.Clear(_pressed, 0, 256);
+            Array.Clear(_pressed, 0, 256); Array.Clear(_byTest, 0, 256);
             MouseDX = MouseDY = 0; Wheel = 0; LeftClicked = false; RightClicked = false; _typed.Clear();
         }
 

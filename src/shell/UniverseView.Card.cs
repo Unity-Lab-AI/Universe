@@ -213,7 +213,17 @@ namespace Universe.Shell
                     L.Add("moons: " + moons);
                     if (b.Locked) L.Add("tidally locked: one face always toward its star, its day as long as its year");
                 }
-                else L.Add("orbit: " + Km(b.OrbitUnits) + " from its planet" + (b.Ecc >= 0.05 ? ", " + (b.Ecc < 0.25 ? "oval" : "a long ellipse") + " (eccentricity " + b.Ecc.ToString("0.00") + ")" : ""));
+                else
+                {
+                    L.Add("orbit: " + Km(b.OrbitUnits) + " from its planet" + (b.Ecc >= 0.05 ? ", " + (b.Ecc < 0.25 ? "oval" : "a long ellipse") + " (eccentricity " + b.Ecc.ToString("0.00") + ")" : ""));
+                    // tidal heating: its planet flexing it from inside (Io 2.5 W/m2, Europa about 0.05; Earth's own inner heat 0.09)
+                    double tf = SpaceGen.TidalFlux(sy, _tIndex);
+                    if (tf >= 0.005)
+                    {
+                        bool icy = (b.Terrain ?? "").Contains("ice") || (b.Terrain ?? "").Contains("snow");
+                        L.Add("tidal heating: " + (tf >= 1 ? tf.ToString("0.#") : tf.ToString("0.###")) + " W per square metre" + (tf >= 0.5 ? (icy ? ": geysers and ice volcanoes" : ": volcanoes, as Io's") : icy && tf >= 0.01 ? ": an ocean kept liquid under its ice" : ": warmed inside"));
+                    }
+                }
                 bool here = _ground != null && _planet == _tIndex;
                 foreach (var m in MakeUp(b, here ? _ground.HasWater : PlanetTerrain.TerrainKind(b.Terrain).Water)) L.Add(m);
                 WorldGravityLines(L, b, here ? _ground.HasWater : PlanetTerrain.TerrainKind(b.Terrain).Water);

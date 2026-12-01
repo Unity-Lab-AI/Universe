@@ -248,6 +248,30 @@ namespace Universe.Gen
             public int Parent = -1; // index of the planet a moon circles
         }
         private static double Frac(double v) { return v - Math.Floor(v); }
+        /// <summary>A moon's tidal heating (content/moons.unt moon-tides), as heat out through its surface (W per square metre): its planet
+        /// flexes it on an oval orbit, P = 21/2 (k2/Q) G Mp^2 R^5 n e^2 / a^6 (k2/Q 0.015 for rock, 0.005 for ice; Io's 0.015 gives its 2.5
+        /// W/m2). A neighbouring moon on a near whole-number period ratio (2:1, 3:2, 4:3, as Io, Europa and Ganymede) keeps its orbit pumped
+        /// oval (at least 0.004) where it would otherwise round off. 0 for a planet.</summary>
+        public static double TidalFlux(StarSystem sys, int i)
+        {
+            if (sys == null || i < 0 || i >= sys.Bodies.Count) return 0;
+            var m = sys.Bodies[i]; if (m.Parent < 0 || m.Parent >= sys.Bodies.Count) return 0;
+            var p = sys.Bodies[m.Parent];
+            double e = Math.Max(0, Math.Min(0.5, m.Ecc));
+            for (int j = 0; j < sys.Bodies.Count; j++)
+            {
+                var o = sys.Bodies[j]; if (j == i || o.Parent != m.Parent || o.Period <= 0 || m.Period <= 0) continue;
+                double r = o.Period > m.Period ? o.Period / m.Period : m.Period / o.Period;
+                foreach (var w in new[] { 2.0, 1.5, 4.0 / 3 }) if (Math.Abs(r - w) < 0.02 * w) e = Math.Max(e, 0.004);
+            }
+            if (e <= 0) return 0;
+            double aM = m.OrbitUnits / Units.Km(1) * 1000, R = m.RadiusUnits / Units.Km(1) * 1000; if (aM <= 0 || R <= 0) return 0;
+            const double G = 6.674e-11; double n = Math.Sqrt(G * (p.MassKg + m.MassKg) / (aM * aM * aM));
+            bool icy = (m.Terrain ?? "").Contains("ice") || (m.Terrain ?? "").Contains("snow");
+            double kq = icy ? 0.005 : 0.015;
+            double P = 10.5 * kq * G * p.MassKg * p.MassKg * Math.Pow(R, 5) * n * e * e / Math.Pow(aM, 6);
+            return P / (4 * Math.PI * R * R);
+        }
         public sealed class StarSystem
         {
             public string StarName; /// <summary>Its star's own name (and its system's: the system of that name).</summary>

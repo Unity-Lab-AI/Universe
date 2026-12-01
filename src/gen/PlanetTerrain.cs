@@ -981,7 +981,9 @@ namespace Universe.Gen
         }
 
         /// <summary>The field under a unit direction (with full detail).</summary>
-        public int FieldAt(double x, double y, double z) { float r, g, b, gl; Height(x, y, z, 20, out r, out g, out b, out gl); return LastField; }
+        public int FieldAt(double x, double y, double z) { float r, g, b, gl; Height(x, y, z, 20, out r, out g, out b, out gl); return LastField >= 0 && MinedAt != null && MinedAt(x, y, z) >= 1 ? -1 : LastField; }   // (a field worked out: none left)
+        /// <summary>How much of the deposits at a spot have been worked out (0 to 1), set by the view from the world's regions; null: none worked.</summary>
+        public Func<double, double, double, double> MinedAt;
 
         /// <summary>Hexagon grid on flat coordinates: which cell, and how close to its edge (0 = on the edge) and centre.</summary>
         private static void Hex(double u, double v, out long ci, out long cj, out double edge, out double centre)

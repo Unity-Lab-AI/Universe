@@ -46,6 +46,14 @@ namespace Universe.Core
                 events.Emit(c.Tick, "element.laid", WorldValue.OfId(c.Args[0].Id), c.Args[1], c.Args[2], c.Args[3], c.Args[4], c.Args[5], WorldValue.Of(c.Args[6].S ?? ""));
                 return null;
             }, WorldValue.Kinds.Id, WorldValue.Kinds.Double, WorldValue.Kinds.Double, WorldValue.Kinds.Double, WorldValue.Kinds.Long, WorldValue.Kinds.Long, WorldValue.Kinds.Text);
+            // field.mine: a deposit worked (the frame, the spot x y z, its area 1 to 10, the share of what is there taken, 0 to 1). Said as
+            // field.mined; the view takes it from the world's regions (src/sim/PlanetWeather.cs Mine), and a region worked out has no field
+            // left (content/resource-fields.unt field-deplete: civilizations that strip them must move on)
+            w.Commands.Register("field.mine", (c, events) =>
+            {
+                events.Emit(c.Tick, "field.mined", WorldValue.OfId(c.Args[0].Id), c.Args[1], c.Args[2], c.Args[3], c.Args[4], c.Args[5]);
+                return null;
+            }, WorldValue.Kinds.Id, WorldValue.Kinds.Double, WorldValue.Kinds.Double, WorldValue.Kinds.Double, WorldValue.Kinds.Long, WorldValue.Kinds.Double);
         }
     }
 }

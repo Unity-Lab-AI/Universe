@@ -68,6 +68,31 @@ namespace Universe.Sim
         /// <summary>The elements laid by the god's element brush, by symbol: per region, the share of the ground they make (0 to 1);
         /// lasting, except a radioactive one, which decays by its half-life in years (<see cref="HalfLifeYears"/>, set by the view
         /// from content/elements.unt; none: stable).</summary>
+        /// <summary>Per region, how much of its deposits has been worked out (0 none, 1 all: no field left there). Lasting.</summary>
+        public double[] Mined;
+        /// <summary>Works the deposits in the regions within reach (unit direction, reach in radians), taking amount of what is left,
+        /// strongest at the middle. Returns how many regions it worked out completely this time.</summary>
+        public int Mine(PlanetRegions regions, double x, double y, double z, double reachRad, double amount)
+        {
+            if (Mined == null) Mined = new double[Flood.Length];
+            double cr = System.Math.Cos(System.Math.Min(System.Math.PI, System.Math.Max(reachRad, 0.01))); int gone = 0;
+            for (int i = 0; i < Mined.Length; i++)
+            {
+                double rx, ry, rz; regions.RegionCentre(i, out rx, out ry, out rz); double c = rx * x + ry * y + rz * z; if (c < cr) continue;
+                double before = Mined[i]; Mined[i] = System.Math.Min(1, Mined[i] + (1 - Mined[i]) * amount * System.Math.Max(0.25, (c - cr) / System.Math.Max(1e-6, 1 - cr)));
+                if (Mined[i] > 0.999) Mined[i] = 1;
+                if (before < 1 && Mined[i] >= 1) gone++;
+            }
+            return gone;
+        }
+        /// <summary>How much of the deposits at a spot have been worked out (its region: the one whose middle is nearest), 0 to 1.</summary>
+        public double MinedAt(PlanetRegions regions, double x, double y, double z)
+        {
+            if (Mined == null) return 0;
+            int best = -1; double bc = -2;
+            for (int i = 0; i < Mined.Length; i++) { double rx, ry, rz; regions.RegionCentre(i, out rx, out ry, out rz); double c = rx * x + ry * y + rz * z; if (c > bc) { bc = c; best = i; } }
+            return best >= 0 ? Mined[best] : 0;
+        }
         public readonly System.Collections.Generic.SortedDictionary<string, double[]> Laid = new System.Collections.Generic.SortedDictionary<string, double[]>(System.StringComparer.Ordinal);
         public readonly System.Collections.Generic.Dictionary<string, double> HalfLifeYears = new System.Collections.Generic.Dictionary<string, double>(System.StringComparer.Ordinal);
         /// <summary>Lays an element in the regions within reach (unit direction, reach in radians), strongest at the middle; amount a share of the ground.</summary>
@@ -181,11 +206,12 @@ namespace Universe.Sim
             for (int i = 0; i < Soup.Length; i++) o.Write(Soup[i]);   // (version 4: the sea's soup)
             o.Write(Radiation);   // (version 5: radiation)
             o.Write(Laid.Count); foreach (var kv in Laid) { o.Write(kv.Key); for (int i = 0; i < Flood.Length; i++) o.Write(i < kv.Value.Length ? kv.Value[i] : 0); }   // (version 6: the elements laid)
-            o.Flush(); return new Universe.Core.Chunk { Name = "WTHR", Version = 6, Data = ms.ToArray() };
+            o.Write(Mined != null); if (Mined != null) for (int i = 0; i < Flood.Length; i++) o.Write(i < Mined.Length ? Mined[i] : 0);   // (version 7: the deposits worked out)
+            o.Flush(); return new Universe.Core.Chunk { Name = "WTHR", Version = 7, Data = ms.ToArray() };
         }
         public void Load(Universe.Core.Chunk c)
         {
-            if (c.Name != "WTHR" || c.Version > 6) throw new System.IO.InvalidDataException("not a weather chunk this game can read");
+            if (c.Name != "WTHR" || c.Version > 7) throw new System.IO.InvalidDataException("not a weather chunk this game can read");
             var r = new System.IO.BinaryReader(new System.IO.MemoryStream(c.Data));
             IceShare = r.ReadDouble(); HurricanesPerYear = r.ReadDouble(); TiltDeg = r.ReadDouble(); Events = r.ReadString(); _wasGlacial = r.ReadBoolean();
             if (c.Version >= 2) { int n = r.ReadInt32(); for (int i = 0; i < n; i++) { double h = r.ReadDouble(), ra = r.ReadDouble(), ic = r.ReadDouble(); if (i < HeatNudgeC.Length) { HeatNudgeC[i] = h; RainNudge[i] = ra; IceNudge[i] = ic; } } SeaNudgeM = r.ReadDouble(); }
@@ -193,7 +219,9 @@ namespace Universe.Sim
             if (c.Version >= 4) for (int i = 0; i < Soup.Length; i++) Soup[i] = r.ReadDouble();
             if (c.Version >= 5) Radiation = r.ReadDouble();
             Laid.Clear();
+            Mined = null;
             if (c.Version >= 6) { int ne = r.ReadInt32(); for (int e = 0; e < ne; e++) { string sym = r.ReadString(); var a = new double[Flood.Length]; for (int i = 0; i < Flood.Length; i++) a[i] = r.ReadDouble(); Laid[sym] = a; } }
+            if (c.Version >= 7 && r.ReadBoolean()) { Mined = new double[Flood.Length]; for (int i = 0; i < Flood.Length; i++) Mined[i] = r.ReadDouble(); }
         }
     }
 }

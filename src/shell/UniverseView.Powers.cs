@@ -48,6 +48,13 @@ namespace Universe.Shell
             if (_fxHeard) return; _fxHeard = true;
             World.Events.Hear("power.applied", e => { _lastPower = (e.Args[0].S ?? "").ToLowerInvariant(); }); World.Events.Hear("power.applied", e => AddFx(FxKind(e.Args[0].S), e.Args[1].Id, e.Args[2].D, e.Args[3].D, e.Args[4].D, e.Args[5].L, e.Args[6].L));
             World.Events.Hear("element.laid", e => { if (e.Args.Length >= 7) LayElement(e.Args[0].Id, e.Args[1].D, e.Args[2].D, e.Args[3].D, e.Args[4].L, e.Args[5].L, e.Args[6].S); });
+            World.Events.Hear("field.mined", e =>
+            {
+                if (e.Args.Length < 6 || _wWorld == null || _wBody == null || e.Args[0].Id != _wBody.Id || _ground == null || _wWorld.Weather == null || _wWorld.Regions == null) return;
+                double mx = e.Args[1].D, my = e.Args[2].D, mz = e.Args[3].D, ml = Math.Sqrt(mx * mx + my * my + mz * mz); if (ml <= 0 || double.IsNaN(ml)) return;
+                double rkm = 0.5 * Math.Pow(2, Math.Max(1, Math.Min(10, e.Args[4].L)) - 1);
+                _wWorld.Weather.Mine(_wWorld.Regions, mx / ml, my / ml, mz / ml, Math.Max(0.01, rkm / Math.Max(1, _ground.Radius)), Math.Max(0, Math.Min(1, e.Args[5].D)));
+            });
             World.Events.Hear("harvest.reaped", e => { if (e.Args.Length >= 6) AddFx("reap", e.Args[0].Id, e.Args[1].D, e.Args[2].D, e.Args[3].D, e.Args[4].L, e.Args[5].L); });
             World.Events.Hear("life.sparked.at", e => { if (e.Args.Length >= 4) AddFx("spark", e.Args[0].Id, e.Args[1].D, e.Args[2].D, e.Args[3].D, 2, 8); });
         }
@@ -233,6 +240,7 @@ namespace Universe.Shell
         {
             if (_ground == null) return;
             var ww = _wWorld; var body = _wBody;
+            if (ww != null && ww.Weather != null && ww.Regions != null && ww.Weather.Mined != null) { var mw = ww.Weather; var mr = ww.Regions; _ground.MinedAt = (mx, my, mz) => mw.MinedAt(mr, mx, my, mz); } else _ground.MinedAt = null;
             if (ww == null || ww.Weather == null || ww.Regions == null || ww.Weather.Laid.Count == 0) { _ground.LaidAt = null; return; }
             var wx = ww.Weather; var regs = ww.Regions;
             _ground.LaidAt = (double x, double y, double z, out string sym, out double sh, out float[] col) =>
@@ -241,6 +249,14 @@ namespace Universe.Shell
                 var l = wx.LaidAt(regs, x, y, z); if (l.Count == 0) return false;
                 sym = l[0].Key; sh = l[0].Value; col = ElementColour(sym); return true;
             };
+        }
+        /// <summary>For the game: the resource field at a spot on the world you are at (its id from content/resource-fields.unt, or null:
+        /// none, or worked out), and how much of it has been worked out (0 to 1). Mining it: the field.mine command.</summary>
+        public string FieldHere(double x, double y, double z, out double mined)
+        {
+            mined = 0; if (_ground == null) return null; double l = Math.Sqrt(x * x + y * y + z * z); if (l <= 0) return null; x /= l; y /= l; z /= l;
+            if (_wWorld != null && _wWorld.Weather != null && _wWorld.Regions != null) mined = _wWorld.Weather.MinedAt(_wWorld.Regions, x, y, z);
+            int f = _ground.FieldAt(x, y, z); return f >= 0 && f < Universe.Gen.PlanetTerrain.Fields.Count ? Universe.Gen.PlanetTerrain.Fields[f].Id : null;
         }
         private readonly Dictionary<string, float[]> _elColour = new Dictionary<string, float[]>(StringComparer.OrdinalIgnoreCase);
         private float[] ElementColour(string symbol)

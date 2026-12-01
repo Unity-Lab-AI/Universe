@@ -53,7 +53,7 @@ namespace Universe.Shell
                 if (e.Args.Length < 6 || _wWorld == null || _wBody == null || e.Args[0].Id != _wBody.Id || _ground == null || _wWorld.Weather == null || _wWorld.Regions == null) return;
                 double mx = e.Args[1].D, my = e.Args[2].D, mz = e.Args[3].D, ml = Math.Sqrt(mx * mx + my * my + mz * mz); if (ml <= 0 || double.IsNaN(ml)) return;
                 double rkm = 0.5 * Math.Pow(2, Math.Max(1, Math.Min(10, e.Args[4].L)) - 1);
-                _wWorld.Weather.Mine(_wWorld.Regions, mx / ml, my / ml, mz / ml, Math.Max(0.01, rkm / Math.Max(1, _ground.Radius)), Math.Max(0, Math.Min(1, e.Args[5].D)));
+                if (_wWorld.Weather.Mine(_wWorld.Regions, mx / ml, my / ml, mz / ml, Math.Max(0.01, rkm / Math.Max(1, _ground.Radius)), Math.Max(0, Math.Min(1, e.Args[5].D))) > 0) { HookLaid(); System.Threading.Interlocked.Increment(ref _ground.Generation); }   // (a region worked out: the ground made again without its field)
             });
             World.Events.Hear("harvest.reaped", e => { if (e.Args.Length >= 6) AddFx("reap", e.Args[0].Id, e.Args[1].D, e.Args[2].D, e.Args[3].D, e.Args[4].L, e.Args[5].L); });
             World.Events.Hear("life.sparked.at", e => { if (e.Args.Length >= 4) AddFx("spark", e.Args[0].Id, e.Args[1].D, e.Args[2].D, e.Args[3].D, 2, 8); });

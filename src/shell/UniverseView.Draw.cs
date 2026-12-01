@@ -637,6 +637,7 @@ namespace Universe.Shell
                             double mag = -26.74 - 2.5 * Math.Log10(Math.Max(1e-60, lum * au * au / d2));
                             float kb = lf * (float)Math.Min(64, Math.Pow(10, -0.2 * (mag + 1)));   // (by its real brightness: up to white at magnitude -1, and past it into the glow for the brightest, drawn in real light)
                             if (now >= 0 && now < _kinds.Count) { double sw = KindSwell(_kinds[now]); if (sw > 1) { v.Size *= (float)sw; kb *= (float)(1 / (sw * sw)); } }   // (gravity off: blown apart by its own pressure, bigger and thinner)
+                            if (Systems.Dyson.Count > 0 && _near >= 0) { double dd = Systems.DysonOf(Universe.Core.WorldState.ChildId(Universe.Core.WorldState.ChildId(World.Root.Id, FrameKind.Galaxy, _near), FrameKind.System, k)); if (dd > 0) kb *= (float)(1 - 0.97 * Math.Min(1, dd)); }   // (a Dyson build round it: the share of its light it catches is gone from sight; a closed sphere glows only in the infrared)
                             v.R *= kb; v.G *= kb; v.B *= kb; if (_localDead.Contains(k)) { v.R = 0; v.G = 0; v.B = 0; } _localDrawn[k] = v;   // (a star that died in a supernova: gone)
                         }
                         _localBuf.Write(_localDrawn, _localCount); _localLf = lf; _localWritten = _localVersion; _localWrittenN = _localCount;

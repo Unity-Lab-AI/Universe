@@ -413,7 +413,7 @@ namespace Universe.Shell
                     // the worlds round you each sing a note of their own (the music of the spheres): its pitch from its orbit, faster
                     // orbits higher (a year at 220 Hz, by the cube root of how many times a year it goes round), louder the nearer it is
                     var vh = new double[4]; var va = new double[4];
-                    if (_system != null && _matterScale <= 0 && _spaceScale <= 0)
+                    if (_system != null && _matterScale <= 0 && _spaceScale <= 0 && Settings.Get("world-voices", false))   // (off unless the setting is on)
                     {
                         var best = new List<KeyValuePair<double, int>>();
                         for (int bi = 0; bi < _system.Bodies.Count; bi++) { double bx, by, bz; BodyPos(bi, out bx, out by, out bz); double dx = bx - _ox, dy = by - _oy, dz = bz - _oz; best.Add(new KeyValuePair<double, int>(Math.Sqrt(dx * dx + dy * dy + dz * dz), bi)); }

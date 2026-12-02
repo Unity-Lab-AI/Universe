@@ -92,5 +92,5 @@ Next time:
 - planet.eruption: a great or super eruption said as its own event (its VEI and where), for life's die-offs; planet.reactor when a natural fission reactor first runs (saved).
 - Galaxy collisions: once two galaxies' discs overlap, the starburst between them is drawn, young blue-white stars and pink hydrogen knots brightest in the crowded middle.
 - Natural weathering on a ground spot's card, by the carbon thermostat's own law (rain, warmth, the air's CO2): clay and limestone, laterite, or barely touched.
-- Sound: the four worlds nearest you each sing their own note over the place's song, pitched by their orbit (a year at 220 Hz), louder the nearer (Sound.Voices).
+- Sound: the four worlds nearest you each sing their own note over the place's song, pitched by their orbit (a year at 220 Hz), louder the nearer (Sound.Voices). Off unless the setting world-voices is on (the user doubts sound).
 - Tours: a dark-nebula pick (sight2's nebula stop); a test run's --press never pauses a tour; every tour shot traced in the zoom log ten times a second.

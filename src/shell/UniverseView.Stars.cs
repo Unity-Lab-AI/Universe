@@ -158,6 +158,29 @@ namespace Universe.Shell
             return best;
         }
 
+        // how deep in a nebula each opened star system sits (0 clear space, 1 at a thick cloud's heart): its place kept when it opens,
+        // worked out once its galaxy's clusters and nebulae are made (SpaceGen.Structures' features: emission, reflection and dark
+        // nebulae, by their radius), then kept
+        private readonly Dictionary<ulong, double[]> _nebAt2 = new Dictionary<ulong, double[]>(); private readonly Dictionary<ulong, double> _nebDepth = new Dictionary<ulong, double>();
+        /// <summary>How deep in a nebula the star system with this frame sits: 0 clear space, rising to 1 at the heart of a thick cloud (an
+        /// emission, reflection or dark nebula; the deepest of those it is in, by how far in from its edge). 0 for a system not opened yet,
+        /// or while its galaxy's nebulae are still being made. For the game: thick clouds slow travel and hold gas.</summary>
+        public double NebulaDepth(ulong systemFrame)
+        {
+            double v; if (_nebDepth.TryGetValue(systemFrame, out v)) return v;
+            double[] at; if (!_nebAt2.TryGetValue(systemFrame, out at)) return 0;
+            int gi = (int)at[3]; if (gi < 0 || gi >= _galaxies.Count) return 0; var g = _galaxies[gi]; var f = g.Features; if (f == null) return 0;
+            double best = 0;
+            for (int i = 0; i < f.Count; i++)
+            {
+                var ft = f[i]; if (ft.Length < 5) continue; int kind = (int)ft[4]; if (kind != 2 && kind != 3 && kind != 6) continue;
+                double ux, uy, uz; ToUniverse(g, ft[0], ft[1], ft[2], out ux, out uy, out uz);
+                double r = ft[3] * g.Scale; if (r <= 0) continue;
+                double dx = at[0] - ux, dy = at[1] - uy, dz = at[2] - uz, d = Math.Sqrt(dx * dx + dy * dy + dz * dz);
+                if (d < r) { double depth = 1 - d / r; depth = depth * (2 - depth); if (kind == 6) depth = Math.Min(1, depth * 1.25); best = Math.Max(best, depth); }   // (deepest at the heart; a dark cloud the thickest)
+            }
+            best = Math.Max(0, Math.Min(1, best)); _nebDepth[systemFrame] = best; return best;
+        }
         // where a star of the near galaxy sits in the universe
         private void StarPos(int k, out double x, out double y, out double z)
         {
@@ -205,6 +228,7 @@ namespace Universe.Shell
                 // its star burning on the world's tick under the system's own frame: a main-sequence star (a remnant or a giant keeps the
                 // light it was made with), its age when the world began a share of its main-sequence life, from its own seed
                 _sysFrame = World.Open(World.Open(World.Root, FrameKind.Galaxy, _near), FrameKind.System, k);
+                { double nx, ny, nz; StarPos(k, out nx, out ny, out nz); _nebAt2[_sysFrame.Id] = new[] { nx, ny, nz, _near }; }   // (where it sits, for how deep in a nebula it is: NebulaDepth)
                 if (!kind.Remnant && _system.RadiusSol < 4 * Math.Max(1, DetMath.Pow(Math.Max(0.08, _system.MassSol), 0.8)))
                 {
                     double life = 1e10 * DetMath.Pow(Math.Max(0.08, _system.MassSol), -2.5), born = Math.Min(1.2e10, 0.9 * life * DetMath.Hash01(_galaxies[_near].Seed * 31UL + StarSeed(k), 0xA6EUL));

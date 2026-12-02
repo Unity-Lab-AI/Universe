@@ -2,7 +2,7 @@
 title: U1 · Toolchain — Windows' built-in C# compiler
 status: verified
 sources: [build.cmd, release.cmd, docs/HOW-TO-BUILD.md, DNA-AND docs/DESIGN.md (rounds 19–20)]
-last-verified: 1591b7f
+last-verified: 10c832e
 ---
 
 # U1 · Toolchain
@@ -17,7 +17,7 @@ Universe is plain C# 5 compiled by `csc.exe`, the C# compiler inside the .NET Fr
 |---|---|
 | `csc.exe` | The compiler that comes with Windows |
 | The core .NET runtime (`mscorlib`, `System`, `System.Drawing` and Windows Forms for the installer's wizard) | Ships with Windows |
-| Windows system files (`kernel32`, `user32`, `gdi32`, `psapi`, `d3d12`, `dxgi`, `d3dcompiler_47`, Media Foundation) | Called directly from our own declarations for the window, input, graphics, timing and the MP4 |
+| Windows system files (`kernel32`, `user32`, `gdi32`, `psapi`, `d3d12`, `dxgi`, `d3dcompiler_47`) | Called directly from our own declarations for the window, input, graphics and timing |
 
 Not used: packages, libraries, engines, outside build tools, stored art.
 

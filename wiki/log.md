@@ -133,3 +133,4 @@ Append-only. Newest at the bottom.
 - 2026-11-08 (the tour's zooms fly along the view): DNA-AND DESIGN 723.
 - 2026-11-08 (the pull-out looks down): DNA-AND DESIGN 724.
 - 2026-11-08 (clips named name.cdf97w.webm, shown as video in Discord and every player): DESIGN 725.
+- 2026-12-02 (docs sweep, #0439): the clip rows true to the code: every clip a .cdf97w.webm through our own VP9 writer, no MP4 or Media Foundation, no clip-format picker; Mp4Writer.cs named nowhere (u01, u04, u09).

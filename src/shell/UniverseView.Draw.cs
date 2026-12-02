@@ -168,6 +168,33 @@ namespace Universe.Shell
                 _nearLocal = all; _nearKinds = allK; _nearDrawn = all; _nearBuf.Write(all, all.Length);
                 BuildGrid();
             }
+            DysonDimPoints();
+        }
+
+        // a star wrapped in a Dyson build dimmed in the galaxy and universe views too, by the share its collectors catch (as the system view
+        // dims it: 3% left when closed), its light turned to the dull red of the collectors' waste heat as it closes; the near galaxy's
+        // points and its far glow written again whenever a build changes or the points are made anew
+        private object _dysonDimFor; private double _dysonDimSig = double.NaN;
+        private void DysonDimPoints()
+        {
+            if (_near < 0 || _nearLocal == null || _nearBuf == null) return;
+            double sig = Systems.Dyson.Count; foreach (var kv in Systems.Dyson) sig += kv.Value.Key * 7.13 + (kv.Key % 1000) * 1e-3;
+            if (ReferenceEquals(_dysonDimFor, _nearLocal) && sig == _dysonDimSig) return;
+            bool first = !ReferenceEquals(_dysonDimFor, _nearLocal); _dysonDimFor = _nearLocal; double was = _dysonDimSig; _dysonDimSig = sig;
+            if (Systems.Dyson.Count == 0 && (first || double.IsNaN(was))) return;   // (nothing built: the points as made)
+            var g = _galaxies[_near]; var near = (StarVertex[])_nearLocal.Clone(); var far = g.FarPts != null ? (StarVertex[])g.FarPts.Clone() : null; bool any = false;
+            foreach (var kv in Systems.Dyson)
+            {
+                var f = World.Get(kv.Key); if (f == null || f.Parent == null || f.Parent.Index != _near) continue;
+                long k = f.Index; double done = Math.Max(0, Math.Min(1, kv.Value.Key)); if (done <= 0) continue;
+                float left = (float)(1 - 0.97 * done);
+                Func<StarVertex, StarVertex> dim = v => { float lum = Math.Max(v.R, Math.Max(v.G, v.B)); v.R = v.R * left + lum * 0.30f * (float)done; v.G = v.G * left + lum * 0.05f * (float)done; v.B = v.B * left; return v; };
+                if (k >= 0 && k < near.Length) { near[k] = dim(near[k]); any = true; }
+                if (far != null && k >= 0 && k < far.Length) far[k] = dim(far[k]);
+            }
+            if (!any && Systems.Dyson.Count > 0 && !first) return;
+            _nearBuf.Write(near, near.Length); _nearDrawn = near;
+            if (far != null && g.Far != null) g.Far.Write(far, far.Length);
         }
 
         // inside a star cluster: its own stars made round you at its real density (a globular cluster's core about 1,000 stars a

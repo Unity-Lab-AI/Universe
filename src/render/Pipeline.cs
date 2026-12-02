@@ -212,7 +212,7 @@ VO VS(uint vid : SV_VertexID, uint iid : SV_InstanceID)
             s.color.a = 1;
         }
     }
-    bool holeHidden = false;
+    bool holeHidden = false; float holeCap = 1e30;   // (holeCap: a hole's thing behind it never spills its glow over the shadow's rim)
     if (extra.y > 0)
     {
         // a feeding black hole's own things, in its own frame (its disc level, its horizon's radius 1), each worked out here
@@ -300,7 +300,9 @@ VO VS(uint vid : SV_VertexID, uint iid : SV_InstanceID)
                     if (pl < 1e-5) perp = normalize(cross(toHole, float3(0, 1, 0.001))); else perp /= pl;
                     float3 nd = toHole * cos(ang2) + perp * sin(ang2);
                     s.pos = cam + nd * length(rel); s.color.rgb *= 0.85;
+                    holeCap = max(0.0, ang2 - th) * length(rel);
                 }
+                else holeCap = max(0.0, acos(saturate(cang)) - th) * length(rel);   // (just outside the cone: its glow kept off the shadow, so the rim stays round)
             }
         }
     }
@@ -308,6 +310,7 @@ VO VS(uint vid : SV_VertexID, uint iid : SV_InstanceID)
     float2 c = corners[vid];
     float4 cc0 = mul(float4(s.pos, 1), viewProj);
     float size = max(s.size * misc.y, cc0.w * screen.z); // never smaller than screen.z of the view distance
+    size = min(size, holeCap);
     if (nebSprite > 0)
     {
         // a nebula's light kept by its size on screen: each point's own glow is a share of the cloud's radius; once that is smaller

@@ -786,6 +786,16 @@ namespace Universe.Gen
         // the colour each field shows in the resource view, and whether it is buried out of sight
         private static readonly string[] FieldIds = { "ocean-water", "volcanic-sulfide", "epithermal", "porphyry", "orogenic-gold", "skarn", "pegmatite",
             "placer", "evaporite", "laterite", "banded-iron", "kimberlite", "layered-intrusion", "coal", "oil-gas", "sediment-copper", "ice-field" };
+        /// <summary>A colour that tells kinds apart, as the colour mode wants it (setting colour-mode: 0 normal, 1 high contrast, 2 blue
+        /// and orange for red-green colour blindness): at 2 a red-green difference moved onto blue against orange (red to orange, green to
+        /// blue), at 1 the colour pushed away from grey. The same rule as the game's life colours (GodLook.ColourMode).</summary>
+        private static int _mode, _modeAt = int.MinValue / 2;
+        public static void ForColourMode(ref float r, ref float g, ref float b)
+        {
+            int now = Environment.TickCount; if (now - _modeAt > 500 || now < _modeAt) { _mode = Universe.Platform.Settings.Get("colour-mode", 0); _modeAt = now; } int mode = _mode;   // (read twice a second at most: this runs for every point of ground)
+            if (mode == 2) { float l = (r + g) * 0.5f, d = r - g; r = l + 0.5f * d; g = l + 0.15f * d; b = Math.Max(0f, Math.Min(1f, b - 0.8f * d)); r = Math.Max(0f, Math.Min(1f, r)); g = Math.Max(0f, Math.Min(1f, g)); }
+            else if (mode == 1) { float m = (r + g + b) / 3f; r = Math.Max(0f, Math.Min(1f, m + (r - m) * 1.6f)); g = Math.Max(0f, Math.Min(1f, m + (g - m) * 1.6f)); b = Math.Max(0f, Math.Min(1f, m + (b - m) * 1.6f)); }
+        }
         private static readonly float[,] FieldColour = { { 0.2f, 0.5f, 1f }, { 1f, 0.92f, 0.1f }, { 1f, 0.6f, 0.1f }, { 0.2f, 0.95f, 0.6f }, { 1f, 0.75f, 0f },
             { 0.75f, 0.4f, 1f }, { 1f, 0.5f, 0.8f }, { 1f, 0.88f, 0.45f }, { 1f, 1f, 1f }, { 0.95f, 0.32f, 0.12f }, { 0.8f, 0.1f, 0.1f }, { 0.45f, 0.9f, 1f },
             { 0.65f, 0.65f, 0.25f }, { 0.55f, 0.55f, 0.58f }, { 0.95f, 0.2f, 0.95f }, { 0.2f, 0.75f, 0.25f }, { 0.75f, 0.97f, 1f } };
@@ -964,7 +974,7 @@ namespace Universe.Gen
         private void ViewColour(int field, double h, ref float r, ref float g, ref float b, ref float glow)
         {
             if (field < 0) { float grey = (r + g + b) / 3 * 0.35f; r = g = b = grey; glow = 0; return; }   // no field: dim grey
-            r = FieldColour[field, 0]; g = FieldColour[field, 1]; b = FieldColour[field, 2]; glow = 0.55f;  // lit even at night
+            r = FieldColour[field, 0]; g = FieldColour[field, 1]; b = FieldColour[field, 2]; ForColourMode(ref r, ref g, ref b); glow = 0.55f;  // lit even at night
         }
 
         /// <summary>Where on the planet a field of this kind can be found (unit direction), searching from a seed.</summary>

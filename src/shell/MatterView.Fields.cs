@@ -33,6 +33,7 @@ namespace Universe.Shell
                 float a = (float)Math.Min(1, amp) * fade, mix = (float)env;
                 int gc = (int)(Hash(i, j * 7 + l, tick + 1, 0x61UL) * 3);                 // (the strong field's colours, flickering among the three)
                 float r0 = qc[0] * mix + FieldColour[gc][0] * (1 - mix) * 0.6f, g0 = qc[1] * mix + FieldColour[gc][1] * (1 - mix) * 0.6f, b0 = qc[2] * mix + FieldColour[gc][2] * (1 - mix) * 0.6f;
+                Universe.Gen.PlanetTerrain.ForColourMode(ref r0, ref g0, ref b0);   // (the three colour charges told apart by red and green: the colour mode's rule)
                 float sign = packet >= 0 ? 1f : 0.55f;                                     // (the wave's two signs: crest bright, trough dimmer)
                 Add(glow, x, y, z, step * (0.35 + 0.5 * amp), r0 * a * sign, g0 * a * sign, b0 * a * sign, s);
             }

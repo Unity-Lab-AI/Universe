@@ -138,7 +138,7 @@ namespace Universe.Shell
             }
             Add(glow, 0, 0, 0, s * 0.10, 1f, 0.98f, 0.95f, s); Add(glow, 0, 0, 0, s * 0.2, 0.6f, 0.55f, 0.6f, s);
         }
-        private static string WayWords(double km) { double ly = km / 9.4607e12; return ly >= 1e9 ? (ly / 1e9).ToString("0.#") + " billion light-years" : ly >= 1e6 ? (ly / 1e6).ToString("0.#") + " million light-years" : ly >= 1 ? ly.ToString(ly >= 100 ? "N0" : "0.#") + " light-years" : ScaleHud.Words(km); }
+        private static string WayWords(double km) { if (km <= 0) return "0 m"; double ly = km / 9.4607e12; return ly >= 1e9 ? (ly / 1e9).ToString("0.#") + " billion light-years" : ly >= 1e6 ? (ly / 1e6).ToString("0.#") + " million light-years" : ly >= 1 ? ly.ToString(ly >= 100 ? "N0" : "0.#") + " light-years" : ScaleHud.Words(km); }
         private static string Secs(double t)
         {
             if (t < 1e-3) return (t * 1e6).ToString("0.#") + " microseconds";

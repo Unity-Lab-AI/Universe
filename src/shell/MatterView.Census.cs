@@ -10,6 +10,7 @@ namespace Universe.Shell
         // at every tenfold, so a size with nothing real in it shows as one (a click there still flies, to a spot on the face or a
         // point ahead, but that is a place, not a thing) ──
         private readonly int[] _census = new int[9];
+        private static readonly string[] CensusOne = { "grain", "atom", "", "electron", "quark", "proton or neutron", "molecule", "nucleus", "thing on the surface" };
         private static readonly string[] CensusNames = { "grains", "atoms", "", "electrons", "quarks", "protons and neutrons", "molecules", "nuclei", "things on the surface" };
         private void Count()
         {
@@ -22,7 +23,7 @@ namespace Universe.Shell
         public string CensusWords()
         {
             var parts = new List<string>();
-            for (int k = 0; k < _census.Length; k++) if (k != 2 && _census[k] > 0) parts.Add(_census[k].ToString("N0") + " " + CensusNames[k]);
+            for (int k = 0; k < _census.Length; k++) if (k != 2 && _census[k] > 0) parts.Add(_census[k].ToString("N0") + " " + (_census[k] == 1 ? CensusOne[k] : CensusNames[k]));
             if (parts.Count > 0) return "to pick here: " + string.Join(", ", parts);
             return _census[2] > 0 ? "to pick here: nothing real at this size, only places on the face" : "to pick here: nothing at this size";
         }

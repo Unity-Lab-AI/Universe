@@ -199,7 +199,7 @@ namespace Universe.Shell
         {
             if (t == null || t.Length <= limit) return t; int cut = -1;
             foreach (var sep in new[] { "; ", ": ", ", " }) { int k = t.LastIndexOf(sep, limit); if (k > cut) cut = k; }
-            return cut > limit / 2 ? t.Substring(0, cut) : t.Substring(0, limit).TrimEnd();
+            if (cut > limit / 2) return t.Substring(0, cut); int sp = t.LastIndexOf(' ', limit); return sp > limit / 2 ? t.Substring(0, sp) : t.Substring(0, limit).TrimEnd();   // (never a word cut in half)
         }
         private static string Secs(double t)
         {

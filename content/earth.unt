@@ -1,0 +1,735 @@
+# Universe content · the earth-science lists: real seeds for ocean zones, landforms, the chemicals life uses, soil types, water
+# bodies, weather types, climate types, natural disasters, the air's gases, plate and volcano activity, and the seasons and the day
+# and night. Each entry is a real kind of thing, said plainly; the game fills each list out from these seeds and the rules round them.
+# researched: Wikipedia "Pelagic zone", "Benthic zone", "Landform", "Biomolecule", "USDA soil taxonomy", "Body of water",
+#   "Cloud", "Köppen climate classification", "Natural disaster", "Atmosphere of Earth", "Volcano", "Plate tectonics", "Season",
+#   "Day length" (and Britannica, NOAA, USGS)
+# Spec: docs/CONTENT-FORMAT.md · the other entries of these kinds: climate.unt, geology.unt, physics.unt
+
+# ── 41 · Ocean zones (by depth, then by the sea floor) ──
+
+@ocean-zone sunlit
+name: Sunlit zone (epipelagic)
+real: yes
+depth: 0 to 200 m
+says: enough light for plants to make food; nearly all the sea's life and its plankton live here, mixed by wind and waves
+
+@ocean-zone twilight
+name: Twilight zone (mesopelagic)
+depth: 200 to 1,000 m
+real: yes
+says: dim blue light, too little to grow by; many animals rise to the surface each night to feed and sink back by day
+
+@ocean-zone midnight
+name: Midnight zone (bathypelagic)
+depth: 1,000 to 4,000 m
+real: yes
+says: no sunlight at all; cold, crushing, the only light from animals that make their own
+
+@ocean-zone abyss
+name: Abyssal zone
+depth: 4,000 to 6,000 m
+real: yes
+says: near-freezing water over the wide flat sea floor, fed by a slow snow of dead matter from above
+
+@ocean-zone trench
+name: Hadal zone (the trenches)
+depth: 6,000 to 11,000 m
+real: yes
+says: the deep trenches where one plate dives under another; over a thousand times the air's pressure
+
+@ocean-zone intertidal
+name: Intertidal zone
+real: yes
+says: the shore between high and low tide, under water and dry by turns twice a day
+
+@ocean-zone shelf
+name: Continental shelf
+depth: 0 to about 200 m
+real: yes
+says: the shallow sunlit edge of a continent under the sea, the richest fishing grounds
+
+@ocean-zone reef
+name: Coral reef
+real: yes
+needs: clear warm sea, 20 to 29 °C, shallow enough for sunlight
+says: rock built by tiny coral animals over thousands of years, home to a quarter of all sea life
+
+@ocean-zone vent
+name: Hydrothermal vent
+real: yes
+says: hot mineral water gushing from the sea floor where plates pull apart; life there feeds on chemistry, not sunlight
+
+@ocean-zone polar-sea
+name: Polar sea and sea ice
+real: yes
+says: seas that freeze over each winter; the ice's edge blooms with plankton when the light returns
+
+# ── 42 · Landforms ──
+
+@landform mountain
+name: Mountain
+real: yes
+says: land raised high where plates collide or volcanoes build up, worn down by ice, water and wind
+
+@landform plateau
+name: Plateau
+real: yes
+says: a wide high flat land, lifted whole or built of lava flows
+
+@landform valley
+name: Valley
+real: yes
+says: low land between hills; V-shaped where a river cut it, U-shaped where a glacier did
+
+@landform canyon
+name: Canyon
+real: yes
+says: a deep steep valley cut by a river through rising land over millions of years
+
+@landform plain
+name: Plain
+real: yes
+says: wide flat low land, often laid down by rivers flooding over it
+
+@landform hill
+name: Hill
+real: yes
+says: raised land lower and rounder than a mountain
+
+@landform delta
+name: Delta
+real: yes
+says: a fan of mud and sand a river drops where it slows into a sea or lake
+
+@landform dune
+name: Sand dune
+real: yes
+says: a hill of sand heaped by the wind, creeping downwind a few metres a year
+
+@landform cliff
+name: Cliff
+real: yes
+says: a steep rock face, often where waves cut into the land
+
+@landform cave
+name: Cave
+real: yes
+says: a hollow under ground, most often dissolved out of limestone by water
+
+@landform volcano
+name: Volcano
+real: yes
+says: a mountain built of its own lava and ash round a vent from molten rock below
+
+@landform island
+name: Island
+real: yes
+says: land surrounded by water: a piece of continent, a volcano's top or a coral reef grown up to the surface
+
+@landform glacier
+name: Glacier
+real: yes
+says: a river of ice that flows downhill a few metres a day, carving the land as it goes
+
+@landform rift
+name: Rift valley
+real: yes
+says: a long valley where the crust is pulling apart and sinking between two faults
+
+@landform crater
+name: Impact crater
+real: yes
+says: a round hollow blasted by a falling body, many times wider than the body itself
+
+# ── 46 · Chemicals and compounds life uses ──
+
+@lifechem water
+name: Water
+real: yes
+formula: H2O
+says: the solvent life's chemistry happens in; most of every cell
+
+@lifechem glucose
+name: Glucose (a sugar)
+formula: C6H12O6
+real: yes
+says: the fuel cells burn for energy; what plants make from light, air and water
+
+@lifechem amino-acids
+name: Amino acids
+real: yes
+says: the twenty building blocks of proteins, each with nitrogen in it
+
+@lifechem proteins
+name: Proteins
+real: yes
+says: long folded chains of amino acids that do most of a cell's work: enzymes, muscle, skin
+
+@lifechem dna
+name: DNA
+real: yes
+says: the twisted ladder that carries the recipe for a living thing in four letters (A, C, G, T)
+
+@lifechem rna
+name: RNA
+real: yes
+says: DNA's single-stranded cousin that copies the recipe and helps build proteins
+
+@lifechem lipids
+name: Fats and lipids
+real: yes
+says: oily molecules that make the skin of every cell and store energy
+
+@lifechem atp
+name: ATP
+real: yes
+says: the cell's energy coin, spent to power almost everything a cell does
+
+@lifechem chlorophyll
+name: Chlorophyll
+real: yes
+says: the green pigment plants catch sunlight with, a magnesium atom at its heart
+
+@lifechem hemoglobin
+name: Haemoglobin
+real: yes
+says: the iron-carrying protein that takes oxygen round the blood
+
+@lifechem cellulose
+name: Cellulose
+real: yes
+says: the tough fibre plant walls are made of, the most common living material on Earth
+
+@lifechem oxygen
+name: Oxygen
+formula: O2
+real: yes
+says: breathed by animals to burn food; made by plants splitting water
+
+@lifechem carbon-dioxide
+name: Carbon dioxide
+formula: CO2
+real: yes
+says: breathed out by animals, taken in by plants to make sugar
+
+@lifechem phosphate
+name: Phosphate
+real: yes
+says: the phosphorus in DNA, ATP and bones; often the nutrient that limits growth
+
+@lifechem nitrate
+name: Nitrate and ammonia
+real: yes
+says: the forms of nitrogen plants can take up, made by lightning and by bacteria fixing the air's nitrogen
+
+# ── 47 · Soil types ──
+
+@soil-type sand
+name: Sandy soil
+real: yes
+says: large gritty grains; drains fast and warms quickly but holds little water or food
+
+@soil-type clay
+name: Clay soil
+real: yes
+says: very fine grains that stick together; holds water and nutrients, heavy and slow to drain
+
+@soil-type silt
+name: Silty soil
+real: yes
+says: smooth fine grains laid down by rivers; fertile and easy to work
+
+@soil-type loam
+name: Loam
+real: yes
+says: a mix of sand, silt and clay with plenty of dead matter; the best soil for growing
+
+@soil-type peat
+name: Peat
+real: yes
+says: wet soil of half-rotted plants that never fully decay; dark, acid, burns when dried
+
+@soil-type chalk
+name: Chalky soil
+real: yes
+says: shallow stony soil over chalk or limestone; alkaline and quick to dry
+
+@soil-type laterite
+name: Laterite (tropical red soil)
+real: yes
+says: soil leached by heavy tropical rain until only red iron and aluminium are left; poor once the forest is cleared
+
+@soil-type chernozem
+name: Chernozem (black earth)
+real: yes
+says: deep black soil of the grasslands, rich in humus; among the most fertile on Earth
+
+@soil-type permafrost
+name: Permafrost
+real: yes
+says: ground frozen all year round, only its top thawing each summer
+
+@soil-type desert
+name: Desert soil
+real: yes
+says: thin dry soil with little dead matter, often crusted with salt
+
+@soil-type volcanic
+name: Volcanic soil (andosol)
+real: yes
+says: young soil of weathered ash; light, rich in minerals and very fertile
+
+# ── 48 · Water bodies ──
+
+@water-body ocean
+name: Ocean
+real: yes
+says: the great salt water that covers most of a wet world, its depth averaging about 3.7 km on Earth
+
+@water-body sea
+name: Sea
+real: yes
+says: a smaller salt water, part of an ocean or partly closed in by land
+
+@water-body lake
+name: Lake
+real: yes
+says: a body of standing water in a hollow of the land, fresh if a river drains it, salt if it only evaporates
+
+@water-body river
+name: River
+real: yes
+says: fresh water flowing downhill in a channel to a lake or the sea
+
+@water-body stream
+name: Stream
+real: yes
+says: a small flowing water that joins others to make a river
+
+@water-body pond
+name: Pond
+real: yes
+says: a small shallow still water, sunlight reaching its bottom
+
+@water-body wetland
+name: Wetland (marsh, swamp, bog)
+real: yes
+says: land soaked or flooded most of the year; marshes have grass, swamps trees, bogs moss
+
+@water-body estuary
+name: Estuary
+real: yes
+says: where a river meets the sea and fresh and salt water mix with the tides
+
+@water-body lagoon
+name: Lagoon
+real: yes
+says: shallow water cut off from the sea by a reef or a bar of sand
+
+@water-body groundwater
+name: Groundwater and aquifers
+real: yes
+says: water held in the pores of rock under ground, more than all the rivers and lakes together
+
+@water-body ice-sheet
+name: Ice sheet
+real: yes
+says: ice kilometres thick covering a continent; Antarctica's holds most of Earth's fresh water
+
+@water-body waterfall
+name: Waterfall
+real: yes
+says: a river dropping over a step of hard rock, slowly eating the step back upstream
+
+@water-body spring
+name: Spring
+real: yes
+says: groundwater coming out at the surface; hot springs where it was heated deep down
+
+# ── 49 · Weather types ──
+
+@weather rain
+name: Rain
+real: yes
+says: water drops grown big enough in a cloud to fall
+
+@weather snow
+name: Snow
+real: yes
+says: ice crystals that grow in a cloud below freezing and fall without melting
+
+@weather hail
+name: Hail
+real: yes
+says: balls of ice tossed up and down in a thunderstorm's updraft, growing a layer each trip
+
+@weather sleet
+name: Sleet and freezing rain
+real: yes
+says: rain that freezes as it falls through cold air, or on touching the cold ground
+
+@weather fog
+name: Fog
+real: yes
+says: a cloud lying on the ground, where moist air cools below the point it can hold its water
+
+@weather thunderstorm
+name: Thunderstorm
+real: yes
+says: a towering cloud of rising warm wet air, with lightning, thunder, downpours and gusts
+
+@weather tornado
+name: Tornado
+real: yes
+says: a spinning column of air from a thunderstorm to the ground, its winds up to 480 km/h
+
+@weather heatwave
+name: Heatwave
+real: yes
+says: days on end far hotter than usual, under high pressure that will not move
+
+@weather cold-snap
+name: Cold snap
+real: yes
+says: a sudden spell of bitter cold as polar air spills toward the equator
+
+@weather dust-storm
+name: Dust storm
+real: yes
+says: strong winds lifting sand and dust off dry land into a wall that blots out the sun
+
+@weather wind
+name: Wind
+real: yes
+says: air moving from high pressure to low, turned aside by the planet's spin
+
+@weather frost
+name: Frost and dew
+real: yes
+says: water from the air settling on cold surfaces at night: drops above freezing, ice crystals below
+
+@weather overcast
+name: Clouds and overcast
+real: yes
+says: from wisps of high ice cloud (cirrus) to low grey blankets (stratus) and heaped fair-weather cumulus
+
+# ── 50 · Climate types (Köppen, beyond the six broad zones in climate.unt) ──
+
+@climate-type rainforest
+name: Tropical rainforest (Af)
+real: yes
+says: hot and wet all year, no dry season
+
+@climate-type savanna
+name: Tropical savanna (Aw)
+real: yes
+says: hot all year with a long dry season; grassland with scattered trees
+
+@climate-type tropical-monsoon
+name: Tropical monsoon (Am)
+real: yes
+says: hot, with a short dry season and torrential summer rains
+
+@climate-type hot-desert
+name: Hot desert (BWh)
+real: yes
+says: very dry and very hot; less than 250 mm of rain a year
+
+@climate-type cold-desert
+name: Cold desert (BWk)
+real: yes
+says: very dry with cold winters, often in a mountain's rain shadow
+
+@climate-type steppe
+name: Steppe (BS)
+real: yes
+says: semi-dry grassland between desert and forest
+
+@climate-type mediterranean
+name: Mediterranean (Cs)
+real: yes
+says: hot dry summers and mild wet winters
+
+@climate-type humid-subtropical
+name: Humid subtropical (Cfa)
+real: yes
+says: hot muggy summers and mild winters, rain all year
+
+@climate-type oceanic
+name: Oceanic (Cfb)
+real: yes
+says: mild all year with frequent rain, kept even by the sea
+
+@climate-type humid-continental
+name: Humid continental (Dfa, Dfb)
+real: yes
+says: warm summers and cold snowy winters, far from the sea's calming
+
+@climate-type subarctic
+name: Subarctic (Dfc)
+real: yes
+says: long bitter winters and short cool summers; the great conifer forests
+
+@climate-type tundra
+name: Tundra (ET)
+real: yes
+says: too cold for trees; mosses and low shrubs over permafrost
+
+@climate-type ice-cap
+name: Ice cap (EF)
+real: yes
+says: no month above freezing; permanent ice
+
+# ── 51 · Natural disasters ──
+
+@disaster earthquake
+name: Earthquake
+real: yes
+says: the ground shaking as rock slips along a fault; the worst can level cities
+
+@disaster volcanic-eruption
+name: Volcanic eruption
+real: yes
+says: lava, ash and searing gas clouds from a volcano; great ones cool the whole world for years
+
+@disaster tsunami
+name: Tsunami
+real: yes
+says: a train of huge waves raised when the sea floor jumps, crossing oceans at jet speed
+
+@disaster hurricane
+name: Hurricane, typhoon, cyclone
+real: yes
+says: a giant spinning storm off a warm sea, with winds over 119 km/h and a surge of sea onto the coast
+
+@disaster flood
+name: Flood
+real: yes
+says: water over land that is usually dry: rivers bursting their banks, flash floods, storm surges
+
+@disaster drought
+name: Drought
+real: yes
+says: months or years with too little rain; crops fail and rivers run dry
+
+@disaster wildfire
+name: Wildfire
+real: yes
+says: fire racing through dry forest or grass, driven by wind; some forests need it to renew
+
+@disaster landslide
+name: Landslide and avalanche
+real: yes
+says: rock, mud or snow sliding down a steep slope all at once
+
+@disaster blizzard
+name: Blizzard
+real: yes
+says: a snowstorm with high winds and almost no visibility
+
+@disaster tornado-outbreak
+name: Tornado outbreak
+real: yes
+says: dozens of tornadoes from one weather system in a day or two
+
+@disaster heat-wave
+name: Deadly heat
+real: yes
+says: heat and humidity beyond what bodies can cool themselves in
+
+@disaster impact
+name: Asteroid or comet impact
+real: yes
+says: a falling body releasing more energy than any bomb; a 10 km one ended the dinosaurs
+
+@disaster solar-storm
+name: Solar storm
+real: yes
+says: a burst of charged particles from the star that sets auroras burning and can knock out power grids
+
+# ── 52 · Gases in the air (Earth's, by share of dry air; the gases themselves are in physics.unt) ──
+
+@air-gas nitrogen
+name: Nitrogen
+real: yes
+share: 78.08%
+says: most of the air; inert, but fixed by lightning and bacteria into food for life
+
+@air-gas oxygen
+name: Oxygen
+real: yes
+share: 20.95%
+says: made by plants and plankton over two and a half billion years; what animals breathe
+
+@air-gas argon
+name: Argon
+real: yes
+share: 0.93%
+says: a noble gas from the slow decay of potassium in the rocks
+
+@air-gas carbon-dioxide
+name: Carbon dioxide
+real: yes
+share: about 0.042% (420 ppm; 280 before industry)
+says: a small share that holds in much of the heat; plants take it in
+
+@air-gas neon
+name: Neon
+real: yes
+share: 0.0018%
+says: a trace noble gas left from the world's forming
+
+@air-gas helium
+name: Helium
+real: yes
+share: 0.0005%
+says: so light it escapes to space; topped up by radioactive decay
+
+@air-gas methane
+name: Methane
+real: yes
+share: about 0.00019% (1.9 ppm)
+says: from wetlands, cattle and leaks; traps heat 80 times more strongly than carbon dioxide over twenty years
+
+@air-gas water-vapour
+name: Water vapour
+real: yes
+share: 0 to 4%, by place and warmth
+says: the biggest heat-trapping gas, and the stuff of every cloud
+
+@air-gas ozone
+name: Ozone
+real: yes
+share: traces, most of it 15 to 35 km up
+says: three oxygen atoms; its layer high up blocks the star's harmful ultraviolet
+
+@air-gas nitrous-oxide
+name: Nitrous oxide
+real: yes
+share: about 0.00003% (0.33 ppm)
+says: from soils and fertiliser; traps heat and eats the ozone layer
+
+# ── 53 · Plate and volcano activity (beyond the plate edges and faults in geology.unt) ──
+
+@plate-activity subduction
+name: Subduction
+real: yes
+says: one plate sinking under another into the mantle, raising a chain of volcanoes and the deepest earthquakes
+
+@plate-activity seafloor-spreading
+name: Sea-floor spreading
+real: yes
+says: new crust welling up at mid-ocean ridges and moving apart a few centimetres a year
+
+@plate-activity continental-collision
+name: Continental collision
+real: yes
+says: two continents crumpling together and pushing up great ranges (the Himalayas)
+
+@plate-activity rifting
+name: Rifting
+real: yes
+says: a continent stretching and splitting, the start of a new ocean (East Africa)
+
+@plate-activity mantle-plume
+name: Mantle plume
+real: yes
+says: a column of hot rock rising from deep in the mantle, feeding a hotspot of volcanoes (Hawaii, Iceland)
+
+@plate-activity shield-volcano
+name: Shield volcano
+real: yes
+says: a broad gentle mountain of runny lava flows (Mauna Loa)
+
+@plate-activity stratovolcano
+name: Stratovolcano
+real: yes
+says: a steep cone of ash and sticky lava layers, given to violent eruptions (Fuji, St Helens)
+
+@plate-activity caldera
+name: Caldera and supervolcano
+real: yes
+says: a vast hollow left when a volcano empties its chamber and collapses (Yellowstone)
+
+@plate-activity cinder-cone
+name: Cinder cone
+real: yes
+says: a small steep hill of cinders from a single eruption
+
+@plate-activity fissure
+name: Fissure eruption
+real: yes
+says: lava pouring from a long crack in the ground, flooding the land in sheets
+
+@plate-activity geyser
+name: Geyser and hot springs
+real: yes
+says: ground water heated by magma below, bursting out as steam and boiling water
+
+@plate-activity mountain-building
+name: Mountain building (orogeny)
+real: yes
+says: plates pressing together over tens of millions of years, folding and lifting rock kilometres high
+
+# ── 54 · Seasons and day and night ──
+
+@season spring
+name: Spring
+real: yes
+says: the days lengthening past the nights after the equinox; thaw, growth and birth
+
+@season summer
+name: Summer
+real: yes
+says: the hemisphere tipped toward the star: long days, the sun high, the most heat
+
+@season autumn
+name: Autumn
+real: yes
+says: the days shortening after the equinox; harvest, falling leaves, migration
+
+@season winter
+name: Winter
+real: yes
+says: the hemisphere tipped away: short days, a low sun, cold and rest
+
+@season wet-dry
+name: Wet and dry seasons
+real: yes
+says: in the tropics the year turns on rain, not cold, as the band of storms swings north and south
+
+@season equinox
+name: Equinox
+real: yes
+says: the two days a year when day and night are equal everywhere
+
+@season solstice
+name: Solstice
+real: yes
+says: the longest and shortest days, when the sun stands highest and lowest at noon
+
+@season polar-day
+name: Midnight sun and polar night
+real: yes
+says: beyond the polar circles the sun stays up for days to months in summer, and down as long in winter
+
+@season day-night
+name: Day and night
+real: yes
+says: the planet's spin carrying each place into the star's light and out; one turn a day (24 hours on Earth)
+
+@season twilight
+name: Dawn, dusk and twilight
+real: yes
+says: the sky lit while the sun is just below the horizon, longer the nearer the poles
+
+@season tides
+name: Tides
+real: yes
+says: the sea rising and falling twice a day under the moon's and star's pull, highest at new and full moon
+
+@season tidal-lock
+name: Tidally locked worlds
+real: yes
+says: a world that keeps one face to its star: endless day on one side, endless night on the other, twilight between

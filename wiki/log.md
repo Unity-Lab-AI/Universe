@@ -138,3 +138,4 @@ Append-only. Newest at the bottom.
 - 2026-12-02 (docs sweep, #0439): u07 brought up to the code: hypothetical worlds, captured moons and tides, life odds, rain shadows, hot springs, deposits worked out, laid elements and their chemistry, weathering.
 - 2026-12-02 (docs sweep, #0439): u02 edge pan, full screen and render scale, panels dragged by any part, the settings list; u06 galaxy collisions' starburst, Dyson builds; u07 painting the ground.
 - 2026-12-02 (docs sweep, #0439): u03 the world's six commands and the events that answer them.
+- 2026-12-02 (docs sweep, #0439): u05 the star kinds counted from stars.unt (27: 22 shining, 4 remnants, stellar black holes); every generator class checked.

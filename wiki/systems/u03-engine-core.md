@@ -2,7 +2,7 @@
 title: U3 · Engine core
 status: verified
 sources: [src/core/MathCore.cs, Wavelet97.cs, Waveform.cs, ModeE.cs, Physics.cs, Content.cs, Jobs.cs, content/physics.unt]
-last-verified: 1591b7f
+last-verified: 153f269
 ---
 
 # U3 · Engine core
@@ -20,6 +20,7 @@ last-verified: 1591b7f
 | Content | `Content.cs` | Reads every `.unt` at start-up: `@kind id`, `key: value`, ranges, lists, colour ranges; a comment inside an entry never ends it, a blank line does |
 | Jobs | `Jobs.cs` | One worker per core on a shared queue; the ground is built on them |
 | Precision | `UniverseView` | The camera as an anchor (a galaxy's centre, a star, a world, a grain, an atom) plus an offset in double precision, so it is exact from light-years to quarks and below |
+| The world's commands | `Engine.cs` | What the game (or the menus) asks the world, each answered by an event: `law.set` (gravity on or off: `law.changed`), `time.rate` (the time step: `time.changed`), `power.cast` (`power.applied`), `element.lay` (`element.laid`), `field.mine` (`field.mined`), `dyson.build` (`dyson.changed`, then `dyson.built` when complete) |
 
 ## The laws, as content
 

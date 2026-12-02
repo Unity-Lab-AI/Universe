@@ -4,6 +4,7 @@
 # researched: Wikipedia "Pelagic zone", "Benthic zone", "Landform", "Biomolecule", "USDA soil taxonomy", "Body of water",
 #   "Cloud", "Köppen climate classification", "Natural disaster", "Atmosphere of Earth", "Volcano", "Plate tectonics", "Season",
 #   "Day length" (and Britannica, NOAA, USGS)
+# and the planet events (92) and galaxy events (93).
 # Spec: docs/CONTENT-FORMAT.md · the other entries of these kinds: climate.unt, geology.unt, physics.unt
 
 # ── 41 · Ocean zones (by depth, then by the sea floor) ──
@@ -733,3 +734,167 @@ says: the sea rising and falling twice a day under the moon's and star's pull, h
 name: Tidally locked worlds
 real: yes
 says: a world that keeps one face to its star: endless day on one side, endless night on the other, twilight between
+
+# ── 92 · Planet events (what happens to a whole world over its life) ──
+
+@planet-event giant-impact
+name: Giant impact
+real: yes
+says: two young worlds colliding; Earth's Moon was thrown out of one such crash 4.5 billion years ago
+
+@planet-event late-bombardment
+name: Heavy bombardment
+real: yes
+says: a storm of asteroids and comets cratering the young worlds, as the giant planets shifted their orbits
+
+@planet-event extinction-impact
+name: Mass-extinction impact
+real: yes
+says: a body kilometres wide striking, darkening the sky for years (the end of the dinosaurs, 66 million years ago)
+
+@planet-event first-oceans
+name: Oceans condensing
+real: yes
+says: the young world cooling until steam from its volcanoes rains down for millennia and fills the seas
+
+@planet-event great-oxidation
+name: Great Oxidation
+real: yes
+says: oxygen from early life building up in the air for the first time, rusting the rocks and poisoning older life
+
+@planet-event snowball
+name: Snowball world
+real: yes
+says: ice spreading to the equator and freezing a world almost whole for millions of years, until volcanic carbon dioxide thaws it
+
+@planet-event ice-age
+name: Ice age
+real: yes
+says: ice sheets advancing and retreating in time with the slow wobbles of the orbit
+
+@planet-event supercontinent
+name: Supercontinent forming and breaking
+real: yes
+says: the drifting continents gathering into one (Pangaea) and splitting apart again, every few hundred million years
+
+@planet-event flood-basalt
+name: Flood basalt
+real: yes
+says: lava pouring over millions of square kilometres for a million years, changing the climate (the Siberian Traps)
+
+@planet-event magnetic-reversal
+name: Magnetic reversal
+real: yes
+says: the world's magnetic poles swapping places, every few hundred thousand years on Earth
+
+@planet-event runaway-greenhouse
+name: Runaway greenhouse
+real: yes
+says: a world warming until its oceans boil away into a crushing hot air (Venus)
+
+@planet-event atmosphere-loss
+name: Air stripped away
+real: yes
+says: a world without a magnetic field losing its air to the star's wind (Mars)
+
+@planet-event migration
+name: Planetary migration
+real: yes
+says: a giant world drifting inward or outward through the disc, scattering smaller ones on its way
+
+@planet-event tidal-locking
+name: Tidal locking
+real: yes
+says: a moon or close world slowed by tides until one face always looks at what it circles
+
+@planet-event ring-forming
+name: Rings forming
+real: yes
+says: a moon torn apart inside its planet's Roche limit, spread into a ring
+
+@planet-event engulfment
+name: Engulfed by its star
+real: yes
+says: a world swallowed as its star swells into a red giant, billions of years on
+
+@planet-event ejection
+name: Thrown out into the dark
+real: yes
+says: a world flung out of its system by a close pass, wandering between the stars
+
+# ── 93 · Galaxy events ──
+
+@galaxy-event merger
+name: Galaxy merger
+real: yes
+says: two galaxies falling together over billions of years into one larger, often elliptical, galaxy (the Milky Way and Andromeda, in about 4.5 billion years)
+
+@galaxy-event cannibalism
+name: A small galaxy swallowed
+real: yes
+says: a big galaxy tearing a dwarf apart into long streams of stars (the Sagittarius stream round the Milky Way)
+
+@galaxy-event starburst
+name: Starburst
+real: yes
+says: a burst of star birth hundreds of times the usual pace, often set off by a collision
+
+@galaxy-event quasar
+name: Quasar ignition
+real: yes
+says: the central black hole feeding so fast its disc outshines all the galaxy's stars
+
+@galaxy-event agn-feedback
+name: The core's winds shut off star birth
+real: yes
+says: jets and winds from the feeding black hole blowing the gas out, so the galaxy stops making stars ("quenching")
+
+@galaxy-event tidal-tails
+name: Tidal tails and bridges
+real: yes
+says: long arcs of stars and gas pulled out by a passing neighbour (the Antennae, the Mice)
+
+@galaxy-event ring-galaxy
+name: Ring galaxy
+real: yes
+says: a small galaxy punching through a disc, sending a ring of new stars outward like a ripple (the Cartwheel)
+
+@galaxy-event bar-forming
+name: A bar forming
+real: yes
+says: the disc's stars settling into a straight bar across the middle, feeding gas inward
+
+@galaxy-event spiral-density
+name: Spiral arms
+real: yes
+says: waves of crowding that the disc's stars and gas pass through, lighting up as young stars where the gas is squeezed
+
+@galaxy-event supernova-wave
+name: Supernova chain
+real: yes
+says: exploding stars blowing bubbles in the gas whose edges collapse into the next generation of stars
+
+@galaxy-event gas-stripping
+name: Gas stripped away
+real: yes
+says: a galaxy falling through a cluster's hot gas having its own gas blown out behind it (a "jellyfish")
+
+@galaxy-event black-hole-merger
+name: Black holes merging
+real: yes
+says: the two central black holes of merged galaxies spiralling together, shaking space with gravitational waves
+
+@galaxy-event tidal-disruption
+name: A star torn apart
+real: yes
+says: a star wandering too near the central black hole, shredded into a flare that lasts months
+
+@galaxy-event reionization
+name: The first galaxies light up
+real: yes
+says: the first stars and galaxies ionising the cold gas of the young universe, about a billion years after the start
+
+@galaxy-event fading
+name: Fading to red
+real: yes
+says: a galaxy that has used up its gas, its young blue stars dying until only old red ones remain

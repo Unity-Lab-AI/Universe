@@ -382,7 +382,7 @@ namespace Universe.Shell
 
         public bool Update(Input input, double dt, int w, int h)
         {
-            LightFromStar();                                                                // (the star as it burns: stepped by the world's tick in Main)
+            Render.GpuLog.Pass = "the view's step: light and loading"; LightFromStar();                                                                // (the star as it burns: stepped by the world's tick in Main)
             Mark();
             LoadProgress(dt);
             if (QuitRequested) return false;                                            // (the game's Quit)
@@ -395,7 +395,7 @@ namespace Universe.Shell
                 if (input.WasPressed('R')) StartTour(_tourName);
                 else if (input.WasPressed(0x08)) { _pausedTour = null; _pausedWhy = null; MenuChanged = true; }
             }
-            if (_tour != null && !Loading) TourStep(input, dt, w, h);   // (the tour begins once the universe is made)
+            Render.GpuLog.Pass = "the view's step: the tour"; if (_tour != null && !Loading) TourStep(input, dt, w, h);   // (the tour begins once the universe is made)
             _markDt = dt; if (!Loading) { if (_fly != null) FlyStep(input, dt, w, h); if (!gameKeys) MarkKeys(input); }
             // V: the god's view, looking straight down (on a world: at its middle, the ground under you; in a system: down onto the plane its
             // worlds go round in), held as you move until V is pressed again
@@ -433,7 +433,7 @@ namespace Universe.Shell
                         Pick(MouseRay(input.MouseX, input.MouseY, w, h), input.MouseX, input.MouseY);
                     }
                 } }
-            LevelCamera(dt);
+            Render.GpuLog.Pass = "the view's step: the camera"; LevelCamera(dt);
             // the camera turns smoothly to face what you picked
             double tdx, tdy, tdz, trad;
             bool amongGrains = _ground != null && _matterScale <= 0 && AboveGround() < Units.Km(MatterView.OverlayKm);
@@ -565,7 +565,8 @@ namespace Universe.Shell
                 }
             }
             Jumped("dragging");
-            SpawnRegions(); TakeGalaxies(); HoldInside(); HolesFeedInTurn();                                   // the galaxies round you (their stars made in the background, a few taken to the card each frame), and the edge of the visible universe
+            Render.GpuLog.Pass = "the view's step: the galaxies round you"; SpawnRegions(); TakeGalaxies(); HoldInside(); HolesFeedInTurn();                                   // the galaxies round you (their stars made in the background, a few taken to the card each frame), and the edge of the visible universe
+            Render.GpuLog.Pass = "the view's step: the rest"; // (the view's step split by part on the stats card and in the slow frames' log)
             double reach = NearestDistance();
             if (_matterScale <= 0 && _depthKm > 0) { _depthKm = 0; _matterSpot = ulong.MaxValue; _matter.Enclosed = false; }   // (out of the matter: back at the ground)
             if (_matterScale <= 0)

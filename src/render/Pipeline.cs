@@ -8,7 +8,7 @@ namespace Universe.Render
 {
     internal sealed class BillboardPipeline : IDisposable
     {
-        public const int ConstantCount = 48; // root constants (32-bit values) per draw
+        public const int ConstantCount = 60; // root constants (32-bit values) per draw (with the two root SRVs, 64: the most a root signature holds)
         public IntPtr RootSignature, Pipeline;
 
         [DllImport("d3d12.dll")]
@@ -35,7 +35,21 @@ cbuffer C : register(b0)
     float4 lensA;   // a black hole's light bending: xy where it is on screen (-1..1), z its Einstein ring (same units, up the screen), w its distance
     float4 lensB;   // x: width over height of the screen; y: 1 = orbital clouds (each record an orbital, its points placed here); z: points per orbital; w: the web's fade distance (0: not the web)
     float4 webA;    // the cosmic web's light, sifted here on the card: xyz where you are (in the points' own frame), w how near round you is left out (the galaxies made in full stand there; it fades in over half again past that, as they fade out)
+    float4 dustCam; // dark nebulae between you and the points: xyz where you are (in the points' own frame), w how many (0 none, up to 2)
+    float4 dust0;   // a dark nebula: xyz its middle, w its radius (the points' own frame)
+    float4 dust1;
 };
+// the light left after crossing a dark nebula on the way from a point to you: its dust's optical depth along the chord the line
+// cuts through it (3 across its middle, so about a twentieth of a star's light comes through its heart); what is in front of it,
+// or beside it, is untouched
+float dustThrough(float3 from, float3 to, float4 sph)
+{
+    float3 d = to - from; float L = length(d); if (L <= 0 || sph.w <= 0) return 1;
+    d /= L; float3 m = sph.xyz - from; float t = dot(m, d), q = dot(m, m) - t * t, r2 = sph.w * sph.w;
+    if (q >= r2) return 1;
+    float hc = sqrt(r2 - q), chord = max(0.0, min(L, t + hc) - max(0.0, t - hc));
+    return exp(-1.5 * chord / sph.w);
+}
 struct Star { float3 pos; float size; float4 color; };
 StructuredBuffer<Star> stars : register(t0);
 StructuredBuffer<float> wave : register(t1);   // the waveform (stored CDF 9/7 octaves), read only when misc.w says it is bound
@@ -356,7 +370,9 @@ VO VS(uint vid : SV_VertexID, uint iid : SV_InstanceID)
         }
     }
     o.uv = c;
-    o.col = s.color * (1 - extra.x) * dimBig;
+    float dustT = 1;
+    if (dustCam.w > 0) { dustT = dustThrough(s.pos, dustCam.xyz, dust0); if (dustCam.w > 1) dustT *= dustThrough(s.pos, dustCam.xyz, dust1); }
+    o.col = s.color * (1 - extra.x) * dimBig * float4(dustT, dustT, dustT, 1);
     return o;
 }
 

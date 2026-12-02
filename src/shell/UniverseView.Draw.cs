@@ -527,7 +527,8 @@ namespace Universe.Shell
                 }
                 var pg = Placement(g); Stretched(ref pg); float drift = GalaxyDrift(g, ref pg);
                 float trad; float turnD = GalaxyTurn(g, pg, out trad);
-                DrawPoints(buf, count, pg * vp, right, up, 0.006f * g.Scale * shrink * glow * merge, i == _near ? 0.0016f : 0.0012f, w, h, time, 0.012f, crowd, InsideShare() > 0.5 && i == _near ? 2f : 0f, 0, 0, 0, 0, 0, drift, 0, turnD, trad);   // a galaxy's stars from afar are soft glows that add up to its light (hard discs would merge into a white outline); among them, points
+                DustOf(g);
+                DrawPoints(buf, count, pg * vp, right, up, 0.006f * g.Scale * shrink * glow * merge, i == _near ? 0.0016f : 0.0012f, w, h, time, 0.012f, crowd, InsideShare() > 0.5 && i == _near ? 2f : 0f, 0, 0, 0, 0, 0, drift, 0, turnD, trad); _dustN = 0;   // a galaxy's stars from afar are soft glows that add up to its light (hard discs would merge into a white outline); among them, points
             }
             if (!skyHidden) DrawCollision(vp, right, up, w, h, time);
             double inside = InsideShare();
@@ -542,7 +543,7 @@ namespace Universe.Shell
                     if (drawn >= 12 || skyHidden) break; var g = _galaxies[kv.Value];
                     if (g.Features == null) { if (!made) { EnsureStruct(g); made = true; } continue; }   // (being made in the background: drawn once it is ready)
                     TurnFeatures(g);                                                       // (its disc's clusters and nebulae turned round with it: UniverseView.Turn.cs)
-                    if (g.StructCount > 0) { DrawPoints(g.Struct, g.StructCount, Placement(g) * vp, right, up, 1f, 0.0016f, w, h, time, 0, (float)Math.Max(0, Math.Min(1, (60 - kv.Key) / 20))); drawn++; }   // fading in from 60 to 40 of its sizes
+                    if (g.StructCount > 0) { DustOf(g); DrawPoints(g.Struct, g.StructCount, Placement(g) * vp, right, up, 1f, 0.0016f, w, h, time, 0, (float)Math.Max(0, Math.Min(1, (60 - kv.Key) / 20))); _dustN = 0; drawn++; }   // fading in from 60 to 40 of its sizes
                 }
             }
             Render.GpuLog.Pass = "supernovae";
@@ -1012,6 +1013,28 @@ namespace Universe.Shell
             _dysonBuf.Write(_dysonV, n);
             DrawPoints(_dysonBuf, n, vp, right, up, 1f, 0.0016f, w, h, time);
         }
+        // the dark nebulae of the galaxy being drawn that lie nearest you, set for its stars' and its clusters' draws: each star behind
+        // one is dimmed by the dust its light crosses (Pipeline.cs dustThrough); [0..2] where you are in the galaxy's own frame, then
+        // two of (middle, radius), in its own units
+        private readonly float[] _dust = new float[12]; private int _dustN;
+        private void DustOf(Galaxy g)
+        {
+            _dustN = 0; var f = g.Features; if (f == null) return;
+            var m = Placement(g); double s2 = (double)g.Scale * g.Scale; if (s2 <= 0) return;
+            double tx = -m.M41, ty = -m.M42, tz = -m.M43;   // (you, relative to its middle; its rows are its axes times its scale)
+            double cx = (tx * m.M11 + ty * m.M12 + tz * m.M13) / s2, cy = (tx * m.M21 + ty * m.M22 + tz * m.M23) / s2, cz = (tx * m.M31 + ty * m.M32 + tz * m.M33) / s2;
+            int a = -1, b = -1; double da = double.MaxValue, db = double.MaxValue;
+            for (int i = 0; i < f.Count; i++)
+            {
+                var ft = f[i]; if (ft.Length < 5 || (int)ft[4] != 6) continue;
+                double dx = ft[0] - cx, dy = ft[1] - cy, dz = ft[2] - cz, dd = Math.Sqrt(dx * dx + dy * dy + dz * dz) - ft[3];
+                if (dd < da) { b = a; db = da; a = i; da = dd; } else if (dd < db) { b = i; db = dd; }
+            }
+            if (a < 0) return;
+            _dust[0] = (float)cx; _dust[1] = (float)cy; _dust[2] = (float)cz;
+            _dust[4] = (float)f[a][0]; _dust[5] = (float)f[a][1]; _dust[6] = (float)f[a][2]; _dust[7] = (float)f[a][3]; _dustN = 1;
+            if (b >= 0) { _dust[8] = (float)f[b][0]; _dust[9] = (float)f[b][1]; _dust[10] = (float)f[b][2]; _dust[11] = (float)f[b][3]; _dustN = 2; }
+        }
         private void DrawPoints(UploadBuffer buf, int count, Mat4 vp, Vec3 right, Vec3 up, float sizeScale, float minSize, int w, int h, double time, float maxSize = 0, float bright = 1, float style = 2, float holeK = 0, float holeMode = 0, float hx = 0, float hy = 0, float hz = 0, float drift = 0, int perRecord = 0, float turn = 0, float turnRadius = 0)
         {
             if (buf == null || count <= 0) return;
@@ -1025,6 +1048,7 @@ namespace Universe.Shell
             c[43] = _web[0]; c[44] = _web[1]; c[45] = _web[2]; c[46] = _web[3]; c[47] = _web[4];   // the web's light, sifted on the card (0: not the web)
             if (holeK > 0) { c[33] = holeK; c[35] = holeMode; c[43] = 0; c[44] = hx; c[45] = hy; c[46] = hz; c[47] = !Flown ? 0 : (float)Math.Max(1e-3, _lastDrawTime - _gravityOffWatch); c[19] = !Flown ? 0 : (float)Math.Max(0, OffWatchFlight); }   // (gravity off: the watched seconds since, so its parts fly straight on)   // a feeding black hole's parts: moved on the card in its own frame (the pace, which part, where the camera is in that frame)
             if (turn != 0) { c[23] = turn; c[19] = turnRadius; }   // (a disc galaxy turning: Pipeline.cs up.w, right.w)
+            if (_dustN > 0) { c[51] = _dustN; c[48] = _dust[0]; c[49] = _dust[1]; c[50] = _dust[2]; for (int k = 0; k < 8; k++) c[52 + k] = _dust[4 + k]; }   // (dark nebulae dimming what is behind them: Pipeline.cs dustThrough)
             if (perRecord > 0) { c[41] = 1; c[42] = perRecord; count *= perRecord; }   // (each record grown into its points on the card)
             _dots.Draw(buf, count, c, 0, 0, w, h, perRecord > 0 ? (int)perRecord : 1);   // (the drawer holds the records, not the grown points, to the buffer)
         }

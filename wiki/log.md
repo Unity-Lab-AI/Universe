@@ -135,3 +135,4 @@ Append-only. Newest at the bottom.
 - 2026-11-08 (clips named name.cdf97w.webm, shown as video in Discord and every player): DESIGN 725.
 - 2026-12-02 (docs sweep, #0439): the clip rows true to the code: every clip a .cdf97w.webm through our own VP9 writer, no MP4 or Media Foundation, no clip-format picker; Mp4Writer.cs named nowhere (u01, u04, u09).
 - 2026-12-02 (docs sweep, #0439): u10 the clip named .cdf97w (not .c97), universe-names.ps1 said to be DNA-AND's; every src/, content/ and script path and every setting named in the wiki and my docs checked against the tree.
+- 2026-12-02 (docs sweep, #0439): u07 brought up to the code: hypothetical worlds, captured moons and tides, life odds, rain shadows, hot springs, deposits worked out, laid elements and their chemistry, weathering.

@@ -75,12 +75,14 @@ namespace Universe.Sim
 
         /// <summary>A rock or comet hitting at a chosen spot (a power cast there: meteor, comet): its crater there, sized by the rock
         /// (about twenty times its width), and its dust and harm to life as any hit of its size.</summary>
+        /// <summary>The impacts' clock (years): the year each crater was made is kept with it (its fifth number), for wearing it away.</summary>
+        public double Age { get { return _age; } }
         public void StrikeAt(double x, double y, double z, double km, double kms, IWorldLife life)
         {
             double l = Math.Sqrt(x * x + y * y + z * z); if (l <= 0) return;
             Hit(km, kms, life);
             double crater = Math.Max(0.5, km * 20);
-            Craters.Add(new double[] { x / l, y / l, z / l, crater }); if (Craters.Count > 200) Craters.RemoveAt(0); Version++;
+            Craters.Add(new double[] { x / l, y / l, z / l, crater, _age }); if (Craters.Count > 200) Craters.RemoveAt(0); Version++;
         }
         /// <summary>A real rock hitting (one of the system's own small bodies, sim/SmallBodySims.cs): its size class from its width (a
         /// kilometre a country-killer, ten an extinction-size rock, five hundred a world-breaker), its crater, its dark and its harm to life
@@ -108,7 +110,7 @@ namespace Universe.Sim
         private void Harm(int size, IWorldLife life)
         {
             var d = new Vec3(_rng.Gaussian(), _rng.Gaussian(), _rng.Gaussian()).Normalized;
-            if (CraterKm[size] > 0) { Craters.Add(new double[] { d.X, d.Y, d.Z, CraterKm[size] }); if (Craters.Count > 60) { int least = 0; for (int q = 1; q < Craters.Count; q++) if (Craters[q][3] < Craters[least][3]) least = q; Craters.RemoveAt(least); } }   /* the smallest wear away first */
+            if (CraterKm[size] > 0) { Craters.Add(new double[] { d.X, d.Y, d.Z, CraterKm[size], _age }); if (Craters.Count > 60) { int least = 0; for (int q = 1; q < Craters.Count; q++) if (Craters[q][3] < Craters[least][3]) least = q; Craters.RemoveAt(least); } }   /* the smallest wear away first */
             switch (size)
             {
                 case 4: if (life != null) life.Disaster(d.X, d.Y, d.Z, 0.03); break;

@@ -248,7 +248,7 @@ namespace Universe.Shell
         // heat, plates or a stagnant lid, its core and magnetic field (flipping now and then), its volcanoes, its plates' edges and their
         // quakes and eruptions, all running with the game's time; the world taken as old as ours, 4.5 billion years, at the start ──
         private object _coverFor; private int _coverVersion = int.MinValue; private int _wShapeVersion;
-        private Universe.Sim.PlanetImpacts _wImpacts; private int _wCraters; private object _iceFor; private double _iceAt = -1e9; private Universe.Sim.PlanetCore _wCore; private Universe.Sim.PlanetPlates _wPlates; private object _driftFor; private double _driftAt; private int _wFor = int.MinValue; private SpaceGen.StarSystem _wSys;
+        private double _wWornAt; private Universe.Sim.PlanetImpacts _wImpacts; private int _wCraters; private object _iceFor; private double _iceAt = -1e9; private Universe.Sim.PlanetCore _wCore; private Universe.Sim.PlanetPlates _wPlates; private object _driftFor; private double _driftAt; private int _wFor = int.MinValue; private SpaceGen.StarSystem _wSys;
         private const double WorldAgeAtStart = 4.5e9;
         private void WorldInside()
         {
@@ -325,9 +325,10 @@ namespace Universe.Shell
                 // put into its ground (8 km and up), the ground remade when they change, at most every five seconds watched
                 int big = 0; foreach (var c in _wImpacts.Craters) if (c[3] >= 8 || c.Length >= 6) big++;
                 bool shaped = _wImpacts.Version != _wShapeVersion && _wImpacts.Craters.Exists(c => c.Length >= 6);   // (a power's shaping shows at once, never held back five seconds)
-                if ((big != _wCraters || shaped) && (shaped || GroundMayChange(8, _iceAt)))
+                bool worn = _wImpacts.Age - _wWornAt > 2e5 && _wImpacts.Craters.Exists(q => q.Length == 5);   // (the craters wearing: the ground made again every 200,000 years of the world's)
+                if ((big != _wCraters || shaped || worn) && (shaped || GroundMayChange(8, _iceAt)))
                 {
-                    _wShapeVersion = _wImpacts.Version; _wCraters = big; _iceAt = _lastDrawTime; var nc = new List<double[]>(); foreach (var c in _wImpacts.Craters) if (c[3] >= 8 || c.Length >= 6) nc.Add(c);
+                    _wShapeVersion = _wImpacts.Version; _wCraters = big; _iceAt = _lastDrawTime; _wWornAt = _wImpacts.Age; _ground.CraterYears = _wImpacts.Age; var nc = new List<double[]>(); foreach (var c in _wImpacts.Craters) if (c[3] >= 8 || c.Length >= 6) nc.Add(c);
                     _ground.Craters = nc;
                     if (_ground.ChangeTerms == null && _wImpacts.Terms != null && _wImpacts.TermsEdits == nc.Count) _ground.LoadChanges(_wImpacts.Terms);   // (the changed ground from the save's wavelet terms)
                     else { _ground.BakeChanges(); _wImpacts.Terms = _ground.ChangeTerms; _wImpacts.TermsEdits = nc.Count; }                          // (baked anew: the save will hold these terms)

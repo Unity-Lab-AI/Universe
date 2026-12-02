@@ -563,6 +563,19 @@ namespace Universe.Gen
             }
         }
         // the craters' shape at a spot, as the change field stores it
+        /// <summary>The world's years now, on the impacts' clock: craters made at a year wear away from then (set as the ground is made).</summary>
+        public double CraterYears;
+        // how much of a crater is left after its years of rain, ice and wind (and on an airless world the slow rain of small
+        // impacts): its depth and rim fade by e every million years per km of its width, so a 1 km crater is gone in a few million
+        // years and a 100 km basin lasts hundreds of millions (Earth's oldest known are about 2 billion years and 300 km); a crater
+        // made before the year was kept (4 numbers) does not wear
+        private double CraterWear(double[] c)
+        {
+            if (c.Length != 5) return 1;
+            double age = CraterYears - c[4]; if (age <= 0) return 1;
+            double tau = 1e6 * Math.Max(1, c[3]) * (AirKm > 0 ? 1 : 30);   // (no air or water: craters last thirty times longer, as the Moon's)
+            return Math.Exp(-age / tau);
+        }
         private double CraterAt(double x, double y, double z)
         {
             double h = 0;
@@ -574,7 +587,7 @@ namespace Universe.Gen
                 double rad = c[3] / Radius; if (d > rad * rad * 9) continue;
                 double t = Math.Sqrt(d) / rad;
                 if (c.Length >= 6) { h += ShapeAt(c, t); continue; }                    // (a shaping, not a crater: a power's mark)
-                double depth = Math.Min(4, 0.3 + c[3] * 0.025);
+                double depth = Math.Min(4, 0.3 + c[3] * 0.025) * CraterWear(c);
                 double bowl = t < 0.6 ? 1 : 1 - (t - 0.6) / 0.4 * ((t - 0.6) / 0.4);
                 h += t < 1 ? -depth * Math.Max(0, bowl) + depth * 0.15 * t * t : depth * 0.15 * Math.Exp(-(t - 1) * 3);
             }
@@ -599,7 +612,7 @@ namespace Universe.Gen
                 double rad = c[3] / Radius; if (d > rad * rad * 9) continue;
                 double t = Math.Sqrt(d) / rad;                                          // 0 at the middle, 1 at the rim
                 if (c.Length >= 6) { h += ShapeAt(c, t); continue; }                    // (a shaping, not a crater: a power's mark)
-                double depth = Math.Min(4, 0.3 + c[3] * 0.025);                       // real big craters are shallow: a few km deep at most, flat-floored
+                double depth = Math.Min(4, 0.3 + c[3] * 0.025) * CraterWear(c);                       // real big craters are shallow: a few km deep at most, flat-floored
                 double bowl = t < 0.6 ? 1 : 1 - (t - 0.6) / 0.4 * ((t - 0.6) / 0.4);       // a flat floor, then walls rising to the rim
                 h += t < 1 ? -depth * Math.Max(0, bowl) + depth * 0.15 * t * t : depth * 0.15 * Math.Exp(-(t - 1) * 3);   // floor, walls, a low rim fading into the land
             }

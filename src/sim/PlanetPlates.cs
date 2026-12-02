@@ -78,8 +78,25 @@ namespace Universe.Sim
             fz = z * c + (pl.Ax * y - pl.Ay * x) * s + pl.Az * k * (1 - c);
         }
 
-        private void Nearest2(double[] p, out int a, out int b, out double da, out double db)
+        // the spot looked up nudged by a smooth sway of its own (three scales of waves across the sphere, the largest about a
+        // twelfth of the way round, the smallest a few hundred km on an Earth), so the plates' edges wind and break as real ones do
+        // instead of running as straight great-circle lines that cut the coasts straight; the same sway for every lookup, so the
+        // edge, the blend across it and the drift all agree
+        private static void Sway(double[] p, out double x, out double y, out double z)
         {
+            x = p[0]; y = p[1]; z = p[2]; double amp = 0.09, f = 2.3;
+            for (int o = 0; o < 3; o++)
+            {
+                double ox = Math.Sin(f * y + 1.7 * o + 0.3) + Math.Sin(f * 1.31 * z - 2.1 * o),
+                       oy = Math.Sin(f * z + 2.9 * o + 1.1) + Math.Sin(f * 1.27 * x + 0.7 * o),
+                       oz = Math.Sin(f * x + 0.5 * o + 2.3) + Math.Sin(f * 1.37 * y - 1.3 * o);
+                x += ox * amp * 0.5; y += oy * amp * 0.5; z += oz * amp * 0.5; amp *= 0.45; f *= 2.7;
+            }
+            double l = Math.Sqrt(x * x + y * y + z * z); if (l > 0) { x /= l; y /= l; z /= l; }
+        }
+        private void Nearest2(double[] p0, out int a, out int b, out double da, out double db)
+        {
+            double sx, sy, sz; Sway(p0, out sx, out sy, out sz); var p = new[] { sx, sy, sz };
             a = b = 0; da = db = double.MaxValue; Centres();
             for (int i = 0; i < Plates.Count; i++)
             {

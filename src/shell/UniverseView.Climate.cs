@@ -248,7 +248,7 @@ namespace Universe.Shell
         // heat, plates or a stagnant lid, its core and magnetic field (flipping now and then), its volcanoes, its plates' edges and their
         // quakes and eruptions, all running with the game's time; the world taken as old as ours, 4.5 billion years, at the start ──
         private object _coverFor; private int _coverVersion = int.MinValue; private int _wShapeVersion;
-        private double _wWornAt; private Universe.Sim.PlanetImpacts _wImpacts; private int _wCraters; private object _iceFor; private double _iceAt = -1e9; private Universe.Sim.PlanetCore _wCore; private Universe.Sim.PlanetPlates _wPlates; private object _driftFor; private double _driftAt; private int _wFor = int.MinValue; private SpaceGen.StarSystem _wSys;
+        private double _wWornAt; private const double NaturalVolcanoKm = 18.25; /* (a natural volcano's width, its mark) */ private Universe.Sim.PlanetImpacts _wImpacts; private int _wCraters; private object _iceFor; private double _iceAt = -1e9; private Universe.Sim.PlanetCore _wCore; private Universe.Sim.PlanetPlates _wPlates; private object _driftFor; private double _driftAt; private int _wFor = int.MinValue; private SpaceGen.StarSystem _wSys;
         private const double WorldAgeAtStart = 4.5e9;
         private void WorldInside()
         {
@@ -319,6 +319,30 @@ namespace Universe.Shell
                 double moved = Math.Max(0, _simYears);
                 if (!ReferenceEquals(_driftFor, _ground)) { _driftFor = _ground; _wPlates.MovedYears = moved; _ground.Drift = _wPlates.Back; System.Threading.Interlocked.Increment(ref _ground.Generation); _driftAt = _lastDrawTime; }
                 else if (GroundMayChange(Math.Abs(moved - _wPlates.MovedYears) * 5e-5, _driftAt)) { _wPlates.MovedYears = moved; _driftAt = _lastDrawTime; System.Threading.Interlocked.Increment(ref _ground.Generation); }
+                // new volcanic land as the plates move: one volcano every two million of the world's years, raised where plates crash
+                // (an arc of volcanoes just inside the edge, as the Andes' and Japan's) or where they pull apart (new rock welling up along
+                // the ridge, an island when it reaches the surface, as Iceland), each its cone and crater kept with the world's shapings
+                // (src/sim/PlanetImpacts.cs Shape) so it saves; a natural one is marked by its width (NaturalVolcanoKm), so a world reopened
+                // counts those it already has and never raises them twice; at most three a frame, sixty in all
+                if (_wImpacts != null)
+                {
+                    int want = (int)Math.Min(60, moved / 2e6), have = 0;
+                    foreach (var c in _wImpacts.Craters) if (c.Length >= 6 && (int)c[4] == 3 && Math.Abs(c[3] - NaturalVolcanoKm) < 1e-6) have++;
+                    for (int made = 0; have < want && made < 3; made++, have++)
+                    {
+                        ulong key = DetMath.Hash((ulong)_wBody.Id, (ulong)have, 0x701CUL);
+                        for (int tries = 0; tries < 48; tries++)
+                        {
+                            double u = DetMath.Hash01(key, (ulong)(tries * 2)), v = DetMath.Hash01(key, (ulong)(tries * 2 + 1));
+                            double cz = 1 - 2 * u, rr = Math.Sqrt(Math.Max(0, 1 - cz * cz)), cx = rr * Math.Cos(v * 6.2832), cy = rr * Math.Sin(v * 6.2832);
+                            double bx, by, bz, bx2, by2, bz2, share, edge; int kind;
+                            _wPlates.Back(cx, cy, cz, out bx, out by, out bz, out bx2, out by2, out bz2, out share, out edge, out kind);
+                            if (kind == 2 || edge > 0.25 || edge < 0.03) continue;              // (only near a crashing or spreading edge, just inside it)
+                            _wImpacts.Shape(cx, cy, cz, NaturalVolcanoKm, 3, kind == 1 ? 3.0 : 1.5);
+                            break;
+                        }
+                    }
+                }
             }
             {
                 // the strikes on it with time (src/sim/PlanetImpacts.cs, as on Universe's worlds, no life here to harm), each great one's crater

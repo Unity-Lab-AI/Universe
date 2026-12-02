@@ -698,6 +698,7 @@ to-r: 0.97
 matter: plasma
 temp-k: 1e9..1e9
 density-g-cc: 4e11..1.4e14
+makeup: zirconium 40%, strontium 30%, krypton 20%, iron 10%
 real: yes
 says: nuclei so loaded with neutrons that neutrons drip out and flow free between them; deepest, the nuclei squash into rods and sheets (nuclear pasta)
 in: neutron-star, pulsar, magnetar
@@ -731,6 +732,7 @@ to-r: 0.9985
 matter: plasma
 temp-k: 2000..1.0e6
 density-g-cc: 1e-5..100
+makeup: hydrogen 74%, helium 25%, oxygen 0.5%, carbon 0.3%, nitrogen 0.1%, neon 0.1%
 real: yes
 says: hydrogen and helium pressed to a metal, churning; too light ever to burn hydrogen, only deuterium for a while
 in: brown-dwarf, l-dwarf, t-dwarf, y-dwarf

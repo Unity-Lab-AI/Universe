@@ -80,6 +80,21 @@ namespace Universe.Gen
 
         public static StarVertex[] Build(Body body, int look) { return Build(body, look, 7, true); }
 
+        /// <summary>The body's triangles through the shared generator core: kept by its name and look, cut again only when its
+        /// parts (their kinds, places, axes, sizes and colours) or the look, cut or ground change.</summary>
+        public static StarVertex[] BuildKept(Body body, int look, int split, bool withGround)
+        {
+            var n = new double[body.Parts.Count * 20 + 3]; int i = 0;
+            n[i++] = look; n[i++] = split; n[i++] = withGround ? 1 : 0;
+            foreach (var p in body.Parts)
+            {
+                n[i++] = p.Kind + (p.IsGround ? 8 : 0); n[i++] = p.C.X; n[i++] = p.C.Y; n[i++] = p.C.Z; n[i++] = p.U.X; n[i++] = p.U.Y; n[i++] = p.U.Z;
+                n[i++] = p.V.X; n[i++] = p.V.Y; n[i++] = p.V.Z; n[i++] = p.SU; n[i++] = p.SV; n[i++] = p.SW; n[i++] = p.R; n[i++] = p.G; n[i++] = p.B; n[i++] = p.Glow;
+                n[i++] = p.W.X; n[i++] = p.W.Y; n[i++] = p.W.Z;
+            }
+            return GenCore.Get("body:" + (body.Name ?? "") + ":" + look + ":" + split + ":" + (withGround ? 1 : 0), n, body.Name, () => Build(body, look, split, withGround));
+        }
+
         /// <summary><paramref name="split"/>: how finely smooth blobs are cut (lower for crowds in the world);
         /// <paramref name="withGround"/>: false leaves out the sample's patch of ground.</summary>
         public static StarVertex[] Build(Body body, int look, int split, bool withGround)

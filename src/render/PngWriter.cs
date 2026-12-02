@@ -9,6 +9,8 @@ namespace Universe.Render
     internal static class PngWriter
     {
         private static uint[] _crc;
+        /// <summary>Every PNG the program writes carries its picture's equations too (StillEquations, its own chunk), unless set false.</summary>
+        public static bool WithEquations = true;
 
         /// <summary>Saves an RGB picture (3 bytes a pixel, top row first) as a PNG file.</summary>
         public static void Save(string path, byte[] rgb, int w, int h)
@@ -39,7 +41,9 @@ namespace Universe.Render
             {
                 f.Write(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 }, 0, 8);
                 var hdr = new byte[13]; Be(hdr, 0, (uint)w); Be(hdr, 4, (uint)h); hdr[8] = 8; hdr[9] = 2;   // 8 bits, RGB
-                Chunk(f, "IHDR", hdr); Chunk(f, "IDAT", packed); Chunk(f, "IEND", new byte[0]);
+                Chunk(f, "IHDR", hdr); Chunk(f, "IDAT", packed);
+                if (WithEquations) { byte[] eq = null; try { eq = StillEquations.Encode(rgb, w, h); } catch (Exception) { } if (eq != null) Chunk(f, StillEquations.ChunkType, eq); }   // (the picture's own equations: any viewer shows the pixels, the program rebuilds it from these)
+                Chunk(f, "IEND", new byte[0]);
             }
         }
 

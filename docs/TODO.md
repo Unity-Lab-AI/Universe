@@ -421,5 +421,5 @@ _(none)_
 ## From #0478 (2026-12-02)
 
 - [x] **Dust test A: stars behind a dark nebula dimmed by its optical depth, front ones untouched** (built 2026-12-02, waits on the next batched run: the point shader's dustThrough, the galaxy's two dark nebulae nearest you, optical depth 3 across a nebula's middle; the root constants went from 48 to 60). Unity DNA-AND for the user, #0478: "A, the dust test in the point shader, stars behind a dark nebula dimmed by its optical depth, front stars untouched; checked in the next batched run."
-- [ ] **Settlements on the ground drawn from rules, plus ruins** (from PlanetLife.SettledStep, RuinAt, RegionCentre: waits on DNA-AND's sync, #0482).
-- [ ] **Packs, flocks and schools drawn moving as groups.**
+- [-] **Settlements on the ground drawn from rules, plus ruins** (withdrawn 2026-12-02, #0483: DNA-AND draws it, life never comes to Universe; from PlanetLife.SettledStep, RuinAt, RegionCentre: waits on DNA-AND's sync, #0482).
+- [-] **Packs, flocks and schools drawn moving as groups.** (withdrawn 2026-12-02, #0483: DNA-AND draws it)

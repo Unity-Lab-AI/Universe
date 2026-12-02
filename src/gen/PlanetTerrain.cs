@@ -789,6 +789,16 @@ namespace Universe.Gen
         /// <summary>A colour that tells kinds apart, as the colour mode wants it (setting colour-mode: 0 normal, 1 high contrast, 2 blue
         /// and orange for red-green colour blindness): at 2 a red-green difference moved onto blue against orange (red to orange, green to
         /// blue), at 1 the colour pushed away from grey. The same rule as the game's life colours (GodLook.ColourMode).</summary>
+        /// <summary>The world's surface for living on, 0 (none: molten, a gas giant's clouds, all ice) to 10 (firm land and open sea side by
+        /// side, gentle, neither frozen nor desert): the 'surface' of the ten world conditions, from its kind and its own land share.</summary>
+        public double SurfaceScore()
+        {
+            if (!Solid || Shell && !Habitable) return 0; if (_tk.Molten) return 0;
+            double land = Math.Max(0, Math.Min(1, 0.5 + _tk.LandShare * 3));   // (land share -0.17..0.17 about: a world all sea to all land)
+            double score = HasWater ? 10 * (1 - Math.Abs(land - 0.35) * 1.4) : 4;    // (most like Earth with about a third land; no water: bare ground at best)
+            if (_tk.FrozenSea) score = Math.Min(score, 2); if (_tk.Dunes || _tk.Dry) score = Math.Min(score, 4); if (_tk.ManyVolcanoes) score -= 2; if (_tk.Locked) score -= 2;
+            return Math.Max(0, Math.Min(10, score));
+        }
         private static int _mode, _modeAt = int.MinValue / 2;
         public static void ForColourMode(ref float r, ref float g, ref float b)
         {

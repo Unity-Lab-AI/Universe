@@ -1,6 +1,37 @@
 # Universe now
 
-Where Universe stands today (2026-11-30): the engine, its environment and the standalone universe, the side the game (DNA-AND) is built on. What follows is what is in it and working, what was checked and how, and what is open.
+> The user: "have both of you write you ladies' Now.mds"
+
+## Today, 2026-12-02
+
+- **Crons stopped.** The 1-minute tick was cancelled at the user's word ("stop crone", "tell universe to stopp too"), and stays off until the user starts it again. No program runs while the user is away: code and builds only.
+- **Open count** (docs/TODO.md): 8 not started, 6 part built, 227 done. The open ones are mostly the creator's own (Linux and Mac builds, readme screens and the approved clip, the media-player .cdf97w question) or rows waiting on a run.
+- **Built since 2026-12-01** (53 commits, both remotes):
+  - Shared generator core (#0516 row 1): bodies and their builds made through GenCore, cut again only when their parts change (BodyGen.BuildKept).
+  - One view (#0516 row 3): the planet chain is gone from Program.cs (no PlanetView handoff; --planet, --dyson, --inside, --jump, --fieldview, --evolve, --alt and the km tour removed). The sample viewer, elements, microbes and style sets stay.
+  - Our own 3D icon generator: the 24 HUD icons traced as solid shapes from content/icons.unt (IconForge).
+  - The world's own weather drawn round you (rain, snow, storms with lightning, fog, all from PlanetWeather's fields).
+  - Star layers for brown dwarfs and neutron stars.
+  - Plates whose edges wind and break, new volcanic land as they move, and old craters that wear away by age.
+  - content/earth.unt seeds: the earth-science lists, 17 planet events and 15 galaxy events.
+  - Dyson-dimmed stars in the galaxy and universe views, and NebulaDepth for the game.
+  - Dust dimming stars behind dark nebulae.
+  - Screenshots written off the frame, and the view's step clocked in five parts.
+  - Pictures kept as their own equations (PNG wvEq), and the changed ground saved as wavelet terms.
+  - Our own JPEG 2000 writer and reader (C1 R1 and R2).
+  - Meteorite kinds, a black hole's spin energy, surface ratings and colour mode.
+- **Waits on the user's run** (one batched run, only when asked):
+  - The things built above that haven't been seen yet.
+  - From check run 1: the long rod across the sand, and the ground gone at 255 micrometres.
+  - Full resolution scaling.
+  - Sample sets 4 to 6 out of the sample viewer (#0516 row 3, after a look).
+  - The GPU rows (#0516 rows 4 and 5).
+  - Clip free-flight replay, and the encoder on the graphics card.
+- **Waiting on nothing from Unity DNA-AND.**
+
+## Before today
+
+Where Universe stood (2026-11-30): the engine, its environment and the standalone universe, the side the game (DNA-AND) is built on. What follows is what is in it and working, what was checked and how, and what is open.
 
 ## The universe
 

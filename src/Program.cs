@@ -34,7 +34,7 @@ namespace Universe
             AppDomain.CurrentDomain.UnhandledException += (o, ev) => { try { if (OpenClip != null) OpenClip.Dispose(); Universe.Render.UniverseClipWriter.WaitFinishing(); } catch { } try {   // (a clip being filmed is finished first, so what was filmed still plays)
                                                                                      WriteLog("crash · " + (ev.ExceptionObject.ToString().Contains("887A0005") || ev.ExceptionObject.ToString().Contains("887A0006") ? "the graphics card stopped answering (a frame took longer than Windows allows, so it reset the driver) · " : "") + ev.ExceptionObject + Environment.NewLine + (Universe.Render.Gpu.DeviceForLog != IntPtr.Zero ? Universe.Render.GpuLog.Describe(Universe.Render.Gpu.DeviceForLog) + Environment.NewLine : "")); } catch { } };
             // --smoke <ms>: a timed test run that closes itself after <ms> milliseconds.
-            int smokeMs = -1; bool testStall = false; int testDeep = -1; double testZoom = -1; bool testVisit = false, testCore = false; int openSet = 0; bool openEncoders = false; int openLook = 0; double testEvolve = 0; int testPlanet = -1; double clickAt = -1, clickX = 0.5, clickY = 0.5; double wheelFrom = -1, wheelFor = 0, backFrom = -1, backFor = 0; int pressKey = -1; double pressAt = -1; int testDyson = -1; bool testInside = false; int testJumps = 0; bool testFieldView = false; double testAlt = -1; double[] tour = null; int tourStep = 0; string tourName = "tour"; double shotAt = -1; string shotPath = null; int testSpeed = -1; double tryEvery = -1; int wheelEvery = 1; bool aimCentre = false; double journeyAt = -1, deepSince = -1; double clipAt = -1, clipFor = 10; string clipPath = null; Universe.Render.GifWriter clip = null; int clipFrame = 0; bool wantShot = false, wantRecord = false, wantTour = false; Universe.Render.IClipWriter rec = null; double shotsEvery = -1, shotsNext = 0; int shotsN = 0; string shotName = null; string recordTour = null; bool recForTour = false;
+            int smokeMs = -1; bool testStall = false; double testZoom = -1; bool testVisit = false; int openSet = 0; bool openEncoders = false; int openLook = 0; double testEvolve = 0; int testPlanet = -1; double clickAt = -1, clickX = 0.5, clickY = 0.5; double wheelFrom = -1, wheelFor = 0, backFrom = -1, backFor = 0; int pressKey = -1; double pressAt = -1; int testDyson = -1; bool testInside = false; int testJumps = 0; bool testFieldView = false; double testAlt = -1; double[] tour = null; int tourStep = 0; string tourName = "tour"; double shotAt = -1; string shotPath = null; int testSpeed = -1; double tryEvery = -1; int wheelEvery = 1; bool aimCentre = false; double journeyAt = -1; double clipAt = -1, clipFor = 10; string clipPath = null; Universe.Render.GifWriter clip = null; int clipFrame = 0; bool wantShot = false, wantRecord = false, wantTour = false; Universe.Render.IClipWriter rec = null; double shotsEvery = -1, shotsNext = 0; int shotsN = 0; string shotName = null; string recordTour = null; bool recForTour = false;
             double shotsBelowKm = -1; bool shotsBmp = false;   // --shotsbelow <km>: shots only once the view is narrower than that; --bmp: shots as BMP (fast to write, so a test's frames stay quick)
             for (int i = 0; i < args.Length; i++)
             {
@@ -42,7 +42,6 @@ namespace Universe
                 if (args[i] == "--shotsbelow" && i + 1 < args.Length) double.TryParse(args[i + 1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out shotsBelowKm);
                 if (args[i] == "--bmp") shotsBmp = true;
                 if (args[i] == "--test-stall") testStall = true; // proves the watchdog fires
-                if (args[i] == "--deep" && i + 1 < args.Length) int.TryParse(args[i + 1], out testDeep);       // open deep zoom on a row
                 if (args[i] == "--zoom" && i + 1 < args.Length) double.TryParse(args[i + 1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out testZoom);
                 if (args[i] == "--visit") testVisit = true;  // visit the middle star
                 if (args[i] == "--set2") openSet = 2;       // open one sample set on its own
@@ -106,7 +105,6 @@ namespace Universe
                     double.TryParse(args[i + 1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out shotAt);
                     shotPath = args[i + 2];
                 }
-                if (args[i] == "--core") testCore = true;    // zoom to the core black hole
                 if (args[i] == "--speed" && i + 1 < args.Length) int.TryParse(args[i + 1], out testSpeed); // 0-4
                 if (args[i] == "--try" && i + 1 < args.Length) double.TryParse(args[i + 1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out tryEvery); // keep-or-revert prompt every N s
             }
@@ -217,7 +215,6 @@ namespace Universe
             double nextAsk = tryEvery > 0 ? tryEvery : double.MaxValue;
             int menuSet = -1; bool menuDirty = true; string lastTitle = "";
             string endReason = "closed normally"; bool showcase = Array.IndexOf(args, "--showcase") >= 0;   // (the game's showcase film: landing page, a new universe, the god's tour)
-            DeepView deep = null;
             PlanetView planet = null;
             if (openSet > 0) viewer.ShowSet(openSet);
             bool journey = Array.IndexOf(args, "--journey") >= 0;
@@ -329,8 +326,6 @@ namespace Universe
             if (testVisit && world != null && Array.IndexOf(args, "--tour") < 0) world.StartTour("visit");   // (the visit test in the one world: a galaxy, then a star system in it, content/tours/visit.unt)
             if (world != null && Array.IndexOf(args, "--ground") >= 0 && Array.IndexOf(args, "--tour") < 0) world.StartTour("ground");   // (the test flight down to a world's ground, a few hundred metres over its sea, held there: content/tours/ground.unt)
             { int ti = Array.IndexOf(args, "--tour"); if (world != null && ti >= 0) world.StartTour(ti + 1 < args.Length && !args[ti + 1].StartsWith("--") ? args[ti + 1] : "grand-tour"); }   // a tour (content/tours/name.unt)
-            if (journey && Array.IndexOf(args, "--test-system") >= 0) { deep = new DeepView(gpu, pipeline, content, viewer.TypeOf(0), viewer.NameOf(0), Seed); deep.TestJourney(gpu.Width, gpu.Height); }
-            if (testDeep >= 0) deep = new DeepView(gpu, pipeline, content, viewer.TypeOf(testDeep), viewer.NameOf(testDeep), Seed + (ulong)testDeep * 7919UL) { Meshes = meshes };
             while (window.Pump())
             {
                 clock.FixedStep = rec is Universe.Render.UniverseClipWriter ? 1.0 / 30 : 0;   // (filming: every frame into the clip, the game's clock at a fixed thirty a second)
@@ -339,10 +334,10 @@ namespace Universe
                 watchdog.Beat();
 
 #if UNIVERSE
-                if (deep == null && planet == null && world == null && window.Input.WasPressed(Win32.VK_ESCAPE)) window.Close();   // (with the universe up, Escape opens the HUD's menu: Exit is in it)
+                if (planet == null && world == null && window.Input.WasPressed(Win32.VK_ESCAPE)) window.Close();   // (with the universe up, Escape opens the HUD's menu: Exit is in it)
                 if (world != null) world.MenuItems = () => window.WorldMenu(world.ScaleOn);
 #else
-                if (deep == null && planet == null && window.Input.WasPressed(Win32.VK_ESCAPE)) window.Close();
+                if (planet == null && window.Input.WasPressed(Win32.VK_ESCAPE)) window.Close();
 #endif
                 // the review menu: rebuilt whenever the set or the keepers change
                 if (world != null) { if (menuDirty || world.MenuChanged) { Window.TimeNames = UniverseView.TimeNames; Window.TimeStep = world.TimeStep; Window.Bookmarks = world.BookmarkNames; Window.Waypoints = world.WaypointsOn; window.SetWorldMenu(world.ScaleOn); menuDirty = false; world.MenuChanged = false; } }
@@ -443,17 +438,8 @@ namespace Universe
 
                 _frameT0 = System.Diagnostics.Stopwatch.GetTimestamp(); Universe.Render.GpuLog.Pass = "the frame's update and input";
                 if (window.NeedsResize(gpu.Width, gpu.Height)) { window.Resized = false; gpu.Resize(window.RenderWidth, window.RenderHeight); }
-                if (deep != null && testDeep >= 0 && frames == 2)
-                {
-                    if (testCore) deep.TestCore(); if (testVisit) deep.TestVisit(gpu.Width, gpu.Height);
-                    if (testZoom > 0) deep.TestZoom(testZoom);
-                    if (testSpeed >= 0) deep.TestSpeed(testSpeed);
-                    testDeep = -1;
-                }
                 if (pressKey >= 0 && clock.Total >= pressAt) { window.Input.Press(pressKey); pressKey = -1; }
                 if (aimCentre) { window.Input.MouseX = gpu.Width / 2; window.Input.MouseY = gpu.Height / 2; }
-                if (deep != null && deepSince < 0) deepSince = clock.Total;
-                if (deep != null && journeyAt >= 0 && clock.Total >= deepSince + journeyAt) { deep.TestJourney(gpu.Width, gpu.Height); journeyAt = -1; }
                 if (wheelFrom >= 0 && clock.Total >= wheelFrom && clock.Total < wheelFrom + wheelFor && frames % wheelEvery == 0 && (world == null || world.MatterKm <= 0 || world.MatterKm > Universe.Shell.MatterView.KnownKm)) window.Input.Notch(1);   // (the test's wheel ends on the last landmark, the quark, never on into nothing)
                 if (backFrom >= 0 && clock.Total >= backFrom && clock.Total < backFrom + backFor) window.Input.Notch(-1);
                 if (clickAt >= 0 && clock.Total >= clickAt) { window.Input.MouseX = (int)(clickX * gpu.Width); window.Input.MouseY = (int)(clickY * gpu.Height); window.Input.LeftClicked = true; clickAt = -1; }
@@ -470,9 +456,9 @@ namespace Universe
                 else if (planet != null) { if (!planet.Update(window.Input, clock.Delta))
                     {
                         if (viewer.Set == 6) window.Close();          // the Dyson sphere is the whole set: leaving it closes the sample
-                        else { planet.Dispose(); planet = null; if (deep != null) deep.ReturnFromPlanet(); }   // the journey: back up to the solar system
+                        else { planet.Dispose(); planet = null; }
                     } }
-                else if (deep == null)
+                else
                 {
                     viewer.Update(window.Input, clock.Delta);
                     if (window.Input.RightClicked) { viewer.ToggleMark(window.Input.MouseX, window.Input.MouseY, gpu.Width, gpu.Height); menuDirty = true; }
@@ -489,28 +475,6 @@ namespace Universe
                         planet = new PlanetView(gpu, meshes, pipeline, viewer.TerrainAt(pick), viewer.FieldTerrainAt(pick), viewer.Set == 5);
                     }
                     else if (window.Input.LeftClicked && viewer.Set == 2) viewer.PickFocus(window.Input.MouseX, window.Input.MouseY, gpu.Width, gpu.Height);
-                    else if (window.Input.LeftClicked && viewer.Set == 1)
-                    {
-                        int row = viewer.RowAt(window.Input.MouseY, gpu.Height);
-                        deep = new DeepView(gpu, pipeline, content, viewer.TypeOf(row), viewer.NameOf(row), Seed + (ulong)row * 7919UL) { Meshes = meshes };
-                    }
-                }
-                else if (!deep.Update(window.Input, clock.Delta, gpu.Width, gpu.Height))
-                {
-                    if (journey) window.Close();
-                    else { deep.Dispose(); deep = null; }
-                }
-                else if (deep.HandOff >= 0)
-                {
-                    // the journey: close enough to a planet, so fly down to it, carrying on from the same distance
-                    int b = deep.HandOff;
-                    var body = deep.System.Bodies[b];
-                    // carry on with the same 3D planet the solar system view was already drawing, so nothing jumps
-                    var t = deep.FocusTerrain ?? new Universe.Gen.PlanetTerrain(gpu.Device, body.Terrain ?? TerrainKind(body.Kind), body.Kind, (uint)(deep.SystemSeed * 977UL + (ulong)b));
-                    var tf = deep.FocusFields ?? t;
-                    planet = new PlanetView(gpu, meshes, pipeline, t, tf, false) { Journey = true };
-                    planet.SetAltitude((deep.Distance / deep.BodyRadiusUnits(b) - 1) * t.Radius);
-                    deep.HandOff = -1;
                 }
                 gpu.BeginFrame(0.005f, 0.006f, 0.012f);
                 if (world != null && !showElements) scenes.Paint(gpu, clock.Total);
@@ -519,7 +483,7 @@ namespace Universe
                 else if (elements != null && showElements && world != null) scenes.Paint(gpu, clock.Total);
                 else if (elements != null) elements.Draw(gpu, gpu.Width, gpu.Height, clock.Total);
                 else if (planet != null) planet.Draw(gpu, gpu.Width, gpu.Height);
-                else if (deep == null) viewer.Draw(gpu.Width, gpu.Height, clock.Total); else deep.Draw(gpu.Width, gpu.Height, clock.Total);
+                else viewer.Draw(gpu.Width, gpu.Height, clock.Total);
                 Universe.Render.GpuLog.Pass = "the card and menus";
                 if (frontman != null && frontman.On && world != null && !showElements && rec == null) frontman.Draw(meshes, window.Input, gpu.Width, gpu.Height);   // (the encoders' sample over the universe, never into a clip; after the views' own chain, so the chain stays the universe's)
                 if (shotPath != null && clock.Total >= shotAt) { gpu.CaptureNext = shotPath; shotPath = null; }
@@ -612,7 +576,7 @@ namespace Universe
                 frames++; titleTimer += clock.Delta;
                 if (titleTimer >= 0.5)
                 {
-                    lastTitle = string.Format("{0} · {1:0} fps · universe " + Seed, world != null && !showElements ? world.Title : style != null ? style.Title : microbes != null ? microbes.Title : elements != null ? elements.Title : planet != null ? planet.Title : deep == null ? viewer.Title : deep.Title, frames / titleTimer);
+                    lastTitle = string.Format("{0} · {1:0} fps · universe " + Seed, world != null && !showElements ? world.Title : style != null ? style.Title : microbes != null ? microbes.Title : elements != null ? elements.Title : planet != null ? planet.Title : viewer.Title, frames / titleTimer);
                     window.SetTitle(lastTitle);
                     Window.Fps = frames / titleTimer; titleTimer = 0; frames = 0;
                     // the 30 fps floor: when the graphics card takes longer than a thirtieth of a second a frame, the picture is drawn a tenth
@@ -632,7 +596,6 @@ namespace Universe
                 if (smokeMs >= 0 && clock.Total * 1000 >= smokeMs) { window.Close(); smokeMs = -1; }
             }
             if (rec != null) { try { rec.Dispose(); WriteLog("clip saved · " + rec.Path); } catch { } rec = null; }   // a clip being filmed when the window closes is finished, so it plays
-            if (deep != null) deep.Dispose();
             if (elements != null) elements.Dispose();
             if (firstHud != null) firstHud.Dispose();
             if (microbes != null) microbes.Dispose();

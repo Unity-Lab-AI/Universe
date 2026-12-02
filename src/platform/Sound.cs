@@ -41,13 +41,6 @@ namespace Universe.Platform
             }
         }
 
-        /// <summary>The bodies round you, each a voice of its own over the place's song: its pitch (Hz) and loudness (0..1); at most four.</summary>
-        public static void Voices(double[] hz, double[] amp)
-        {
-            lock (_lock) for (int k = 0; k < VoiceN; k++) { _vHzT[k] = hz != null && k < hz.Length ? Math.Max(40, Math.Min(2000, hz[k])) : _vHzT[k]; _vAmpT[k] = amp != null && k < amp.Length ? Math.Max(0, Math.Min(1, amp[k])) : 0; }
-        }
-        private const int VoiceN = 4;
-        private static readonly double[] _vHz = { 220, 220, 220, 220 }, _vHzT = { 220, 220, 220, 220 }, _vAmp = new double[VoiceN], _vAmpT = new double[VoiceN], _vPh = new double[VoiceN];
         public static void Toggle() { Settings.Set("sound", !On); if (On) Start(); else Stop(); }
 
         public static void Start()
@@ -99,8 +92,8 @@ namespace Universe.Platform
         // one buffer: each partial at the root times its octave, its loudness glided toward what the place sings (no clicks), all quiet
         private static void Fill(short[] pcm)
         {
-            double[] tgt = new double[Partials]; double rt; double[] vh = new double[VoiceN], va = new double[VoiceN];
-            lock (_lock) { Array.Copy(_target, tgt, Partials); rt = _rootTarget; Array.Copy(_vHzT, vh, VoiceN); Array.Copy(_vAmpT, va, VoiceN); }
+            double[] tgt = new double[Partials]; double rt;
+            lock (_lock) { Array.Copy(_target, tgt, Partials); rt = _rootTarget; }
             const double glide = 1.0 / (Rate * 0.4);
             for (int n = 0; n < pcm.Length; n++)
             {
@@ -111,13 +104,6 @@ namespace Universe.Platform
                     double fq = _root * (1 << k) * (1 + 0.003 * k); if (fq > 12000) continue;   // (a hair off each octave: alive, never a pure organ)
                     _phase[k] += 2 * Math.PI * fq / Rate; if (_phase[k] > 2 * Math.PI) _phase[k] -= 2 * Math.PI;
                     s += _amp[k] * Math.Sin(_phase[k]);
-                }
-                for (int v = 0; v < VoiceN; v++)
-                {
-                    // a body's own voice: a soft bell-like tone (its note and its octave's fifth), gliding to its pitch and loudness
-                    _vHz[v] += (vh[v] - _vHz[v]) * glide; _vAmp[v] += (va[v] - _vAmp[v]) * glide; if (_vAmp[v] < 1e-4) continue;
-                    _vPh[v] += 2 * Math.PI * _vHz[v] / Rate; if (_vPh[v] > 2 * Math.PI) _vPh[v] -= 2 * Math.PI;
-                    s += _vAmp[v] * 0.5 * (Math.Sin(_vPh[v]) + 0.3 * Math.Sin(_vPh[v] * 1.5));
                 }
                 pcm[n] = (short)(Math.Max(-1, Math.Min(1, s * 0.06)) * 32767);
             }

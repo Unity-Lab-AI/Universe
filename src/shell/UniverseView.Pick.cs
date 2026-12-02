@@ -409,23 +409,6 @@ namespace Universe.Shell
                 double sx = _ox * 0.01, sy = _oy * 0.01, sz = _oz * 0.01; var co = new double[8];
                 for (int k = 0; k < 8; k++) co[k] = Waveform.Layer(sx * (1 << k), sy * (1 << k), sz * (1 << k), (long)_seed, k, 8);
                 GameSong(co);   // (the game's life adds its own voices here, by its crowds: no body in Universe)
-                {
-                    // the worlds round you each sing a note of their own (the music of the spheres): its pitch from its orbit, faster
-                    // orbits higher (a year at 220 Hz, by the cube root of how many times a year it goes round), louder the nearer it is
-                    var vh = new double[4]; var va = new double[4];
-                    if (_system != null && _matterScale <= 0 && _spaceScale <= 0 && Settings.Get("world-voices", false))   // (off unless the setting is on)
-                    {
-                        var best = new List<KeyValuePair<double, int>>();
-                        for (int bi = 0; bi < _system.Bodies.Count; bi++) { double bx, by, bz; BodyPos(bi, out bx, out by, out bz); double dx = bx - _ox, dy = by - _oy, dz = bz - _oz; best.Add(new KeyValuePair<double, int>(Math.Sqrt(dx * dx + dy * dy + dz * dz), bi)); }
-                        best.Sort((p0, p1) => p0.Key.CompareTo(p1.Key));
-                        for (int q = 0; q < 4 && q < best.Count; q++)
-                        {
-                            var b = _system.Bodies[best[q].Value]; double per = Math.Max(1e-4, Math.Abs(b.Period));
-                            vh[q] = 220 * Math.Pow(1 / per, 1.0 / 3); va[q] = 0.6 / (1 + best[q].Key / Math.Max(1e-30, b.RadiusUnits * 200));
-                        }
-                    }
-                    Sound.Voices(vh, va);
-                }
                 Sound.Sing(co, _matterScale > 0 || _spaceScale > 0 ? 330 : _ground != null ? 110 : _system != null ? 73 : 41);
             }
             if (_topDown)

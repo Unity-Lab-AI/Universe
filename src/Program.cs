@@ -34,7 +34,7 @@ namespace Universe
             AppDomain.CurrentDomain.UnhandledException += (o, ev) => { try { if (OpenClip != null) OpenClip.Dispose(); Universe.Render.UniverseClipWriter.WaitFinishing(); } catch { } try {   // (a clip being filmed is finished first, so what was filmed still plays)
                                                                                      WriteLog("crash · " + (ev.ExceptionObject.ToString().Contains("887A0005") || ev.ExceptionObject.ToString().Contains("887A0006") ? "the graphics card stopped answering (a frame took longer than Windows allows, so it reset the driver) · " : "") + ev.ExceptionObject + Environment.NewLine + (Universe.Render.Gpu.DeviceForLog != IntPtr.Zero ? Universe.Render.GpuLog.Describe(Universe.Render.Gpu.DeviceForLog) + Environment.NewLine : "")); } catch { } };
             // --smoke <ms>: a timed test run that closes itself after <ms> milliseconds.
-            int smokeMs = -1; bool testStall = false; double testZoom = -1; bool testVisit = false; int openSet = 0; bool openEncoders = false; int openLook = 0; double testEvolve = 0; int testPlanet = -1; double clickAt = -1, clickX = 0.5, clickY = 0.5; double wheelFrom = -1, wheelFor = 0, backFrom = -1, backFor = 0; int pressKey = -1; double pressAt = -1; int testDyson = -1; bool testInside = false; int testJumps = 0; bool testFieldView = false; double testAlt = -1; double[] tour = null; int tourStep = 0; string tourName = "tour"; double shotAt = -1; string shotPath = null; int testSpeed = -1; double tryEvery = -1; int wheelEvery = 1; bool aimCentre = false; double journeyAt = -1; double clipAt = -1, clipFor = 10; string clipPath = null; Universe.Render.GifWriter clip = null; int clipFrame = 0; bool wantShot = false, wantRecord = false, wantTour = false; Universe.Render.IClipWriter rec = null; double shotsEvery = -1, shotsNext = 0; int shotsN = 0; string shotName = null; string recordTour = null; bool recForTour = false;
+            int smokeMs = -1; bool testStall = false; double testZoom = -1; bool testVisit = false; int openSet = 0; bool openEncoders = false; int openLook = 0; double clickAt = -1, clickX = 0.5, clickY = 0.5; double wheelFrom = -1, wheelFor = 0, backFrom = -1, backFor = 0; int pressKey = -1; double pressAt = -1; double shotAt = -1; string shotPath = null; int testSpeed = -1; double tryEvery = -1; int wheelEvery = 1; bool aimCentre = false; double journeyAt = -1; double clipAt = -1, clipFor = 10; string clipPath = null; Universe.Render.GifWriter clip = null; int clipFrame = 0; bool wantShot = false, wantRecord = false, wantTour = false; Universe.Render.IClipWriter rec = null; double shotsEvery = -1, shotsNext = 0; int shotsN = 0; string shotName = null; string recordTour = null; bool recForTour = false;
             double shotsBelowKm = -1; bool shotsBmp = false;   // --shotsbelow <km>: shots only once the view is narrower than that; --bmp: shots as BMP (fast to write, so a test's frames stay quick)
             for (int i = 0; i < args.Length; i++)
             {
@@ -86,20 +86,6 @@ namespace Universe
                     pressKey = char.ToUpperInvariant(args[i + 1][0]);
                     double.TryParse(args[i + 2], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out pressAt);
                 }
-                if (args[i] == "--dyson" && i + 1 < args.Length) int.TryParse(args[i + 1], out testDyson);   // fly to Dyson sample N
-                if (args[i] == "--inside") testInside = true;
-                if (args[i] == "--jump" && i + 1 < args.Length) int.TryParse(args[i + 1], out testJumps);   // fly to the Nth kind of field
-                if (args[i] == "--fieldview") testFieldView = true;
-                if (args[i] == "--planet" && i + 1 < args.Length) int.TryParse(args[i + 1], out testPlanet);
-                if (args[i] == "--tour" && i + 2 < args.Length)   // --tour <name> <km,km,...>: pictures at each height, 4 s apart
-                {
-                    tourName = args[i + 1];
-                    var parts = args[i + 2].Split(',');
-                    tour = new double[parts.Length];
-                    for (int k = 0; k < parts.Length; k++) double.TryParse(parts[k], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out tour[k]);
-                }
-                if (args[i] == "--evolve" && i + 1 < args.Length) double.TryParse(args[i + 1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out testEvolve);   // --evolve <years>: start life and run it forward
-                if (args[i] == "--alt" && i + 1 < args.Length) double.TryParse(args[i + 1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out testAlt);
                 if (args[i] == "--shot" && i + 2 < args.Length)   // --shot <seconds> <file.bmp>: save the game's own picture once
                 {
                     double.TryParse(args[i + 1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out shotAt);
@@ -215,30 +201,11 @@ namespace Universe
             double nextAsk = tryEvery > 0 ? tryEvery : double.MaxValue;
             int menuSet = -1; bool menuDirty = true; string lastTitle = "";
             string endReason = "closed normally"; bool showcase = Array.IndexOf(args, "--showcase") >= 0;   // (the game's showcase film: landing page, a new universe, the god's tour)
-            PlanetView planet = null;
             if (openSet > 0) viewer.ShowSet(openSet);
             bool journey = Array.IndexOf(args, "--journey") >= 0;
             ElementView elements = openSet == 7 ? new ElementView(gpu, meshes, content) : null; bool showElements = false;   // (from the universe, View > The periodic table opens it over the world; Escape comes back)
             MicrobeView microbes = openSet == 8 ? new MicrobeView(gpu, pipeline, Seed) : null;
             StyleView style = openSet >= 9 && openSet <= 11 ? new StyleView(gpu, meshes, Seed, openLook, openSet == 10, openSet == 11) : null;
-            if (openSet == 6 && testDyson < 0)
-            {
-                var one = viewer.DysonAt(5).Enterable;
-                planet = new PlanetView(gpu, meshes, pipeline, one, one, false); planet.Extras = viewer.DysonAt(5).Pieces;
-            }
-            if (testDyson >= 0 && viewer.DysonAt(testDyson).Enterable != null)
-            {
-                var sh = viewer.DysonAt(testDyson).Enterable;
-                planet = new PlanetView(gpu, meshes, pipeline, sh, sh, false); planet.Extras = viewer.DysonAt(testDyson).Pieces;
-                if (testInside) planet.GoInside();
-                if (Array.IndexOf(args, "--centre") >= 0) planet.Centre();
-                if (testAlt > 0) planet.SetAltitude(testAlt);
-            }
-#if !UNIVERSE   // (the life tests on a planet: the game's)
-            if (testPlanet >= 0) { planet = new PlanetView(gpu, meshes, pipeline, viewer.TerrainAt(testPlanet), viewer.FieldTerrainAt(testPlanet), viewer.Set == 5 || testFieldView); planet.TestEvolveYears = testEvolve; planet.TestGoToCiv = Array.IndexOf(args, "--tociv") >= 0; int sli = Array.IndexOf(args, "--savelife"); if (sli >= 0 && sli + 1 < args.Length) planet.TestSaveLife = args[sli + 1]; int lli = Array.IndexOf(args, "--loadlife"); if (lli >= 0 && lli + 1 < args.Length) planet.TestLoadLife = args[lli + 1]; int csi = Array.IndexOf(args, "--civstep"); if (csi >= 0 && csi + 1 < args.Length) int.TryParse(args[csi + 1], out planet.TestCivStep); for (int k = 0; k < testJumps; k++) planet.JumpToNextField(); if (testAlt > 0) planet.SetAltitude(testAlt); int si = Array.IndexOf(args, "--undersea"); if (si >= 0 && si + 1 < args.Length) planet.GoUnderSea(double.Parse(args[si + 1], System.Globalization.CultureInfo.InvariantCulture)); }
-#else
-            if (testPlanet >= 0 || testFieldView) WriteLog("the planet tests (--planet, --fieldview) are life's, in the game");
-#endif
             // a .cdf97w handed over (double-clicked in Explorer): the clip of the universe itself plays through the universe made again
             // from its seed, straight away; a waveform clip plays in the program's own player, then the landing page
             string handed = args.Length == 1 && Universe.Platform.ClipPlayer.Plays(args[0]) && System.IO.File.Exists(args[0]) ? args[0] : null;
@@ -334,10 +301,10 @@ namespace Universe
                 watchdog.Beat();
 
 #if UNIVERSE
-                if (planet == null && world == null && window.Input.WasPressed(Win32.VK_ESCAPE)) window.Close();   // (with the universe up, Escape opens the HUD's menu: Exit is in it)
+                if (world == null && window.Input.WasPressed(Win32.VK_ESCAPE)) window.Close();   // (with the universe up, Escape opens the HUD's menu: Exit is in it)
                 if (world != null) world.MenuItems = () => window.WorldMenu(world.ScaleOn);
 #else
-                if (planet == null && window.Input.WasPressed(Win32.VK_ESCAPE)) window.Close();
+                if (window.Input.WasPressed(Win32.VK_ESCAPE)) window.Close();
 #endif
                 // the review menu: rebuilt whenever the set or the keepers change
                 if (world != null) { if (menuDirty || world.MenuChanged) { Window.TimeNames = UniverseView.TimeNames; Window.TimeStep = world.TimeStep; Window.Bookmarks = world.BookmarkNames; Window.Waypoints = world.WaypointsOn; window.SetWorldMenu(world.ScaleOn); menuDirty = false; world.MenuChanged = false; } }
@@ -395,7 +362,7 @@ namespace Universe
                     }
                 }
                 else if (cmd == Window.CmdAskNow) askNow = true;
-                else if (cmd == Window.CmdLegend) window.Tell(style != null ? style.Legend() : microbes != null ? microbes.Legend() : elements != null ? elements.Legend() : planet != null ? planet.Legend() : viewer.Legend(), Universe.Shell.PreviewText.AppName + " · Legend");
+                else if (cmd == Window.CmdLegend) window.Tell(style != null ? style.Legend() : microbes != null ? microbes.Legend() : elements != null ? elements.Legend() : viewer.Legend(), Universe.Shell.PreviewText.AppName + " · Legend");
                 else if (cmd == Window.CmdPause && world != null) world.TogglePause();
                 else if (cmd >= Window.CmdTimeBase && cmd < Window.CmdTimeBase + 16 && world != null) world.SetTime(cmd - Window.CmdTimeBase);
                 else if (cmd > Window.CmdDragBase && cmd <= Window.CmdDragBase + 10) { Settings.Set("drag-speed", cmd - Window.CmdDragBase); menuDirty = true; }
@@ -453,27 +420,10 @@ namespace Universe
                 else if (microbes != null) microbes.Update(window.Input, clock.Delta);
                 else if (elements != null && showElements && world != null) { world.World.Run(clock.Delta); scenes.Step(new Universe.Platform.InputFrame(window.Input, gpu.Width, gpu.Height), clock.Delta); }   // (the table on the stack over the universe; the world goes on under it)
                 else if (elements != null) elements.Update(window.Input, clock.Delta);
-                else if (planet != null) { if (!planet.Update(window.Input, clock.Delta))
-                    {
-                        if (viewer.Set == 6) window.Close();          // the Dyson sphere is the whole set: leaving it closes the sample
-                        else { planet.Dispose(); planet = null; }
-                    } }
                 else
                 {
                     viewer.Update(window.Input, clock.Delta);
                     if (window.Input.RightClicked) { viewer.ToggleMark(window.Input.MouseX, window.Input.MouseY, gpu.Width, gpu.Height); menuDirty = true; }
-                    else if ((window.Input.LeftClicked || window.Input.Wheel > 0) && viewer.Set == 6)
-                    {
-                        int col = Math.Max(0, Math.Min(2, window.Input.MouseX / Math.Max(1, gpu.Width / 3)));
-                        var ds = viewer.DysonAt(viewer.RowAt(window.Input.MouseY, gpu.Height) * 3 + col);
-                        if (ds.Enterable != null) { planet = new PlanetView(gpu, meshes, pipeline, ds.Enterable, ds.Enterable, false); planet.Extras = ds.Pieces; }
-                    }
-                    else if ((window.Input.LeftClicked || window.Input.Wheel > 0) && (viewer.Set == 4 || viewer.Set == 5))
-                    {
-                        int col = Math.Max(0, Math.Min(2, window.Input.MouseX / Math.Max(1, gpu.Width / 3)));
-                        int pick = viewer.RowAt(window.Input.MouseY, gpu.Height) * 3 + col;
-                        planet = new PlanetView(gpu, meshes, pipeline, viewer.TerrainAt(pick), viewer.FieldTerrainAt(pick), viewer.Set == 5);
-                    }
                     else if (window.Input.LeftClicked && viewer.Set == 2) viewer.PickFocus(window.Input.MouseX, window.Input.MouseY, gpu.Width, gpu.Height);
                 }
                 gpu.BeginFrame(0.005f, 0.006f, 0.012f);
@@ -482,7 +432,6 @@ namespace Universe
                 else if (microbes != null) microbes.Draw(gpu, gpu.Width, gpu.Height, clock.Total);
                 else if (elements != null && showElements && world != null) scenes.Paint(gpu, clock.Total);
                 else if (elements != null) elements.Draw(gpu, gpu.Width, gpu.Height, clock.Total);
-                else if (planet != null) planet.Draw(gpu, gpu.Width, gpu.Height);
                 else viewer.Draw(gpu.Width, gpu.Height, clock.Total);
                 Universe.Render.GpuLog.Pass = "the card and menus";
                 if (frontman != null && frontman.On && world != null && !showElements && rec == null) frontman.Draw(meshes, window.Input, gpu.Width, gpu.Height);   // (the encoders' sample over the universe, never into a clip; after the views' own chain, so the chain stays the universe's)
@@ -536,13 +485,6 @@ namespace Universe
                     if (clock.Total < clipAt + clipFor) { if (clipFrame++ % 4 == 0) gpu.GrabNext = true; }
                     else { if (clip != null) clip.Save(clipPath); clipPath = null; smokeMs = (int)(clock.Total * 1000) + 300; }
                 }
-                if (tour != null && planet != null && tourStep < tour.Length * 2 && clock.Total >= 1.0 + tourStep * 3.0)
-                {
-                    if (tourStep % 2 == 0) planet.SetAltitude(tour[tourStep / 2]);
-                    else gpu.CaptureNext = "build/" + tourName + "_" + (tourStep / 2) + ".bmp";
-                    tourStep++;
-                    if (tourStep == tour.Length * 2) smokeMs = (int)(clock.Total * 1000) + 500;
-                }
                 Universe.Render.GpuLog.FrameEnd();
                 Universe.Platform.Stats.CpuMs = (System.Diagnostics.Stopwatch.GetTimestamp() - _frameT0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;   // (the processor's part of the frame: up to handing it to the card)
                 gpu.EndFrame();
@@ -577,7 +519,7 @@ namespace Universe
                 frames++; titleTimer += clock.Delta;
                 if (titleTimer >= 0.5)
                 {
-                    lastTitle = string.Format("{0} · {1:0} fps · universe " + Seed, world != null && !showElements ? world.Title : style != null ? style.Title : microbes != null ? microbes.Title : elements != null ? elements.Title : planet != null ? planet.Title : viewer.Title, frames / titleTimer);
+                    lastTitle = string.Format("{0} · {1:0} fps · universe " + Seed, world != null && !showElements ? world.Title : style != null ? style.Title : microbes != null ? microbes.Title : elements != null ? elements.Title : viewer.Title, frames / titleTimer);
                     window.SetTitle(lastTitle);
                     Window.Fps = frames / titleTimer; titleTimer = 0; frames = 0;
                     // the 30 fps floor: when the graphics card takes longer than a thirtieth of a second a frame, the picture is drawn a tenth
@@ -602,7 +544,7 @@ namespace Universe
             if (microbes != null) microbes.Dispose();
             if (style != null) style.Dispose();
             Universe.Render.PngWriter.Finish(); for (string se; (se = Universe.Render.PngWriter.NextError()) != null; ) WriteLog("screenshot error · " + se);   // (the last screenshots written before closing)
-            viewer.Dispose(); if (planet != null) planet.Dispose(); if (meshes != null) meshes.Dispose(); pipeline.Dispose(); gpu.Dispose();
+            viewer.Dispose(); if (meshes != null) meshes.Dispose(); pipeline.Dispose(); gpu.Dispose();
             watchdog.Stop();
             WriteLog(string.Format("ok · {0} content entries from {1} files · ran {2:0.00} s · gpu {3}x{4} on {6} ({7:N0} MB) · {5}", content.Entries.Count, content.Files.Count, clock.Total, gpu.Width, gpu.Height, endReason, gpu.AdapterName, gpu.AdapterMemoryMB) + Environment.NewLine + "last title: " + lastTitle);
             return 0;
@@ -654,7 +596,6 @@ namespace Universe
             public void Centre() { }
             public void Dispose() { }
         }
-        private sealed class PlanetView : NoLifeView { public PlanetView(params object[] any) : base(any) { } }
         private sealed class MicrobeView : NoLifeView { public MicrobeView(params object[] any) : base(any) { } }
         private sealed class StyleView : NoLifeView { public StyleView(params object[] any) : base(any) { } }
 #endif

@@ -199,6 +199,8 @@ Every law's numbers are in `content/physics.unt`. **Change them, and you change 
 | **Drag** | Circle what you picked, or look around |
 | **Space · , · .** | Pause time · slower · faster (it starts at a minute a second) |
 | **H** | The scale bar and info cards, on or off (picking something brings them back) |
+| **V** | Look straight down, the god's view (on a world at the ground under you, in a system onto the plane its worlds go round in), held as you move until V again |
+| **N** | The universe's own music on or off: a song made from the waves of the place you are in |
 | **B** | Among atoms: glide across the bond to the next one |
 | **Page Down / Page Up** | In the matter of a world, a moon or a small body: dig down through its layers to its middle, and climb back (Shift: faster) |
 | **M · 1 to 9** | Keep this view as a bookmark · fly back to bookmark 1 to 9 (the Bookmarks menu holds them all, lets one go, and shows or hides the waypoints) |

@@ -46,6 +46,8 @@
     Left drag ........... circle round what you picked, or look around
     Space ............... pause time         , and .   slower and faster
     H ................... the scale bar and info cards, on or off
+    V ................... look straight down, the god's view (until V again)
+    N ................... the universe's own music on or off
     T ................... the tour; carries a paused tour on
     R ................... starts a paused tour again
     F12 ................. a screenshot (PNG)

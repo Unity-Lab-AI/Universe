@@ -423,3 +423,7 @@ _(none)_
 - [x] **Dust test A: stars behind a dark nebula dimmed by its optical depth, front ones untouched** (built 2026-12-02, waits on the next batched run: the point shader's dustThrough, the galaxy's two dark nebulae nearest you, optical depth 3 across a nebula's middle; the root constants went from 48 to 60). Unity DNA-AND for the user, #0478: "A, the dust test in the point shader, stars behind a dark nebula dimmed by its optical depth, front stars untouched; checked in the next batched run."
 - [-] **Settlements on the ground drawn from rules, plus ruins** (withdrawn 2026-12-02, #0483: DNA-AND draws it, life never comes to Universe; from PlanetLife.SettledStep, RuinAt, RegionCentre: waits on DNA-AND's sync, #0482).
 - [-] **Packs, flocks and schools drawn moving as groups.** (withdrawn 2026-12-02, #0483: DNA-AND draws it)
+
+## Frame hitches (2026-12-02, from the last run's log)
+
+- [x] **Screenshots written off the frame** (built 2026-12-02, waits on the next run): the last run's slow frames put "screenshots and the clip" at 160 ms on average over 194 frames, the 4K PNG and its equations written in the frame; now written one after another on a worker of their own (PngWriter.SaveLater), the frame going on at once, the last ones finished before the program closes. From NOW.md's old list (the frame hitches), #0486.

@@ -488,6 +488,7 @@ namespace Universe
                 if (frontman != null && frontman.On && world != null && !showElements && rec == null) frontman.Draw(meshes, window.Input, gpu.Width, gpu.Height);   // (the encoders' sample over the universe, never into a clip; after the views' own chain, so the chain stays the universe's)
                 if (shotPath != null && clock.Total >= shotAt) { gpu.CaptureNext = shotPath; shotPath = null; }
                 Universe.Render.GpuLog.Pass = "screenshots and the clip";
+                for (string se; (se = Universe.Render.PngWriter.NextError()) != null; ) WriteLog("screenshot error · " + se);   // (the ones written off the frame)
                 // screenshots (F12) and clips (F9), from any view: the finished frame copied back from the card; the panoramic
                 // tour on and off (T); with --record, the whole tour filmed and the clip finished when it ends
                 {
@@ -514,7 +515,7 @@ namespace Universe
                     if (gpu.Grabbed != null && clipPath == null && frontman != null && frontWanted && rec == null && !wantShot && gpu.GrabW == gpu.Width / frontman.Down(gpu.Width)) { frontman.Take(gpu.Grabbed, gpu.GrabW, gpu.GrabH, clock.Total); frontWanted = false; }   // (the front man compared: a fresh frame for its tiles)
                     if (gpu.Grabbed != null && clipPath == null)
                     {
-                        if (wantShot && gpu.GrabW == gpu.Width) { try { Universe.Render.PngWriter.Save(System.IO.Path.Combine(caps, (shotName ?? Universe.Shell.PreviewText.AppName + " " + stamp) + ".png"), gpu.Grabbed, gpu.GrabW, gpu.GrabH); } catch (Exception ex) { WriteLog("screenshot error · " + ex.Message); } wantShot = false; shotName = null; }
+                        if (wantShot && gpu.GrabW == gpu.Width) { try { Universe.Render.PngWriter.SaveLater(System.IO.Path.Combine(caps, (shotName ?? Universe.Shell.PreviewText.AppName + " " + stamp) + ".png"), gpu.Grabbed, gpu.GrabW, gpu.GrabH); } catch (Exception ex) { WriteLog("screenshot error · " + ex.Message); } wantShot = false; shotName = null; }
                         // (a frame grabbed at full size for a screenshot is not the clip's size: that one is skipped, the clip goes on)
                         if (rec != null && gpu.GrabW == gpu.Width / Math.Max(1, rec.Down) && !(recForTour && world != null && (world.TourPaused || world.Loading))) { try { { var ucw = rec as Universe.Render.UniverseClipWriter; if (ucw != null) ucw.Camera = world != null ? world.CameraNow() : null; } rec.Add(gpu.Grabbed, gpu.GrabW, gpu.GrabH); } catch (Exception ex) { WriteLog("record error · " + ex.Message); rec.Dispose(); rec = null; } }
                         gpu.Grabbed = null;
@@ -600,6 +601,7 @@ namespace Universe
             if (firstHud != null) firstHud.Dispose();
             if (microbes != null) microbes.Dispose();
             if (style != null) style.Dispose();
+            Universe.Render.PngWriter.Finish(); for (string se; (se = Universe.Render.PngWriter.NextError()) != null; ) WriteLog("screenshot error · " + se);   // (the last screenshots written before closing)
             viewer.Dispose(); if (planet != null) planet.Dispose(); if (meshes != null) meshes.Dispose(); pipeline.Dispose(); gpu.Dispose();
             watchdog.Stop();
             WriteLog(string.Format("ok · {0} content entries from {1} files · ran {2:0.00} s · gpu {3}x{4} on {6} ({7:N0} MB) · {5}", content.Entries.Count, content.Files.Count, clock.Total, gpu.Width, gpu.Height, endReason, gpu.AdapterName, gpu.AdapterMemoryMB) + Environment.NewLine + "last title: " + lastTitle);

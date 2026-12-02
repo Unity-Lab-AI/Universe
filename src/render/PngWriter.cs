@@ -12,6 +12,21 @@ namespace Universe.Render
         /// <summary>Every PNG the program writes carries its picture's equations too (StillEquations, its own chunk), unless set false.</summary>
         public static bool WithEquations = true;
 
+        // screenshots written off the frame: one after another on a worker of their own (a 4K PNG with its equations took the frame
+        // 160 ms when written in it), the picture handed over whole (each grab is a new array, never written to again)
+        private static System.Threading.Tasks.Task _queue = System.Threading.Tasks.Task.FromResult(0);
+        private static readonly object _queueLock = new object();
+        private static readonly System.Collections.Concurrent.ConcurrentQueue<string> _errors = new System.Collections.Concurrent.ConcurrentQueue<string>();
+        /// <summary>Saves the picture as Save does, on the worker; the frame goes on at once.</summary>
+        public static void SaveLater(string path, byte[] rgb, int w, int h)
+        {
+            lock (_queueLock) _queue = _queue.ContinueWith(_ => { try { Save(path, rgb, w, h); } catch (Exception ex) { _errors.Enqueue(path + ": " + ex.Message); } });
+        }
+        /// <summary>A screenshot that could not be written since last asked (null: none).</summary>
+        public static string NextError() { string e; return _errors.TryDequeue(out e) ? e : null; }
+        /// <summary>Waits for every screenshot still being written (before the program closes).</summary>
+        public static void Finish() { System.Threading.Tasks.Task t; lock (_queueLock) t = _queue; t.Wait(); }
+
         /// <summary>Saves an RGB picture (3 bytes a pixel, top row first) as a PNG file.</summary>
         public static void Save(string path, byte[] rgb, int w, int h)
         {

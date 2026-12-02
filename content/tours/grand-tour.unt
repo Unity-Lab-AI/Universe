@@ -314,28 +314,11 @@ until-km: 0.002
 caption: Down to where a person stands
 
 @stop stand
-do: pick
-target: none
-caption: Standing
-
-@stop up-to-work
-do: zoom
-rate: -0.5
-until-km: 0.3
-caption: Up over the land
-
-@stop god-at-work
 do: glide
 rate: 0
-turn: 1
-seconds: 60
-caption: The god at work on the ground
-
-@stop back-to-head-height
-do: zoom
-rate: 0.35
-until-km: 0.002
-caption: Back down to where a person stands
+turn: 2
+seconds: 6
+caption: Standing where a person stands
 
 @stop look-up
 do: look

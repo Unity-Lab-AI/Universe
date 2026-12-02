@@ -356,7 +356,7 @@ namespace Universe.Platform
 
         /// <summary>The page in rich text, its tables fitted to <paramref name="widthTwips"/>.</summary>
         // the documents' bits of web page (a centred title, links with tooltips, bold, line breaks) as the Markdown the page
-        // is drawn from; pictures (which it cannot draw here) and comments left out
+        // is drawn from; pictures drawn from their own equations when their PNG carries them (else left out), comments left out
         private static string FromHtml(string md)
         {
             var o = new StringBuilder(); bool comment = false, caption = false;
@@ -365,7 +365,13 @@ namespace Universe.Platform
                 string l = raw;
                 if (comment) { if (l.Contains("-->")) comment = false; continue; }
                 if (l.TrimStart().StartsWith("<!--")) { if (!l.Contains("-->")) comment = true; continue; }
-                if (l.Contains("<img") || l.TrimStart().StartsWith("![")) { caption = true; continue; }   // (a picture: not drawn here)
+                if (l.Contains("<img") || l.TrimStart().StartsWith("!["))
+                {
+                    // a picture: drawn here when its PNG carries its own equations (the program's own pictures), rebuilt from them; else left out
+                    var pm = System.Text.RegularExpressions.Regex.Match(l, "(?:src=\"|\\]\\()([^\" )]+\\.png)");
+                    if (pm.Success) o.Append('\u0001').Append(pm.Groups[1].Value).Append('\n');
+                    caption = true; continue;
+                }
                 if (caption && l.Trim().Length == 0) continue;
                 if (caption && l.TrimStart().StartsWith("*") && !l.TrimStart().StartsWith("**")) { caption = false; continue; }   // (and its caption with it)
                 caption = false;
@@ -381,6 +387,30 @@ namespace Universe.Platform
             return o.ToString();
         }
 
+        /// <summary>Where the documents' pictures are looked for (docs/img beside the program, or the project's own).</summary>
+        public static string PictureRoot = System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "docs");
+        // a picture as rich text: its PNG's own equations (Universe.Render.StillEquations) rebuilt to pixels, shrunk to at most 900 wide,
+        // written as a device-independent bitmap the page shows; nothing when the file is missing or carries no equations
+        private static string Picture(string path, int widthTwips)
+        {
+            try
+            {
+                string f = path; if (!System.IO.Path.IsPathRooted(f)) { f = System.IO.Path.Combine(PictureRoot, path.StartsWith("docs/") ? path.Substring(5) : path); if (!System.IO.File.Exists(f)) f = System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, path); }
+                if (!System.IO.File.Exists(f)) return "";
+                var eq = Universe.Render.StillEquations.FromPng(f); if (eq == null) return "";
+                int w, h; var rgb = Universe.Render.StillEquations.Decode(eq, out w, out h); if (rgb == null || w <= 0 || h <= 0) return "";
+                int k = Math.Max(1, (w + 899) / 900), W = w / k, H = h / k, stride = (W * 3 + 3) & ~3;
+                var bits = new byte[40 + stride * H];
+                Action<int, int> le = (at, v) => { bits[at] = (byte)v; bits[at + 1] = (byte)(v >> 8); bits[at + 2] = (byte)(v >> 16); bits[at + 3] = (byte)(v >> 24); };
+                le(0, 40); le(4, W); le(8, H); bits[12] = 1; bits[14] = 24; le(20, stride * H);
+                for (int y = 0; y < H; y++) for (int x = 0; x < W; x++) { int s = ((y * k) * w + x * k) * 3, d = 40 + (H - 1 - y) * stride + x * 3; bits[d] = rgb[s + 2]; bits[d + 1] = rgb[s + 1]; bits[d + 2] = rgb[s]; }
+                int goalW = Math.Min(widthTwips, W * 15), goalH = goalW * H / Math.Max(1, W);
+                var sb = new StringBuilder("\\pard\\qc\\sa200{\\pict\\dibitmap0\\picw" + W + "\\pich" + H + "\\picwgoal" + goalW + "\\pichgoal" + goalH + " ");
+                const string hex = "0123456789abcdef"; foreach (byte b in bits) { sb.Append(hex[b >> 4]).Append(hex[b & 15]); }
+                return sb.Append("}\\par\\pard ").ToString();
+            }
+            catch (Exception) { return ""; }
+        }
         public static string ToRtf(string md, int widthTwips = 11000)
         {
             md = FromHtml(md);
@@ -435,6 +465,7 @@ namespace Universe.Platform
                 }
                 flushTable();
                 if (line.Length == 0) continue;
+                if (line[0] == '\u0001') { o.Append(Picture(line.Substring(1), widthTwips)); continue; }
                 string t = line.TrimStart(); int indent = line.Length - t.Length;
                 if (t == "---" || t == "***" || t == "___") { o.Append("\\pard\\sb60\\sa260\\brdrb\\brdrs\\brdrw10\\brdrcf5\\fs8\\par\\fs22 "); continue; }
                 if (t.StartsWith("# ")) { o.Append("\\pard\\sb80\\sa240\\brdrb\\brdrs\\brdrw30\\brsp100\\brdrcf2\\f2\\fs48\\cf2 ").Append(Inline(t.Substring(2))).Append("\\f0\\fs22\\cf1\\par "); continue; }

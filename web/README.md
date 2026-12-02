@@ -11,7 +11,7 @@ A page that plays a `.cdf97w.webm` clip in a browser, or inside a Discord call a
 ## Using it
 
 - Open a clip with the button, or drop one on the page.
-- Name a clip in the address to play it straight away: `index.html?clip=clips/name.cdf97w`, with the clip served from the same server as the page.
+- Name a clip in the address to play it straight away: `index.html?clip=clips/name.cdf97w.webm`, with the clip served from the same server as the page.
 - Space pauses and plays. The bar along the bottom seeks.
 - "What the clip holds" shows the clip's metadata: what made it, when, and every number that turns its waveforms back into pixels.
 

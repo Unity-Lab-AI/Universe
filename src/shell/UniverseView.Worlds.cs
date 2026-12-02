@@ -283,6 +283,7 @@ namespace Universe.Shell
                         double u6 = DetMath.Hash01(DetMath.Bits(x * 19.3 + y * 7.7 + z * 23.9), 0x1B15UL); ex.Spin = _spinLo + u6 * (_spinHi - _spinLo);
                         double rsM = rs * 1000, M = rsM / 2, rp = M * (1 + Math.Sqrt(Math.Max(0, 1 - ex.Spin * ex.Spin))), omega = ex.Spin * Physics.C / (2 * rp);
                         ex.Lines.Add("spin " + ex.Spin.ToString("0.00") + " of the most; horizon " + ScaleHud.Words(rp * 2 / 1000) + " across; ergosphere " + ScaleHud.Words(rs * 2) + " at the equator");
+                        { double a = Math.Min(0.9999, Math.Abs(ex.Spin)), share = 1 - Math.Sqrt((1 + Math.Sqrt(1 - a * a)) / 2); if (share > 1e-4) ex.Lines.Add("its spin's energy: " + (share * 100).ToString(share < 0.01 ? "0.##" : "0.#") + "% of its mass could be drawn off from the ergosphere (the Penrose process; 29% at the fastest spin), " + (share * ex.Mass).ToString(share * ex.Mass < 10 ? "0.##" : "N0") + " solar masses' worth"); }   // (the rotational energy a Kerr hole holds: M c2 (1 - root((1 + root(1 - a2)) / 2)))
                         ex.Lines.Add("frame dragging: space at the horizon round " + TurnsWords(omega / (2 * Math.PI)) + "; disc's inner edge " + IscoRs(ex.Spin).ToString("0.##") + " horizon radii");
                     }
                     ex.Lines.Add(ex.Feeding == 0 ? "quiet: not feeding, only its shadow and the light it bends" : ex.Feeding == 1 ? "feeding: a disc of gas spiralling in, heated to millions of degrees" : "feeding, and firing jets from its poles at nearly the speed of light");

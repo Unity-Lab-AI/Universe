@@ -16,6 +16,11 @@ namespace Universe.Sim
         public int Biggest = -1;                 // the biggest size that has hit so far
         public int Total;                        // hits of size 5 (stadium) and up
         public string Last = "";
+        /// <summary>How many carbon-rich meteorites have fallen (carbonaceous chondrites: water and organic carbon, the chemistry of life brought from space).</summary>
+        public int CarbonHits;
+        // a meteorite's kind follows the asteroid it broke from (S-type stony, C-type carbon-rich, M-type metal), in the shares that fall
+        // on Earth: about nine in ten stony (ordinary chondrites and achondrites), about one in twenty-five carbon-rich, about one in twenty iron
+        private static string MeteoriteKind(double u) { return u < 0.04 ? "carbon" : u < 0.09 ? "iron" : u < 0.10 ? "stony-iron" : "stony"; }
         public double DarkYearsLeft;
         /// <summary>Craters left on the ground (direction and radius in km), newest last; the oldest wear away first.</summary>
         public readonly System.Collections.Generic.List<double[]> Craters = new System.Collections.Generic.List<double[]>();
@@ -82,7 +87,9 @@ namespace Universe.Sim
             int sz = km >= 500 ? 8 : km >= 10 ? 7 : km >= 1 ? 6 : km >= 0.15 ? 5 : km >= 0.05 ? 4 : 3;
             if (sz >= 4) Total++;
             Harm(sz, life); Biggest = Math.Max(Biggest, sz);
+            string mk = MeteoriteKind(Universe.Core.DetMath.Hash01((ulong)Version * 0x9E3779B97F4A7C15UL, 0x4D45UL)); if (mk == "carbon") CarbonHits++;
             Last = ("aeiou".IndexOf(Sizes[sz][0]) >= 0 ? "an " : "a ") + Sizes[sz] + " (" + km.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture) + " km, " + kms.ToString("0", System.Globalization.CultureInfo.InvariantCulture) + " km/s) hit the planet: " + Effect(sz);
+            Last += mk == "carbon" ? "; a carbon-rich one, bringing water and organic carbon" : mk == "iron" ? "; an iron one, from a broken asteroid's core" : mk == "stony-iron" ? "; a stony-iron one" : "; a stony one";
         }
 
         // how many hits, given how many are expected (a Poisson count; large counts are close to the expected number)
@@ -121,22 +128,24 @@ namespace Universe.Sim
             }
         }
 
-        public string Describe() { return Total == 0 ? "no big impacts yet" : Total.ToString("N0") + " impacts of stadium size or more, the biggest a " + Sizes[Biggest]; }
+        public string Describe() { return (Total == 0 ? "no big impacts yet" : Total.ToString("N0") + " impacts of stadium size or more, the biggest a " + Sizes[Biggest]) + (CarbonHits > 0 ? "; " + CarbonHits.ToString("N0") + " carbon-rich meteorites fallen, bringing water and organic carbon" : ""); }
         // ── saved (IMPC): everything that changes as it runs; what the seed makes again is not kept ──
         public Chunk Save()
         {
             var ms = new System.IO.MemoryStream(); var o = new System.IO.BinaryWriter(ms);
             o.Write(_age); o.Write(Biggest); o.Write(Total); o.Write(Last ?? ""); o.Write(DarkYearsLeft); foreach (var u in _rng.State) o.Write(u);
             o.Write(Craters.Count); foreach (var k in Craters) { o.Write(k.Length); foreach (var v in k) o.Write(v); }
-            o.Flush(); return new Chunk { Name = "IMPC", Version = 1, Data = ms.ToArray() };
+            o.Write(CarbonHits);   // (version 2: the carbon-rich falls)
+            o.Flush(); return new Chunk { Name = "IMPC", Version = 2, Data = ms.ToArray() };
         }
         public void Load(Chunk c)
         {
-            if (c.Name != "IMPC" || c.Version > 1) throw new System.IO.InvalidDataException("not an impacts chunk this game can read");
+            if (c.Name != "IMPC" || c.Version > 2) throw new System.IO.InvalidDataException("not an impacts chunk this game can read");
             var r = new System.IO.BinaryReader(new System.IO.MemoryStream(c.Data));
             _age = r.ReadDouble(); Biggest = r.ReadInt32(); Total = r.ReadInt32(); Last = r.ReadString(); DarkYearsLeft = r.ReadDouble();
             _rng.SetState(new[] { r.ReadUInt64(), r.ReadUInt64(), r.ReadUInt64(), r.ReadUInt64() });
             Craters.Clear(); int n = r.ReadInt32(); for (int i = 0; i < n; i++) { var k = new double[r.ReadInt32()]; for (int j = 0; j < k.Length; j++) k[j] = r.ReadDouble(); Craters.Add(k); }
+            CarbonHits = c.Version >= 2 ? r.ReadInt32() : 0;
         }
     }
 }

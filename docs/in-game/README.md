@@ -67,6 +67,9 @@ Both go in the `captures` folder. On the landing page, tick **Film the tour** to
 | **Panels** | Everything on screen is a panel of its own: what you picked, the frame's numbers, where you are, the scale, the tour, the making of the universe, a bookmark's note. Drag one by any part of it where you like; its **x** hides it; **Menu > Panels** shows or hides each and puts them all back. They stay where you left them |
 | **Menu** or **Esc** | The menu, top left: Panels, Exit, Start page, View, Time, Bookmarks and Help. Escape opens and closes it |
 | **H** | Show or hide the scale bar and the info cards (a click that picks something brings them back) |
+| **V** | Look straight down, the god's view (on a world the ground under you, in a system the plane its worlds go round in), until V again |
+| **N** | The universe's own music on or off |
+| **F1** | The wiki, open or closed |
 | **Info cards** | Whatever you pick gets a card: what it is and its facts (a star's heat and worlds, a world's orbit and year, the ground's height) |
 | **View menu** | The periodic table (all 118 elements, each as it really is at the temperature and pressure you set; Escape comes back), drag speed, invert either drag direction, FPS, the GPU and CPU stats (the processor's and the card's time a frame, the processor's share of every core, the memory in use, the card's memory and how busy it is), render scale (lower is faster, higher is sharper), GPU use, and the clip's size (auto, full, half or quarter of the screen) |
 | **Start page** | Back to the landing page |

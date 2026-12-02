@@ -1,0 +1,139 @@
+# Universe content · the HUD's icons, each made in 3D from these shapes by our own code (src/gen/IconForge.cs), never drawn by hand.
+# Each @icon is named as UiFont.IconNames names it; its lines are its solid shapes, in a box from -1 to 1 each way (x right, y up,
+# z toward you), seen from a little above and to the right, lit from the upper left:
+#   sphere x y z r #colour
+#   rod    x0 y0 z0 x1 y1 z1 r0 [r1] #colour         (a rounded rod, tapering from r0 to r1)
+#   box    x y z hx hy hz [round] #colour             (half its size each way, its edges rounded)
+#   torus  x y z R r [tilt] #colour                   (a ring facing you, tipped back by tilt degrees)
+#   beads  x y z R n r #colour                        (n balls round a ring facing you)
+#   helix  x y z height R turns n r #colour #colour2  (two strands of balls)
+
+@icon heat-cold-weather
+sphere -0.35 0.3 0 0.38 #ffb43c
+sphere 0.15 -0.2 0.2 0.3 #e8f0ff
+sphere 0.45 -0.25 0.15 0.24 #dfe9fb
+sphere -0.12 -0.3 0.15 0.22 #eef4ff
+
+@icon land-and-sea
+box 0 -0.55 0 0.9 0.12 0.7 0.04 #2f74c8
+box -0.15 -0.4 0 0.55 0.1 0.5 0.06 #4e9a3c
+rod -0.15 -0.3 0 -0.15 0.55 0 0.5 0.03 #8a6a48
+rod -0.12 0.38 0 -0.15 0.58 0 0.14 0.03 #f2f4f8
+
+@icon air-and-chemistry
+sphere 0 -0.3 0 0.48 #7ec8ff
+rod 0 0.05 0 0 0.62 0 0.14 #e6eef6
+sphere -0.12 -0.25 0.42 0.08 #ffffff
+sphere 0.15 -0.4 0.4 0.06 #ffffff
+sphere 0.35 0.45 0.2 0.09 #bfe6ff
+sphere 0.5 0.7 0.1 0.06 #bfe6ff
+
+@icon life-nudges
+rod 0 -0.85 0 0 -0.05 0 0.11 0.08 #7a5232
+sphere 0 0.3 0 0.45 #49a83f
+sphere -0.32 0.12 0.15 0.28 #3f9a36
+sphere 0.32 0.15 0.12 0.3 #57b84a
+
+@icon gene-powers
+helix 0 0 0 1.6 0.32 1.6 18 0.11 #4fb6ff #ff5f9a
+
+@icon civilization-nudges
+box -0.4 -0.45 0 0.28 0.3 0.28 0.03 #d8c4a0
+rod -0.4 -0.12 0 -0.4 0.2 0 0.4 0.02 #b0483a
+box 0.3 -0.2 0 0.24 0.55 0.24 0.03 #c9b796
+rod 0.3 0.35 0 0.3 0.7 0 0.3 0.02 #b0483a
+
+@icon space-powers
+sphere 0 0 0 0.45 #d9a25a
+torus 0 0 0 0.75 0.06 70 #e9dcc0
+sphere 0.6 0.6 0.2 0.08 #ffffff
+sphere -0.7 0.5 0 0.05 #ffffff
+
+@icon management
+torus 0 0 0 0.45 0.18 #a9b4c2
+beads 0 0 0 0.68 8 0.15 #a9b4c2
+sphere 0 0 0 0.16 #6c7787
+
+@icon reap
+rod -0.55 -0.8 0 0.35 0.7 0 0.07 #7a5232
+rod 0.35 0.7 0 -0.5 0.55 0.1 0.09 0.02 #d8dde6
+
+@icon power
+rod 0.25 0.85 0 -0.15 0.05 0 0.12 0.09 #ffd23c
+rod -0.15 0.05 0 0.25 0.05 0 0.1 #ffd23c
+rod 0.25 0.05 0 -0.2 -0.85 0 0.1 0.02 #ffd23c
+
+@icon making
+rod -0.45 -0.75 0 0.25 0.3 0 0.08 #8a6038
+box 0.32 0.42 0 0.42 0.16 0.18 0.04 #8f99a6
+
+@icon minds
+sphere -0.22 0.1 0 0.42 #f2a0b4
+sphere 0.22 0.12 0 0.42 #ee96ad
+sphere 0 -0.2 0.1 0.36 #f4a9bb
+rod 0 -0.45 0 0.05 -0.8 0 0.12 #e48aa0
+
+@icon war
+rod -0.55 -0.55 0 0.6 0.6 0 0.07 0.01 #d8dde6
+rod -0.55 -0.15 0 -0.15 -0.55 0 0.06 #b8922e
+rod -0.6 -0.6 0 -0.85 -0.85 0 0.07 #6b4a2a
+
+@icon sides
+box -0.4 0 0 0.3 0.45 0.08 0.12 #3d7be0
+box 0.4 0 0 0.3 0.45 0.08 0.12 #e0493d
+sphere -0.4 0.05 0.12 0.12 #e8eef8
+sphere 0.4 0.05 0.12 0.12 #f8e8e6
+
+@icon menu
+box 0 0.45 0 0.7 0.1 0.12 0.08 #dfe6ee
+box 0 0 0 0.7 0.1 0.12 0.08 #dfe6ee
+box 0 -0.45 0 0.7 0.1 0.12 0.08 #dfe6ee
+
+@icon journal
+box 0 0 0 0.55 0.72 0.14 0.05 #8c3a2e
+box 0.04 0 0.02 0.5 0.66 0.12 0.02 #f1e8d6
+rod -0.5 -0.7 0.15 -0.5 0.7 0.15 0.05 #6e2c23
+
+@icon codex
+rod -0.7 0 0 0.7 0 0 0.3 #ead9b4
+sphere -0.72 0 0 0.12 #a07040
+sphere 0.72 0 0 0.12 #a07040
+rod -0.5 0.2 0.28 0.5 0.2 0.28 0.025 #7a6040
+rod -0.5 -0.05 0.3 0.4 -0.05 0.3 0.025 #7a6040
+
+@icon wiki
+sphere 0 0 0 0.6 #3a8ee6
+torus 0 0 0 0.62 0.04 0 #cfe6ff
+torus 0 0 0 0.62 0.04 90 #cfe6ff
+rod -0.62 0 0 0.62 0 0 0.04 #cfe6ff
+
+@icon settings
+torus 0 0 0 0.42 0.17 #b9c2cc
+beads 0 0 0 0.66 10 0.13 #b9c2cc
+sphere 0 0 0 0.14 #59626e
+
+@icon toolbars
+box -0.55 0 0 0.24 0.24 0.1 0.08 #6ec1ff
+box 0 0 0 0.24 0.24 0.1 0.08 #ffd166
+box 0.55 0 0 0.24 0.24 0.1 0.08 #ef6f8a
+
+@icon strip
+box 0 0 0 0.85 0.18 0.1 0.08 #cfd8e2
+sphere -0.55 0 0.12 0.09 #6ec1ff
+sphere 0 0 0.12 0.09 #ffd166
+sphere 0.55 0 0.12 0.09 #ef6f8a
+
+@icon stats
+box -0.5 -0.45 0 0.17 0.35 0.17 0.03 #6ec1ff
+box 0 -0.2 0 0.17 0.6 0.17 0.03 #8fe07a
+box 0.5 -0.05 0 0.17 0.75 0.17 0.03 #ffd166
+box 0 -0.82 0 0.85 0.04 0.3 0.02 #cfd8e2
+
+@icon close
+rod -0.6 -0.6 0 0.6 0.6 0 0.13 #e5484d
+rod -0.6 0.6 0 0.6 -0.6 0 0.13 #e5484d
+
+@icon lock
+box 0 -0.3 0 0.5 0.4 0.2 0.08 #d6a93c
+torus 0 0.2 0 0.32 0.08 0 #c0c8d2
+sphere 0 -0.25 0.2 0.08 #5a4418

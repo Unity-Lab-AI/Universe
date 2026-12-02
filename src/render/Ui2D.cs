@@ -224,9 +224,27 @@ float4 PS(VO i) : SV_Target
         /// False if there is no icon by that name.</summary>
         public bool Icon(string name, float x, float y, float size, float r, float g, float b, float a, float glow = 1, float pen = 0.38f)
         {
+            if (Icons3D && Icon3D(name, x, y, size, a)) return true;
             int sl = UiFont.IconSlot(name); if (sl < 0) return false; float u = size / 10f, qx = x + UiFont.Left * u, qy = y + (9.5f - UiFont.Top) * u, qw = UiFont.CellW / UiFont.PerUnit * u, qh = UiFont.CellH / UiFont.PerUnit * u;
             if (glow > 0) { _q.Add(new StarVertex { X = qx, Y = qy, Z = qw, Size = qh, R = r, G = g, B = b, A = a * 0.35f * Math.Min(1, glow) }); _q.Add(new StarVertex { X = _clip[0], Y = _clip[1], Z = _clip[2], Size = _clip[3], R = 3, G = sl, B = -1.6f * Math.Max(0.2f, glow), A = 0 }); _q.Add(new StarVertex()); _q.Add(new StarVertex()); }
             _q.Add(new StarVertex { X = qx, Y = qy, Z = qw, Size = qh, R = r, G = g, B = b, A = a }); _q.Add(new StarVertex { X = _clip[0], Y = _clip[1], Z = _clip[2], Size = _clip[3], R = 3, G = sl, B = Math.Max(0.1f, pen), A = 0 }); _q.Add(new StarVertex()); _q.Add(new StarVertex());
+            return true;
+        }
+        /// <summary>The icons made in 3D by our own generator (src/gen/IconForge.cs, from content/icons.unt) in place of the line icons;
+        /// off until a run has shown them (the setting icons-3d: on), the line icons kept as the fallback.</summary>
+        public static bool Icons3D = Universe.Platform.Settings.Get("icons-3d", false);
+        private readonly Dictionary<string, int> _icon3d = new Dictionary<string, int>();
+        // an icon from the 3D generator, its picture added to this drawer's images the first time (false: not made yet, or none by that name)
+        private bool Icon3D(string name, float x, float y, float size, float a)
+        {
+            int id;
+            if (!_icon3d.TryGetValue(name, out id))
+            {
+                var all = Universe.Gen.IconForge.All(); uint[] px;
+                if (all == null || !all.TryGetValue(name, out px)) return false;
+                id = AddImage(Universe.Gen.IconForge.Size, Universe.Gen.IconForge.Size, px); _icon3d[name] = id;
+            }
+            Image(x, y, size, size, id, 1, 1, 1, a);
             return true;
         }
         /// <summary>Frosted glass: the picture behind a rounded rectangle blurred over <paramref name="blur"/> pixels, then tinted

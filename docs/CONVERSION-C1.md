@@ -53,3 +53,22 @@ So for every term to carry over unchanged, our steps have to be chosen from that
 | **R1 + R2 now** | Our own JPEG 2000 writer and reader for one frame, checked bit for bit with our own code, before anything goes into the program | Recommended. It settles whether the steps' grid and the packing cost anything, and adds nothing anyone else made |
 | **Stop here** | Keep the VP9 front man and the web player | — |
 | **C1b first** | The high-throughput coder in place of Part 1 | — |
+
+## R1 and R2, done (2026-12-02)
+
+Built: `src/render/J2kCodestream.cs`, our own JPEG 2000 Part 1 writer and reader, from T.800 only. It has the MQ coder with its 47 states and 19 contexts, the three coding passes with the run mode, and the packet headers with tag trees, the passes' code words and the lengths. The markers are SOC, SIZ, COD, QCD, QCC, SOT, SOD and EOC. It writes one tile and one layer, in LRCP order, with 64 × 64 code-blocks.
+
+The check was run with our own code only, in a probe compiled outside the build. It took check run 1's shot 157, made the colour split on DC-shifted samples (T.800 G.2), ran our CDF 9/7 over 6 levels, and quantised with our steps moved onto JPEG 2000's grid. Then it wrote the codestream and read it back:
+
+| Picture | Terms | Differ after reading back | Steps moved onto the grid | .j2k | Our own packing of the same terms |
+|---|---|---|---|---|---|
+| 960 × 529 (padded 960 × 576) | 1,658,880 | 0 | at most 0.02% of a step | 373,964 bytes | 378,111 bytes |
+| 3818 × 2104 (padded 3840 × 2112) | 24,330,240 | 0 | at most 0.02% of a step | 4,553,421 bytes | 4,672,985 bytes |
+
+What this shows:
+- **The steps:** the grid costs nothing that can be seen. The largest move is 1 part in 5,000 of a step.
+- **The packing:** JPEG 2000's own packing came out about 1% smaller than ours on the same terms, so taking it costs nothing either.
+- **The layout:** our steps are one per subband (checked: every subband's weight is the same across it), which is what QCD and QCC carry.
+- **Speed:** 6.5 s to write the 4K frame on one thread. A clip would need it spread over the cores.
+
+R3 is the user's: open `docs/c1-r1-frame.j2k` (the 960-wide frame) in their own picture viewer or player, one that reads JPEG 2000 codestreams. If it shows check run 1's sand, then the transform's normalisation, the subbands' order and the colour split are what players expect. R4 (Motion JPEG 2000's boxes for a clip) and R5 (the bytes against the VP9 front man) come after.

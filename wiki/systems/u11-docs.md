@@ -2,7 +2,7 @@
 title: U11 · Docs — the public pages, the in-game pages, the workflow files
 status: partial
 sources: [README.md, CREDITS.md, docs/GUIDE.md, docs/HOW-TO-BUILD.md, docs/COMPARED.md, docs/LINUX.md, docs/in-game/*.md, docs/README.txt, src/shell/PreviewText.cs, DNA-AND docs/DESIGN.md 426–428, 444–446, 474–477, 487–489, 503, 528, 552, 565, 573, 574]
-last-verified: 1591b7f
+last-verified: 4677889
 ---
 
 # U11 · Docs
@@ -25,7 +25,7 @@ Every page is compiled into the program (`build.cmd` `/resource`), so Help and t
 
 ## The workflow files (internal)
 
-`docs/DESIGN.md`, `docs/ROADMAP.md`, `docs/TODO.md`, `docs/FINALIZED.md`, `docs/DECOMPOSED.md`, `docs/WORK-LAWS.md`, this wiki. They live here only and are never written over by the sync.
+`docs/DESIGN.md`, `docs/ROADMAP.md`, `docs/TODO.md`, `docs/FINALIZED.md`, `docs/DECOMPOSED.md`, `docs/WORK-LAWS.md`, `docs/NOW.md` (what was built lately), `docs/OPEN-WORK.md` (every open item in one list), this wiki. They live here only and are never written over by the sync.
 
 ## Still to write
 

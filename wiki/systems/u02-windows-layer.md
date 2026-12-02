@@ -2,7 +2,7 @@
 title: U2 · Windows layer
 status: verified
 sources: [src/platform/Win32.cs, Window.cs, Input.cs, Launcher.cs, DocViewer.cs, Settings.cs, Stats.cs, Watchdog.cs, linux/run.sh, docs/LINUX.md]
-last-verified: 1591b7f
+last-verified: c9c3ce9
 ---
 
 # U2 · Windows layer
@@ -19,9 +19,12 @@ The only code we don't write is Windows itself and the graphics card driver. Eve
 | Input | `Input.cs` | Keys and mouse, the wheel's glide, Ctrl for eight notches, the activating click |
 | The landing page | `Launcher.cs` | Seed, Random, Begin, Take the tour, Film the tour, the Clips list with Play and Open folder, the tick boxes (frames a second, the stats, invert up-down, drag speed) |
 | The document viewer | `DocViewer.cs` | Markdown rendered to rich text (headings, bold, lists, code, tables, links), the contents list of every document and its headings, Find across all documents (Ctrl+F, Enter, F3), text size, Back, copy; the RichEdit control |
-| Settings | `Settings.cs` | `%LOCALAPPDATA%\Universe\settings.txt`: frames a second, the stats, drag speed, the inverts, always day, GPU use, render scale, clip size |
+| Settings | `Settings.cs` | `%LOCALAPPDATA%\Universe\settings.txt`: frames a second, the stats, drag speed, the inverts, always day, GPU use, render scale, full screen, edge pan, clip size, sound |
 | The stats | `Stats.cs` | Twice a second: the processor's and the card's time a frame, this process's share of every core (`GetProcessTimes`), its working set, the card's memory and budget (`IDXGIAdapter3::QueryVideoMemoryInfo`), the detail, the ground pieces waiting |
 | The watchdog | `Watchdog.cs` | Timed test runs force-closed if they overrun; the run log beside the program |
+| Edge pan | `Input.cs` (`EdgePan`) | The mouse at the window's edge pans as W A S D do, only with the window in front and the pointer over no panel (setting `edge-pan`, on) |
+| Full screen and render scale | `Window.cs` (`SetFullScreen`, `ChosenScale`) | Full screen without a border, and the frame drawn at a share of the window's size, both from the menu and saved (`full-screen`, `render-scale`) |
+| Panels | `Widgets.cs` | Every panel dragged by any part of it, not only its title; what a panel takes the world never sees |
 
 ## Linux
 

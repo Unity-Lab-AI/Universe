@@ -2,7 +2,7 @@
 title: U6 · The universe — the web, galaxies, stars, systems, every body, black holes, supernovae
 status: verified
 sources: [src/shell/UniverseView.cs, src/render/Pipeline.cs, src/gen/SpaceGen.cs, GalaxyGen.cs, content/universe.unt, bodies.unt, physics.unt, DNA-AND docs/DESIGN.md 282–289, 307, 479, 482, 483, 501, 516–521, 546–568]
-last-verified: 95240a6
+last-verified: c9c3ce9
 ---
 
 # U6 · The universe
@@ -27,6 +27,8 @@ last-verified: 95240a6
 | Clocks in gravity | Your own clock against far clocks in the title wherever you are (the star's, the world's and the holes' pulls summed), slower in a well, stopped at a horizon, past it unseen; a world's card gives the microseconds a day its pull costs clocks on its ground and a satellite's gain four radii up; the fall's card the far watcher who never sees you cross | `UniverseView.ClockFactorHere`, `WorldGm`, `ClockWords`; `MatterView` fall card |
 | Supernovae | Every galaxy's own from its seed and the clock: two to five a century, six real kinds (II-P, II-L, IIn, Ib/Ic, Ia, superluminous) with their light curves, speeds and colours; as bright as physics says from where you are; up close the fireball's glowing face drawn as a star's, at its real size in the colour of its heat, full-bright while it shines; the shell free then slowing, seen only from near in its real colours; the neutron star, black hole or magnetar born; the dead star gone with its worlds; the neighbours scorched | `UniverseView.Supernovae`, `DrawSupernovae`, `@law supernova`, `@supernova` |
 | The nebulae and clusters | Dived into: their gas at real densities, atom by atom, their composition from the content | `MatterView.SetSpace` |
+| Galaxy collisions | Once two discs overlap, the starburst between them: young blue-white stars and pink hydrogen knots, brightest in the crowded middle | `UniverseView` (the galaxies' draw) |
+| Dyson builds | Raised by the game (`dyson.build`: the system, how complete, who built it), saved with the systems, on the star's card, its collectors drawn round the star, the star dimmed from outside and glowing in the infrared as it closes; `dyson.built` when complete | `SystemSims.Dyson`, `UniverseView.DrawDyson` |
 
 ## Still to come (U12)
 

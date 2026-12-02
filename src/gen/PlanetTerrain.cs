@@ -1000,6 +1000,20 @@ namespace Universe.Gen
             if (!sea && HasWater && LastEdgeKind == 0 && LastEdgeAt < 0.3) return "hot springs along the rift";
             return null;
         }
+        /// <summary>The terrain kind (content/terrain.unt) for a body's kind as the system generator names it, when the body has none of its own.</summary>
+        public static string KindOfBody(string bodyKind)
+        {
+            switch (bodyKind)
+            {
+                case "Temperate world": return "temperate";
+                case "Lava planet": return "lava";
+                case "Ice world": return "snowball";
+                case "Gas giant": return "gas-giant";
+                case "Ice giant": return "ice-giant";
+                case "Hot Jupiter": return "hot-jupiter";
+                default: return "desert";
+            }
+        }
         public int FieldAt(double x, double y, double z) { float r, g, b, gl; Height(x, y, z, 20, out r, out g, out b, out gl); return LastField >= 0 && MinedAt != null && MinedAt(x, y, z) >= 1 ? -1 : LastField; }   // (a field worked out: none left)
         /// <summary>How much of the deposits at a spot have been worked out (0 to 1), set by the view from the world's regions; null: none worked.</summary>
         public Func<double, double, double, double> MinedAt;

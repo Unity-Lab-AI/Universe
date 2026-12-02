@@ -359,19 +359,7 @@ namespace Universe.Shell
             _dist = outer * 2.2;
         }
 
-        public static string TerrainKind(string bodyKind)
-        {
-            switch (bodyKind)
-            {
-                case "Temperate world": return "temperate";
-                case "Lava planet": return "lava";
-                case "Ice world": return "snowball";
-                case "Gas giant": return "gas-giant";
-                case "Ice giant": return "ice-giant";
-                case "Hot Jupiter": return "hot-jupiter";
-                default: return "desert";
-            }
-        }
+        public static string TerrainKind(string bodyKind) { return PlanetTerrain.KindOfBody(bodyKind); }   // (moved to src/gen/PlanetTerrain.cs; this view goes)
 
         /// <summary>The camera, built from its direction (always unit length) and then moved out by the distance,
         /// so it stays exact even a trillionth of a galaxy unit from a planet.</summary>

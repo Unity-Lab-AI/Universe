@@ -9,7 +9,7 @@ namespace Universe.Shell
     internal sealed partial class UniverseView
     {
         // ── a world's temperature from its own star and orbit and its own air (src/gen/Climate.cs): its mean, and at any place by latitude ──
-        private PlanetTerrain.TerrainKindData WorldKind(int i) { var b = _system.Bodies[i]; return PlanetTerrain.TerrainKind(b.Terrain ?? DeepView.TerrainKind(b.Kind)); }
+        private PlanetTerrain.TerrainKindData WorldKind(int i) { var b = _system.Bodies[i]; return PlanetTerrain.TerrainKind(b.Terrain ?? PlanetTerrain.KindOfBody(b.Kind)); }
         /// <summary>World i's mean surface temperature, K (its star-only temperature from its star's light and its distance, its air's greenhouse).</summary>
         private double WorldMeanK(int i)
         {
@@ -222,7 +222,7 @@ namespace Universe.Shell
         // of carbon dioxide's kind; the rate of fall two thirds of g / cp (water's heat given back as it rises: Earth 6.5 K a km)
         private static double LapseKPerKm(double g, double molarG) { double cp = (molarG > 35 ? 4.45 : 3.5) * 8.314 / (molarG / 1000); return 0.66 * g / cp * 1000; }
         private double WorldG(int i) { var b = _system.Bodies[i]; double r = b.RadiusUnits / Units.Km(1) * 1000; return b.MassKg > 0 ? Physics.G * b.MassKg / (r * r) : 9.81; }
-        private string WorldAir(int i) { string a; var b = _system.Bodies[i]; return PlanetTerrain.Air.TryGetValue(b.Terrain ?? DeepView.TerrainKind(b.Kind), out a) ? a : null; }
+        private string WorldAir(int i) { string a; var b = _system.Bodies[i]; return PlanetTerrain.Air.TryGetValue(b.Terrain ?? PlanetTerrain.KindOfBody(b.Kind), out a) ? a : null; }
         private void AirLines(List<string> L, int i)
         {
             var tk = WorldKind(i); double p0 = tk.AirBar, mu = MeanMolar(WorldAir(i)); if (p0 <= 0 || mu <= 0) return;

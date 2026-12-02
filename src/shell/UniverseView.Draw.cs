@@ -713,7 +713,7 @@ namespace Universe.Shell
                         double sx = sv.X - px, sy = sv.Y - py, sz = sv.Z - pz, dps = Math.Sqrt(sx * sx + sy * sy + sz * sz);
                         if (dcp <= 0 || dps <= 0) continue;
                         double ca = Math.Max(-1, Math.Min(1, (sx * -px + sy * -py + sz * -pz) / (dps * dcp))), al = Math.Acos(ca), q = (Math.Sin(al) + (Math.PI - al) * Math.Cos(al)) / Math.PI;
-                        double p = PlanetTerrain.TerrainKind(bd.Terrain ?? DeepView.TerrainKind(bd.Kind)).Albedo, Rb = bd.RadiusUnits;
+                        double p = PlanetTerrain.TerrainKind(bd.Terrain ?? PlanetTerrain.KindOfBody(bd.Kind)).Albedo, Rb = bd.RadiusUnits;
                         double ratio = Math.Max(1e-60, _system.Luminosity * p * (Rb / dps) * (Rb / dps) * Math.Max(0, q) * (au / dcp) * (au / dcp)), mag = -26.74 - 2.5 * Math.Log10(ratio);
                         float k = (float)Math.Min(1, Math.Pow(10, -0.2 * (mag + 1)));
                         _bodyVerts[i].R *= k; _bodyVerts[i].G *= k; _bodyVerts[i].B *= k;

@@ -304,7 +304,7 @@ namespace Universe.Shell
                 var b = _system.Bodies[best];
                 _planet = best;
                 _spinRef = Spin(best);                                                     // (its day as it is now: the light where its star really is)
-                _ground = new PlanetTerrain(_gpu.Device, b.Terrain ?? DeepView.TerrainKind(b.Kind), b.Kind, WorldSeed(best), false, b.RadiusUnits / Units.Km(1)) { Locked = b.Locked || (b.Parent < 0 && PlanetTerrain.TerrainKind(b.Terrain).Locked) };   // (a moon: its own regolith grains)
+                _ground = new PlanetTerrain(_gpu.Device, b.Terrain ?? PlanetTerrain.KindOfBody(b.Kind), b.Kind, WorldSeed(best), false, b.RadiusUnits / Units.Km(1)) { Locked = b.Locked || (b.Parent < 0 && PlanetTerrain.TerrainKind(b.Terrain).Locked) };   // (a moon: its own regolith grains)
             }
                 }
             if (_planet == -2 && _groundExtra != null) { _px = RelX(_groundExtra); _py = RelY(_groundExtra); _pz = RelZ(_groundExtra); }

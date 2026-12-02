@@ -239,7 +239,7 @@ namespace Universe.Shell
                     L.Add("its clouds by its heat (about " + tk.ToString("0") + " K): " + (tk < 150 ? "class I, ammonia ice (as Jupiter's and Saturn's)" : tk < 350 ? "class II, water clouds" : tk < 900 ? "class III, clear: no clouds, dark blue" : tk < 1400 ? "class IV, alkali metal haze (sodium, potassium): dark" : "class V, silicate and iron clouds, bright"));
                 }
                 if (!b.Giant) { ClimateLines(L, _tIndex); AirLines(L, _tIndex); if (here) InsideAtWorkLines(L); }   // (its temperatures, its air by height, and at the world you are at, its inside at work)                                       // (its temperatures, from its star, its orbit and its air)   // (gravity off: what it does to this world)
-                if (!b.Giant) foreach (var m in InsideWords(b.Terrain ?? DeepView.TerrainKind(b.Kind), null, WorldSeed(_tIndex) + 1UL)) L.Add(m);   // (its layers to its middle, and its whole make-up by element)
+                if (!b.Giant) foreach (var m in InsideWords(b.Terrain ?? PlanetTerrain.KindOfBody(b.Kind), null, WorldSeed(_tIndex) + 1UL)) L.Add(m);   // (its layers to its middle, and its whole make-up by element)
                 { string sc = ScorchWords(_ax, _ay, _az); if (sc != null) L.Add("scorched: " + sc); }
                 if (here) { L.Add("air: " + (_ground.AirKm > 0 ? "about " + _ground.AirKm.ToString("0") + " km deep" : "none") + (_ground.HasClouds ? ", clouds" : "")); }
                 L.Add("distance: " + Units.Describe(dist));

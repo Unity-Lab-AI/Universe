@@ -247,6 +247,35 @@ namespace Universe.Shell
             wx.Nudge(_wWorld.Regions, x, y, z, reach, heat, rain, ice);
         }
 
+        // the world's own weather round you, read from its fields where you are (src/sim/PlanetWeather.cs FieldAt: temperature, rain,
+        // fog) and drawn with the powers' points: rain where it is wetter than its average and above freezing, snow below it, a storm's
+        // clouds and lightning where it is wet and warm (thunderstorms), fog where the fog lies; showers come and go over minutes, by a
+        // slow beat of their own at each place. Only below 40 km and on a world with air; reach about three times your height
+        private readonly List<PowerFx> _skyWx = new List<PowerFx>(); private double _skyAt = -1; private float _skyRain, _skyTemp, _skyFog;
+        private List<PowerFx> SkyWeather(double time)
+        {
+            _skyWx.Clear();
+            if (_wWorld == null || _wWorld.Weather == null || _wWorld.Regions == null || _ground.AirKm <= 0 || _matterScale > 0) return _skyWx;
+            double camKm = AboveGround() / Universe.Gen.Units.Km(1); if (camKm > 40 || camKm <= 0) return _skyWx;
+            double x, y, z; CamFromPlanet(out x, out y, out z); double l = Math.Sqrt(x * x + y * y + z * z); if (l <= 0) return _skyWx; x /= l; y /= l; z /= l;
+            if (time - _skyAt > 2 || time < _skyAt)   // (the fields read every two seconds: they move over the world's days)
+            {
+                _skyAt = time; var wx = _wWorld.Weather;
+                _skyTemp = (float)wx.FieldAt(_wWorld.Regions, 0, x, y, z); _skyRain = (float)wx.FieldAt(_wWorld.Regions, 1, x, y, z); _skyFog = (float)wx.FieldAt(_wWorld.Regions, 3, x, y, z);
+            }
+            int spot = (int)(Math.Floor(x * 40) * 7919 + Math.Floor(y * 40) * 104729 + Math.Floor(z * 40) * 1299709);
+            double beat = 0.5 + 0.5 * Math.Sin(time / 180.0 * 6.283 + (spot & 1023)), wet = (_skyRain - 0.9) * 1.6 * beat;   // (a shower's minutes, then dry spells)
+            double rk = Math.Max(0.5, Math.Min(60, camKm * 3)); ulong me = _wBody.Id;
+            Func<string, double, int, PowerFx> F = (kind, str, seed) => new PowerFx { Kind = kind, Frame = me, X = x, Y = y, Z = z, Rkm = rk, Str = Math.Max(0, Math.Min(1, str)), T0 = time - 1, Life = 1e9, Seed = seed };
+            if (wet > 0.05) _skyWx.Add(F(_skyTemp < 0 ? "sky:snow" : "sky:rain", wet, spot));
+            if (wet > 0.6 && _skyTemp > 18)
+            {
+                // a thunderstorm: the storm's bolts, a fresh storm every twelve seconds (its own seed each time)
+                long n = (long)Math.Floor(time / 12); var s = F("storm", wet - 0.5, spot ^ (int)(n * 2654435761L)); s.T0 = n * 12.0; s.Life = 12; _skyWx.Add(s);
+            }
+            if (_skyFog > 0.25) _skyWx.Add(F("sky:fog", _skyFog, spot + 1));
+            return _skyWx;
+        }
         private static double Fh(int seed, int k, int j) { return DetMath.Hash01(DetMath.Hash((ulong)seed, (ulong)k, 0xF7UL), (ulong)j); }
 
         // the ground's grains told of the elements laid on the world you are at (the grains show the top one as a mineral of its own)
@@ -293,12 +322,13 @@ namespace Universe.Shell
         {
             HearPowers(); HookLaid();
             for (int i = _powFx.Count - 1; i >= 0; i--) if (time - _powFx[i].T0 > _powFx[i].Life || time < _powFx[i].T0 - 1) _powFx.RemoveAt(i);
-            if (_powFx.Count == 0 || _ground == null || _wBody == null) return;
+            if (_ground == null || _wBody == null) return;
+            var sky = SkyWeather(time); if (_powFx.Count == 0 && sky.Count == 0) return;
             var v = _fxV; v.Clear(); double R = _ground.Radius;
             // seen from the height a god plays at: no point of a cast smaller than about a two-hundred-and-fiftieth of your height over
             // the ground (from 300 km up, 1.2 km), so a strike, a fire front or a storm reads on screen however high you are
             double camKm = Math.Max(0.05, AboveGround() / Universe.Gen.Units.Km(1)), floorKm = camKm * 0.004;
-            foreach (var f in _powFx)
+            foreach (var f in _powFx.Count == 0 ? sky : sky.Count == 0 ? _powFx : new List<PowerFx>(System.Linq.Enumerable.Concat(sky, _powFx)))
             {
                 if (f.Frame != _wBody.Id) continue;
                 double age = time - f.T0, life = f.Life, u = age / life, fade = Math.Min(1, age * 4) * Math.Min(1, (life - age) * 1.5);
@@ -385,6 +415,38 @@ namespace Universe.Shell
                         }
                         for (int k = 0; k < 40; k++) { double a0 = Fh(f.Seed, k, 4) * 6.283, d = Math.Sqrt(Fh(f.Seed, k, 5)) * front; P(Math.Cos(a0) * d, Math.Sin(a0) * d, rk * (0.1 + 0.6 * ((time * 0.2 + Fh(f.Seed, k, 6)) % 1)), rk * 0.4, 0.3f, 0.25f, 0.22f, 0.3f * fd); }   // (its smoke a tall column)
                         { double glow = front * 0.7; P(0, 0, rk * 0.02, Math.Max(glow, rk * 0.2), 1f, 0.4f, 0.08f, 0.35f * fd * st); }   // (the burnt ground glowing behind the front)
+                        break;
+                    }
+                    case "sky:rain":
+                    {
+                        // the world's own rain round you: streaks falling from the cloud base, as many as it is raining hard
+                        double top = Math.Min(rk * 0.5, Math.Max(0.3, _ground.CloudKm > 0 ? _ground.CloudKm : 2)); int drops = (int)(200 + 900 * f.Str);
+                        for (int k = 0; k < drops; k++)
+                        {
+                            double a0 = Fh(f.Seed, k, 3) * 6.283, d = Math.Sqrt(Fh(f.Seed, k, 4)) * rk, fall = (time * 0.9 + Fh(f.Seed, k, 5)) % 1, z0 = top * (1 - fall);
+                            for (int q = 0; q < 4; q++) P(Math.Cos(a0) * d, Math.Sin(a0) * d, z0 + q * top * 0.012, rk * 0.002, 0.62f, 0.72f, 0.9f, 0.35f * st);
+                        }
+                        break;
+                    }
+                    case "sky:snow":
+                    {
+                        // the world's own snow: flakes drifting down slowly, swaying, blown a little along the wind's way
+                        double top = Math.Min(rk * 0.5, Math.Max(0.3, _ground.CloudKm > 0 ? _ground.CloudKm : 2)); int flakes = (int)(200 + 700 * f.Str);
+                        for (int k = 0; k < flakes; k++)
+                        {
+                            double a0 = Fh(f.Seed, k, 3) * 6.283, d = Math.Sqrt(Fh(f.Seed, k, 4)) * rk, fall = (time * 0.12 + Fh(f.Seed, k, 5)) % 1, sway = Math.Sin(time * 1.3 + k) * rk * 0.004;
+                            P(Math.Cos(a0) * d + sway + fall * rk * 0.03, Math.Sin(a0) * d + sway * 0.5, top * (1 - fall), rk * 0.003, 0.95f, 0.97f, 1f, 0.6f * st);
+                        }
+                        break;
+                    }
+                    case "sky:fog":
+                    {
+                        // the world's own fog: a low grey veil lying on the ground round you, thickest where the fog is
+                        for (int k = 0; k < 260; k++)
+                        {
+                            double a0 = Fh(f.Seed, k, 3) * 6.283, d = Math.Sqrt(Fh(f.Seed, k, 4)) * rk, drift = Math.Sin(time * 0.05 + k * 0.7) * rk * 0.02;
+                            P(Math.Cos(a0) * d + drift, Math.Sin(a0) * d, rk * 0.004 * Fh(f.Seed, k, 6), rk * 0.09, 0.78f, 0.8f, 0.82f, 0.09f * st);
+                        }
                         break;
                     }
                     case "cold":

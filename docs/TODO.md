@@ -428,3 +428,8 @@ _(none)_
 
 - [x] **Screenshots written off the frame** (built 2026-12-02, waits on the next run): the last run's slow frames put "screenshots and the clip" at 160 ms on average over 194 frames, the 4K PNG and its equations written in the frame; now written one after another on a worker of their own (PngWriter.SaveLater), the frame going on at once, the last ones finished before the program closes. From NOW.md's old list (the frame hitches), #0486.
 - [x] **The view's step split by part** (built 2026-12-02, waits on the next run): the last run's slow frames gave "the view's step" 19 ms over 199 frames with nothing finer; it is now clocked in five parts (light and loading, the tour, the camera, the galaxies round you, the rest) on the stats card and in the slow frames' log, so the next run says which part to fix.
+
+## From #0489 (2026-12-02)
+
+- [x] **Weather & effect generator** (DNA-AND TODO line 119; built 2026-12-02, waits on a look, no runs while the user plays): storms, rain, snow, fog, lightning, fire, smoke, ash drawn live from the world's own weather and the miracles' effects, no pre-made art. The miracles' side was already drawn from power.applied (lightning, storms, fire with its sparks and smoke, cold's snow, water's rain, a quake's or volcano's ash). Added: the world's own weather round you (UniverseView.Powers.cs SkyWeather), read from PlanetWeather's fields where you are: rain where it is wetter than average and above freezing, snow below it, thunderstorms with lightning where it is wet and warm, fog where the fog lies; showers come and go over minutes; below 40 km on a world with air.
+- [ ] **Full resolution scaling and range** (DNA-AND TODO line 96): "its got to have full resolution scaling and range".

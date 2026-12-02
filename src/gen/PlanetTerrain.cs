@@ -429,7 +429,7 @@ namespace Universe.Gen
         private double Grains(double x, double y, double z, double h, int layers, ref float r, ref float g, ref float b, float glow)
         {
             if (_noGrainsNow || !Solid || Shell || glow > 0.01 || layers <= 6) return h;   // (the sea bed too: it is dived to)
-            var gm = !Solid ? null : Math.Abs(y) > IceLineAt(x, y, z, h) && GrainField.For("ice") != null ? GrainField.For("ice") : GrainField.For(MixId ?? Kind) ?? GrainField.For("desert"); if (gm == null || gm.Size <= 0) return h;
+            var gm = !Solid ? null : GrainMix(x, y, z);   // (the same choice as the matter's pick: one ice line at the ground's broad height, so the sand drawn and the grain picked never disagree) if (gm == null || gm.Size <= 0) return h;
             double W = Math.Max(Radius * 0.1125 / Math.Pow(2, layers - 6) * 2, _cellAtLeast), G = gm.Size;   // the finest detail here (km): twice the real spacing of this piece's corners, so a stone comes into the ground's shape only once its corners can round it (never a single coloured corner: a soft hexagon)
             double big = GrainField.SizeOf(gm, GrainField.Classes(gm) - 1);              // the biggest stones come in first
             if (W > big * 0.25) return h;

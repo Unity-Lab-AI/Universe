@@ -30,6 +30,7 @@ last-verified: c9c3ce9
 | Elements laid and their chemistry | `element.lay` lays an element in a world's ground, in its grains too; with the world's own years they react with its air, water and each other by `chemistry.unt` (20 reactions: rust, limestone, salt, nutrients for life...), carbon burning gives the air CO2; the card says what was formed; uranium enough makes a natural fission reactor, said once | `PlanetWeather.Laid`, `React`, `Formed`, `Fission`; `chemistry.unt` |
 | Weathering | On the card: the rock's weathering at the spot by the thermostat's own law (rain, warmth, the air's CO2) against Earth's mean, and what it makes | `UniverseView.Card` |
 | Painting the ground | The game asks for a spot of ground painted (`GroundPaintWanted`) and is told when it is (`GroundPainted`), the spot under the pointer (`GroundUnder`) | `UniverseView`, `UniverseView.Pick` |
+| The changed ground saved | Craters, shapings and the mountains' scale baked into change fields over the six cube faces as sparse CDF 9/7 wavelet terms; the save holds those terms (IMPC v3) beside the edits as made, and the ground is rebuilt from them when the world opens | `PlanetTerrain.BakeChanges`, `LoadChanges`; `PlanetImpacts.Terms` |
 
 No life: the stages of life, the species and the microbes are DNA-AND's and never run here.
 

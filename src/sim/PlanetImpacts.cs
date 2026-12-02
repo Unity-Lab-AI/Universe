@@ -18,6 +18,10 @@ namespace Universe.Sim
         public string Last = "";
         /// <summary>How many carbon-rich meteorites have fallen (carbonaceous chondrites: water and organic carbon, the chemistry of life brought from space).</summary>
         public int CarbonHits;
+        /// <summary>The changed ground as the save holds it: the ground's change fields as their wavelet terms (PlanetTerrain.ChangeTerms:
+        /// mountain scale and the craters' and shapings' depths over the six cube faces), and how many of the edits they were baked from;
+        /// null: never baked. The edits themselves stay as they were made (Craters); the ground is rebuilt from these terms when it opens.</summary>
+        public Universe.Core.Wavelet97.Field[] Terms; public int TermsEdits = -1;
         // a meteorite's kind follows the asteroid it broke from (S-type stony, C-type carbon-rich, M-type metal), in the shares that fall
         // on Earth: about nine in ten stony (ordinary chondrites and achondrites), about one in twenty-five carbon-rich, about one in twenty iron
         private static string MeteoriteKind(double u) { return u < 0.04 ? "carbon" : u < 0.09 ? "iron" : u < 0.10 ? "stony-iron" : "stony"; }
@@ -136,16 +140,19 @@ namespace Universe.Sim
             o.Write(_age); o.Write(Biggest); o.Write(Total); o.Write(Last ?? ""); o.Write(DarkYearsLeft); foreach (var u in _rng.State) o.Write(u);
             o.Write(Craters.Count); foreach (var k in Craters) { o.Write(k.Length); foreach (var v in k) o.Write(v); }
             o.Write(CarbonHits);   // (version 2: the carbon-rich falls)
-            o.Flush(); return new Chunk { Name = "IMPC", Version = 2, Data = ms.ToArray() };
+            o.Write(Terms != null); if (Terms != null) { o.Write(TermsEdits); o.Write(Terms.Length); foreach (var f in Terms) Universe.Core.Wavelet97.Write(o, f); }   // (version 3: the changed ground as its wavelet terms)
+            o.Flush(); return new Chunk { Name = "IMPC", Version = 3, Data = ms.ToArray() };
         }
         public void Load(Chunk c)
         {
-            if (c.Name != "IMPC" || c.Version > 2) throw new System.IO.InvalidDataException("not an impacts chunk this game can read");
+            if (c.Name != "IMPC" || c.Version > 3) throw new System.IO.InvalidDataException("not an impacts chunk this game can read");
             var r = new System.IO.BinaryReader(new System.IO.MemoryStream(c.Data));
             _age = r.ReadDouble(); Biggest = r.ReadInt32(); Total = r.ReadInt32(); Last = r.ReadString(); DarkYearsLeft = r.ReadDouble();
             _rng.SetState(new[] { r.ReadUInt64(), r.ReadUInt64(), r.ReadUInt64(), r.ReadUInt64() });
             Craters.Clear(); int n = r.ReadInt32(); for (int i = 0; i < n; i++) { var k = new double[r.ReadInt32()]; for (int j = 0; j < k.Length; j++) k[j] = r.ReadDouble(); Craters.Add(k); }
             CarbonHits = c.Version >= 2 ? r.ReadInt32() : 0;
+            Terms = null; TermsEdits = -1;
+            if (c.Version >= 3 && r.ReadBoolean()) { TermsEdits = r.ReadInt32(); var t = new Universe.Core.Wavelet97.Field[r.ReadInt32()]; for (int i = 0; i < t.Length; i++) t[i] = Universe.Core.Wavelet97.Read(r); Terms = t; }
         }
     }
 }

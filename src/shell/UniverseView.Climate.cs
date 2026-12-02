@@ -328,7 +328,10 @@ namespace Universe.Shell
                 if ((big != _wCraters || shaped) && (shaped || GroundMayChange(8, _iceAt)))
                 {
                     _wShapeVersion = _wImpacts.Version; _wCraters = big; _iceAt = _lastDrawTime; var nc = new List<double[]>(); foreach (var c in _wImpacts.Craters) if (c[3] >= 8 || c.Length >= 6) nc.Add(c);
-                    _ground.Craters = nc; _ground.BakeChanges(); System.Threading.Interlocked.Increment(ref _ground.Generation);
+                    _ground.Craters = nc;
+                    if (_ground.ChangeTerms == null && _wImpacts.Terms != null && _wImpacts.TermsEdits == nc.Count) _ground.LoadChanges(_wImpacts.Terms);   // (the changed ground from the save's wavelet terms)
+                    else { _ground.BakeChanges(); _wImpacts.Terms = _ground.ChangeTerms; _wImpacts.TermsEdits = nc.Count; }                          // (baked anew: the save will hold these terms)
+                    System.Threading.Interlocked.Increment(ref _ground.Generation);
                 }
             }
         }
